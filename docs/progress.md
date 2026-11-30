@@ -1,7 +1,7 @@
 # ChangeTwin progress
 
 **Current phase:** 0 (Setup & foundations), in progress (plan approved 30 Nov 2026)
-**Active:** Huzaifa (huzaifa-m5) · Phase 0 · setup PR: team agents and approved plan (`m5/team-agents`)
+**Active:** Huzaifa (huzaifa-m5) · Phase 0 · Task 2: ADRs and threat model
 **Last updated:** 30 Nov 2026
 
 | Phase | Status | Tag | Evidence |
