@@ -58,7 +58,7 @@ already covers at that point.
 - **Checks:** markdown review by one member. The supervisor's answer is recorded **by Huzaifa** only after it is
   given; Claude Code never fills it in.
 
-### 2. [ ] ADRs and threat model
+### 2. [x] ADRs and threat model (done by huzaifa-m5, review: Huzaifa; Hasan's review pending)
 - **Owner:** Huzaifa · **Branch:** `m5/adr-threat-model` · **Depends on:** nothing (parallel with task 1)
 - **Files:** `docs/adr/0000-template.md`, `docs/adr/0001-use-adrs.md`, `docs/adr/0002-uv-and-nox-tooling.md`
   (includes the Python 3.12 and Node 26 LTS pins), `docs/adr/0003-local-only-threat-model.md`,
