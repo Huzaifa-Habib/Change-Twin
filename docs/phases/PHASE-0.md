@@ -51,7 +51,7 @@ Each task is one branch and one pull request. Tick the box when the PR is merged
 `docs/ai_usage.md`. "Checks" lists what must pass before the PR is merged, on top of whatever `nox -s verify`
 already covers at that point.
 
-### 1. [ ] AI-use log and supervisor question
+### 1. [x] AI-use log and supervisor question (done by huzaifa-m5, review: Huzaifa)
 - **Owner:** Huzaifa · **Branch:** `m5/ai-usage-log` · **Depends on:** nothing
 - **Files:** `docs/ai_usage.md` (table: date, PR, what was generated, reviewer), `docs/supervisor_questions.md`
   (the question about AI tools, with a blank answer field).

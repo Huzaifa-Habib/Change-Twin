@@ -1,0 +1,20 @@
+# AI-use log
+
+The ChangeTwin team uses an AI coding tool (Claude Code) to help with parts of the project. We will disclose
+this assistance in the final report, and this log is the record that the disclosure is drawn from.
+
+How the log works:
+
+- There is one line for each merged pull request that an AI agent helped to produce.
+- The coordinator session adds the line after the pull request is merged. Agents do not add rows themselves.
+- "Agent" is the team agent that did the work (for example `huzaifa-m5`).
+- "What was generated" says briefly what the AI produced: code, tests, documentation or configuration.
+- "Human reviewer" is the team member who reviewed and approved the pull request.
+
+Whether, and how, the supervisor allows AI tools in the FYDP is tracked in
+[`supervisor_questions.md`](supervisor_questions.md).
+
+| Date | PR | Agent | What was generated | Human reviewer |
+|---|---|---|---|---|
+| 2026-11-30 | #1 | huzaifa-m5 | Commit of the four team agent definitions and the approved Phase 0 plan (docs edited by the coordinator session) | Huzaifa |
+| 2026-11-30 | #2 | huzaifa-m5 | `docs/ai_usage.md` and `docs/supervisor_questions.md` (documentation; answer fields left blank) | Huzaifa |
