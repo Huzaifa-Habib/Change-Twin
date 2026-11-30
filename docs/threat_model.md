@@ -1,0 +1,132 @@
+# ChangeTwin threat model
+
+**Last updated:** 30 Nov 2026 (Phase 0) · **Decision record:** ADR 0003 (local-only, single-user tool)
+
+This document describes what ChangeTwin protects, where untrusted data enters, who we defend against, and which
+controls we will build. At the time of writing **no control is implemented yet**: every row in the control
+table has status "planned". The status changes only when the control and its test are merged.
+
+## 1. System summary
+ChangeTwin runs on one user's machine. The user gives it the old and new configs of a fictional lab network,
+an inventory, a rules file and (for dataset work) a case spec. ChangeTwin sends the configs to a local Batfish
+container, applies the coverage gate, ranks confirmed FAILs with a Random Forest model, and shows a report
+through a FastAPI back end and a React web app served by nginx. It never connects to real devices and never
+deploys a change.
+
+Components: the `changetwin` Python package and CLI, the FastAPI app (`api/`), the React app (`web/`) behind
+nginx, the Batfish container, and the files in the repository (`networks/`, `cases/`, `results/`, `evidence/`,
+`ml/model.joblib`).
+
+## 2. Assets
+| Asset | Why it matters |
+|---|---|
+| Correct verdicts (PASS / FAIL / UNKNOWN) and their reasons | The whole point of the tool. A wrong PASS is the worst outcome. |
+| The user's machine and files outside the working folders | Must not be read, overwritten or filled up by a hostile input. |
+| Repository data: networks, cases, golden files, `results/`, `evidence/` | The project's evidence; the report's numbers must be reproducible from it. |
+| `ml/model.joblib` | Loading a tampered joblib file can run arbitrary code. |
+| Passwords and community strings inside configs | Must not leak into evidence or report copies that are shared. |
+| The build and supply chain (dependencies, images, GitHub Actions) | A compromised dependency runs with the user's rights. |
+
+## 3. Trust boundary
+The **user** and the **code in this repository** are trusted. Everything that crosses into the tool from a file
+or a request is **untrusted** until it has been validated at the boundary:
+
+```
+ [ user ] ──(browser, 127.0.0.1)──> [ nginx ] ──> [ FastAPI ] ──> [ changetwin ] ──> [ Batfish ]
+                                         ▲               ▲               ▲
+                                 untrusted input crosses here: uploads, JSON bodies, path
+                                 parameters, YAML and JSON files, config files, zips
+```
+
+The boundary is the first point where ChangeTwin code touches the data: the API request handlers and the
+upload extractor, and the file loaders used by the CLI. Inside the boundary, data is a validated Pydantic object
+or a file in a fresh, checked folder.
+
+## 4. Untrusted inputs
+| Input | Where it enters | Main risks |
+|---|---|---|
+| Uploaded config files (`.cfg`, `.txt`) | API upload, CLI paths | huge files (disk or memory exhaustion), wrong file types, embedded secrets |
+| Uploaded zips | API upload | zip slip (`../` or absolute paths), symlinks, zip bombs, too many entries, duplicate names |
+| YAML (`rules.yaml`, `case.yaml`) | API upload, CLI, repository | unsafe YAML tags that build arbitrary objects, malformed or out-of-range values |
+| JSON (`inventory*.json`, request bodies, `result.json`) | API, CLI, repository | malformed or oversized data, unknown fields, values that break later logic |
+| Path parameters (group, case id) | API routes, CLI arguments | path traversal outside the base folder |
+| `ml/model.joblib` | loaded at run time | arbitrary code execution through unpickling |
+| Third-party code (Python and npm packages, container images, GitHub Actions) | install, build and CI | known vulnerabilities, tampered or moved tags |
+
+## 5. Attacker model
+ChangeTwin is a single-user local tool (ADR 0003). The attacker we defend against is **someone who controls
+the content of a file the user opens**: for example a config, zip, YAML or JSON file shared by a classmate,
+downloaded, or produced by a buggy script. The attacker cannot log in, cannot reach the services over the
+network (they listen on `127.0.0.1` only) and cannot change the repository's code.
+
+We also defend against **supply-chain risk**: a vulnerable or tampered dependency, image or GitHub Action.
+
+The attacker's goals would be to write or read files outside the working folder, run code, exhaust disk or
+memory, hide a problem so a risky change gets PASS, or leak secrets from configs into shared evidence.
+
+## 6. Out of scope
+- Attackers on the network. Services are not exposed beyond `127.0.0.1`.
+- Multiple users, user accounts, authentication and authorisation. There are none.
+- Other processes or users on the same machine that can already reach `127.0.0.1` or read the user's files.
+  Accepted residual risk (ADR 0003).
+- A compromised host operating system, Docker engine or browser.
+- Real or live network devices. ChangeTwin never connects to them and never deploys changes.
+- Cloud hosting, TLS and rate limiting. Hosting the tool anywhere but the local machine needs a new ADR and a
+  new threat model.
+- Correctness bugs inside Batfish itself. We record Batfish behaviour in `docs/batfish_notes.md` and never edit
+  its output, but we do not audit Batfish's code.
+
+## 7. Controls
+One row per control in the "Security rules" section of `CLAUDE.md`. "Phase" follows `docs/PHASES.md`: the phase
+in which the control is built and tested. Phase 0 controls come from the tasks in `docs/phases/PHASE-0.md`.
+
+| # | Control | Threat it addresses | Phase that implements it | Status |
+|---|---|---|---|---|
+| C01 | Validate every input at the boundary with Pydantic | Malformed or hostile data reaching the engine | 0 (formats: `changetwin/schema.py`, task 6); 2 (API request models); 3 (upload handling) | planned |
+| C02 | YAML only through `yaml.safe_load` | Unsafe YAML tags building arbitrary Python objects (code execution) | 0 (`schema.py` loaders, task 6) | planned |
+| C03 | Uploads: at most 20 MB per file | Disk or memory exhaustion | 3 (upload with all security limits) | planned |
+| C04 | Uploads: at most 200 zip entries | Resource exhaustion from zips with very many entries | 3 | planned |
+| C05 | Uploads: at most 100 MB uncompressed in total | Zip bombs (small archive, huge extracted size) | 3 | planned |
+| C06 | Only `.cfg`/`.txt` files under `configs/` are accepted | Unexpected file types or files written to unexpected places | 3 | planned |
+| C07 | Reject absolute paths in uploads | Writing files anywhere on the disk | 3 | planned |
+| C08 | Reject `..` in upload paths | Path traversal out of the target folder | 3 | planned |
+| C09 | Reject symlinks in uploads | Reading or writing files outside the target folder through a link | 3 | planned |
+| C10 | Reject duplicate names in uploads | One entry silently overwriting another, so the checked file is not the one the user meant | 3 | planned |
+| C11 | Check every resolved path stays inside the target folder (zip slip) | Zip slip: extraction writing outside the target folder | 3 | planned |
+| C12 | Extract into a fresh folder | Old or planted files mixing with the new upload | 3 | planned |
+| C13 | Path parameters (group, case id) must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$` | Path traversal and injection through route parameters | 2 (FastAPI routes) | planned |
+| C14 | Path parameters must resolve inside the base folder | Path traversal that passes the pattern check | 2 | planned |
+| C15 | No `shell=True` | Command injection | 0 (ruff `S` rules and bandit in `nox -s lint` and `nox -s security`, tasks 3 to 5); applies in every later phase | planned |
+| C16 | No `eval`/`exec` | Code execution from data | 0 (ruff `S` rules and bandit, tasks 3 to 5); applies in every later phase | planned |
+| C17 | No unpickling of untrusted data | Code execution through pickle or joblib | 0 (ruff `S` rules and bandit, tasks 3 to 5); 4 (model loading) | planned |
+| C18 | `model.joblib` is loaded only from the repository | Loading a tampered model from an untrusted place | 4 (`model.joblib` saved and loaded) | planned |
+| C19 | `model.joblib` SHA-256, recorded at training time, is checked before loading | Loading a tampered or replaced model | 4 (exit gate: "the model hash is checked when it loads") | planned |
+| C20 | Docker Compose binds every port to `127.0.0.1` | Exposing services to the network | 0 (Batfish compose, task 7); 3 (full compose) | planned |
+| C21 | CORS allows only the local web origin | Other websites in the user's browser calling the local API | 2 (FastAPI app) | planned |
+| C22 | Container images pinned by digest | Moved or tampered image tags | 0 (Batfish image, task 7); 3 (app Dockerfiles and full compose) | planned |
+| C23 | Containers run as a non-root user | Container escape or damage with root rights | 3 (Dockerfiles); 0 (whether the Batfish image can run as non-root is tested and recorded, task 7) | planned |
+| C24 | Containers use `no-new-privileges` | Privilege escalation inside a container | 0 (Batfish compose, task 7); 3 (full compose) | planned |
+| C25 | Containers are `read_only` where possible | A compromised process changing the container's files | 3 (full compose); 0 (tested and recorded for Batfish, task 7) | planned |
+| C26 | Containers have healthchecks | Silent failures; the app using a service that is not ready | 0 (Batfish compose, task 7); 3 (full compose) | planned |
+| C27 | nginx sends CSP `default-src 'self'` | Cross-site scripting and loading of outside content | 3 (nginx security headers) | planned |
+| C28 | nginx sends `X-Content-Type-Options: nosniff` | MIME-type sniffing that turns data into script | 3 | planned |
+| C29 | nginx sends `Referrer-Policy: no-referrer` | Leaking local URLs to other sites | 3 | planned |
+| C30 | nginx sends CSP `frame-ancestors 'none'` | Clickjacking by framing the app | 3 | planned |
+| C31 | No secrets are needed | Credentials leaking from the repository or images | 0 (design choice, ADR 0003; no `.env.example`, task 3) | planned |
+| C32 | `.env` is never committed | Accidental commit of local settings or secrets | 0 (`.gitignore`, task 3) | planned |
+| C33 | `gitleaks` runs in pre-commit and CI | Secrets committed by mistake | 0 (pre-commit, task 4; CI, task 5) | planned |
+| C34 | Mask passwords and community strings in evidence and report copies only | Secrets from configs leaking into shared evidence or the report | 1 (`tools/evidence.py`); 2 (`secrets.py`, M1) | planned |
+| C35 | Never mask files given to Batfish | A masked line creating its own parse warning and changing the verdict | 1 (`tools/evidence.py`); 2 (`secrets.py` and the pipeline) | planned |
+| C36 | Supply chain: lockfiles (`uv.lock`, `package-lock.json`) | Unpinned or changed dependencies | 0 (`uv.lock`, task 3; `package-lock.json`, task 5) | planned |
+| C37 | Supply chain: `pip-audit` | Known vulnerabilities in Python dependencies | 0 (`nox -s security`, task 3) | planned |
+| C38 | Supply chain: `npm audit --audit-level=high` | Known vulnerabilities in npm dependencies | 0 (task 5) | planned |
+| C39 | Supply chain: Dependabot | Outdated dependencies, images and Actions with known issues | 0 (`.github/dependabot.yml`, task 5) | planned |
+| C40 | Supply chain: Trivy image scan | Vulnerable packages inside container images | 3 (exit gate: no high or critical issues) | planned |
+| C41 | GitHub Actions pinned to full commit SHAs | A moved or hijacked Action tag running in CI | 0 (`.github/workflows/ci.yml`, task 5) | planned |
+| C42 | Least-privilege `permissions:` in GitHub Actions | A compromised CI step using broad repository rights | 0 (`permissions: contents: read`, task 5) | planned |
+| C43 | API errors give a helpful message and never a stack trace; details go to the server log | Leaking internal paths and code details; confusing users | 2 (FastAPI app); 5 (error handling hardening) | planned |
+
+## 8. Keeping this document current
+- When a control is merged with its test, change its status to "implemented (PR #n, test `<name>`)".
+- A new rule in the `CLAUDE.md` "Security rules" section needs a new row here.
+- Any change to the attacker model or the out-of-scope list needs an ADR that supersedes ADR 0003.
