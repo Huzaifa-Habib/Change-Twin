@@ -43,6 +43,20 @@ T1 layout: edge (guest Gi0/1, printer Gi0/3, ISP Gi0/4), core in the centre, dc 
 acc (staff Gi0/1) and mgmt (mgmt Gi0/1). Links: edge–core, core–dc, core–acc, core–mgmt. On edge, ACL
 `GUEST_IN` is applied inbound on the guest interface and `PRINTER_IN` inbound on the printer interface.
 
+T2 layout: edge (ISP), core1, core2, floor1 (guest, printer), floor2 (staff), dc (payroll, dns), mgmt (mgmt).
+Links: edge–core1, edge–core2, core1–core2, floor1–core1, floor1–core2, floor2–core1, floor2–core2, dc–core1,
+dc–core2, mgmt–core1. All in OSPF area 0; edge originates the default route. `GUEST_IN` and `PRINTER_IN` sit on
+floor1's guest and printer interfaces. Every rule has two paths, so dependency sets must include both cores.
+
+T3 layout: the head office has hq-edge (ISP), hq-core, hq-dc (payroll, dns), hq-mgmt (mgmt) and wan-hq. The branch has
+wan-br, br-core and br-acc (guest, staff, printer). Links: hq-edge–hq-core, hq-core–hq-dc, hq-core–hq-mgmt,
+hq-core–wan-hq, wan-hq–wan-br (WAN /30), wan-br–br-core, br-core–br-acc. OSPF runs separately at each site. Static
+routes cross the WAN: wan-hq has routes to the branch subnets, and wan-br has a default route to wan-hq. Each WAN router
+redistributes its static routes into its site's OSPF. Branch guest internet traffic leaves through hq-edge.
+`GUEST_IN` and `PRINTER_IN` sit on br-acc. Rules R1, R3 and R4 cross the WAN.
+
+Interface numbering is the author's choice but must be identical in configs and `inventory.json`.
+
 ## 3. Rules (the same ids in every network; only the addresses change)
 | Id | Source → destination | Service | Must be | Priority | Protected |
 |---|---|---|---|---|---|

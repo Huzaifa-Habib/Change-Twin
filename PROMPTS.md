@@ -89,3 +89,12 @@ test. Find the cause: show the failing output, the diff, and the commit that int
 code or the expectation is wrong, with evidence. Propose the fix, and wait for my approval if it changes an
 expected verdict or a golden file.
 ```
+
+## Prompt 8: learning your module for the viva (each member, after every merged PR)
+
+```
+I am <name>, owner of <module>. Teach me the code merged in PR #<n> so I can defend it in the viva without help.
+Go file by file and function by function in plain language: what it does, why it is written this way, what would
+break if it were removed, and how it is tested. Then ask me 5 questions a panel might ask about it, one at a time,
+and correct my answers. Do not change any code.
+```

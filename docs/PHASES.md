@@ -26,6 +26,7 @@ entry, an update to `progress.md`, a git tag, and the user's confirmation.
 - [ ] (Hasan) `docker-compose.yml` with Batfish only, bound to 127.0.0.1, image pinned by digest, healthcheck; `tools/batfish_smoke.py`; `docs/batfish_notes.md`
 - [ ] (Owais) Draft T1 configs and `inventory.json`, following PROJECT_SPEC section 2
 - [ ] (Jahanzaib) Drafts of `ml/rubric.md` and `ml/features.md`
+- [ ] (Huzaifa) `docs/ai_usage.md` started; ask the supervisor whether AI tools are allowed and record the answer
 
 **Exit gate:** `nox -s verify` is green locally and in CI; `nox -s integration` loads T1 and every file shows
 PASSED; all four members approved the formats pull request.
@@ -53,12 +54,12 @@ regression green; coverage thresholds met.
 wired to the pipeline, upload with all security limits, Dockerfiles (non-root, pinned), nginx security headers,
 full compose (Huzaifa) · `run_eval.py` dry run (Jahanzaib) · pilot results added to the golden regression.
 
-**Exit gate:** 20 of 20 pilot cases correct; `docker compose up` works on a clean machine; upload abuse tests
+**Exit gate:** 20 of 20 pilot cases correct, with every expected verdict confirmed by a named member; `docker compose up` works on a clean machine; upload abuse tests
 pass (oversize, zip slip, symlink, wrong extension); Trivy shows no high or critical issues.
 
 ## Phase 4: 150 cases & ML (Objective 3)
 **Tasks:** `mutations.py`, case specs, `generate_cases.py`, `validate_cases.py` (exact counts, clean old snapshots),
-`run_all.py` (Owais + Hasan) · labelling (A: Jahanzaib, B: Owais, decider: Huzaifa), kappa, `train.py` with held-out
+`run_all.py` (Owais + Hasan) · labelling done by hand by the members (A: Jahanzaib, B: Owais, decider: Huzaifa; Claude Code only builds the sheet), kappa, `train.py` with held-out
 folds, `model.joblib` plus its SHA-256 (Jahanzaib) · priority shown in the API and web app, dataset browser (Huzaifa).
 
 **Exit gate:** counts exact; all old snapshots clean; kappa reported (at least 0.60, or the rubric revised and
@@ -72,6 +73,6 @@ handling, version pinning, user manual, release checklist (Huzaifa) · lab and d
 or missed; fresh-machine test passed; `v1.0` tagged with release notes.
 
 ## Phase 6: Report & defence
-**Tasks:** final report, poster, slides, demo video, handover package, two timed rehearsals.
+**Tasks:** final report (including an AI-assistance statement drawn from `docs/ai_usage.md`), poster, slides, demo video, handover package, two timed rehearsals in which each member explains their own module without notes.
 
 **Exit gate:** every number in the report matches `summary.csv`; supervisor sign-off.

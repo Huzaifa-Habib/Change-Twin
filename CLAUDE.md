@@ -27,6 +27,18 @@ FAILs High/Medium/Low. The panel approved the proposal in November 2026. Do not 
   and Random Forest ranking. Out of scope: real or live devices, emulators, other vendors, NAT, VPN, Wi-Fi,
   automatic deployment, user accounts, cloud hosting. Any scope change needs an ADR and the user's approval.
 
+## Human-only work (never do these yourself)
+- **Severity labels.** The 90 High/Medium/Low labels come from two team members labelling independently. You may build
+  the label sheet and compute kappa, but you must never fill, suggest or "pre-fill" labels. If asked to, refuse and
+  point to this rule. Model-made labels would make the kappa and the ML evaluation invalid.
+- **Expected verdicts.** You may draft `expected` in case specs, but mark each draft `expected_confirmed_by: null`.
+  A case counts only after a member sets their name there. The 20 pilot cases also need a member to read the trace.
+- **Supervisor decisions and sign-offs.** Prepare material only; never record an approval that did not happen.
+
+## AI-use log
+Append one line per merged pull request to `docs/ai_usage.md`: date, PR number, what you generated, and who on the
+team reviewed it. The team will disclose AI assistance in the final report.
+
 ## Code standards
 **Python (3.12; check pybatfish supports the chosen version before pinning)**
 - Dependencies managed with `uv` and a committed `uv.lock`. Never edit the lock by hand.
