@@ -117,6 +117,45 @@ reviewed pull request.
    actually protects you; a history rewrite does not undo a leak.
 5. If gitleaks reports a false positive, the lead decides whether to add it to `.gitleaksignore`.
 
+## Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and on every push to
+`main`. Each job runs the same nox session you run locally, so a green `nox -s verify` on your machine
+should mean a green CI run:
+
+| Job | Runs |
+|---|---|
+| `lint` | `nox -s lint` |
+| `typecheck` | `nox -s typecheck` |
+| `tests` | `nox -s tests` with `HYPOTHESIS_PROFILE=ci` |
+| `security` | `nox -s security` (full git history for gitleaks) |
+| `regression` | `nox -s regression` |
+| `web` | `nox -s web`, then `npm audit --audit-level=high` and `npm run build` |
+| `pre-commit` | `pre-commit run --all-files`, with every hook including the local ones |
+
+Rules for the workflow:
+
+- Every `uses:` is pinned to a full 40-character commit SHA, with the release in a comment
+  (`# v7.0.1`). Resolve the SHA from the GitHub API (`gh api repos/<owner>/<repo>/git/ref/tags/<tag>`;
+  for an annotated tag follow it to the commit), never from memory. Dependabot proposes updates.
+- The token is read-only (`permissions: contents: read`) and checkout uses `persist-credentials: false`.
+- Every job has `timeout-minutes`. A newer push to the same branch or pull request cancels the older run.
+- gitleaks is installed by [`.github/scripts/install-gitleaks.sh`](.github/scripts/install-gitleaks.sh):
+  the pinned 8.30.1 Linux release, checked against a pinned SHA-256 and the release's checksums file.
+
+### Hypothesis profiles
+
+`tests/conftest.py` registers two Hypothesis profiles, chosen with the `HYPOTHESIS_PROFILE` environment
+variable:
+
+- `default` (used locally): 100 examples per property and no per-example time limit (`deadline=None`).
+  The time limit only measured how fast the machine was, so it failed at random on a busy machine.
+- `ci`: the same, plus `derandomize=True` (the same examples on every run) and `print_blob=True` (a failure
+  prints a blob you can replay with `@reproduce_failure`).
+
+To run the tests exactly as CI does: `HYPOTHESIS_PROFILE=ci nox -s tests` (PowerShell:
+`$env:HYPOTHESIS_PROFILE = "ci"; nox -s tests`).
+
 ## Branches, commits and pull requests
 
 - **Branches:** never commit to `main`. One task is one branch and one pull request. Name branches

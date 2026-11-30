@@ -85,7 +85,7 @@ already covers at that point.
 - **Checks:** `pre-commit run --all-files` passes; a throwaway test commit with a fake AWS-style key is blocked
   by gitleaks (done locally, not pushed; result noted in the PR).
 
-### 5. [ ] GitHub CI and repository files
+### 5. [x] GitHub CI and repository files (done by huzaifa-m5, review: Huzaifa)
 - **Owner:** Huzaifa · **Branch:** `m5/ci-github` · **Depends on:** 3, 4
 - **Files:** `.github/workflows/ci.yml` (jobs: lint, typecheck, tests, security, web; actions pinned to full
   commit SHAs; `permissions: contents: read`), `.github/dependabot.yml` (pip/uv, npm, github-actions, docker),

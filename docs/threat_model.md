@@ -71,8 +71,9 @@ memory, hide a problem so a risky change gets PASS, or leak secrets from configs
   Accepted residual risk (ADR 0003).
 - A compromised host operating system, Docker engine or browser.
 - Real or live network devices. ChangeTwin never connects to them and never deploys changes.
-- Cloud hosting, TLS and rate limiting. Hosting the tool anywhere but the local machine needs a new ADR and a
-  new threat model.
+- Cloud hosting and TLS. Hosting the tool anywhere but the local machine needs a new ADR and a new threat
+  model. Rate limiting against network clients is out of scope for the same reason; the local request limits in
+  control C44 protect the tool from hostile or runaway input, not from network attackers.
 - Correctness bugs inside Batfish itself. We record Batfish behaviour in `docs/batfish_notes.md` and never edit
   its output, but we do not audit Batfish's code.
 
@@ -125,6 +126,7 @@ in which the control is built and tested. Phase 0 controls come from the tasks i
 | C41 | GitHub Actions pinned to full commit SHAs | A moved or hijacked Action tag running in CI | 0 (`.github/workflows/ci.yml`, task 5) | planned |
 | C42 | Least-privilege `permissions:` in GitHub Actions | A compromised CI step using broad repository rights | 0 (`permissions: contents: read`, task 5) | planned |
 | C43 | API errors give a helpful message and never a stack trace; details go to the server log | Leaking internal paths and code details; confusing users | 2 (FastAPI app); 5 (error handling hardening) | planned |
+| C44 | API request limits: rate limiting per client, a maximum request body size, request timeouts, and timeouts on every Batfish call | Resource exhaustion and a hung UI from a huge or hostile request, a runaway script or browser tab calling the local API in a loop, or a Batfish analysis that never returns | 2 (FastAPI app and the Batfish client); 5 (hardening: limits tuned and tested under load) | planned |
 
 ## 8. Keeping this document current
 - When a control is merged with its test, change its status to "implemented (PR #n, test `<name>`)".

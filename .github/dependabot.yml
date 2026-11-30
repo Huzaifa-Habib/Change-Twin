@@ -1,0 +1,76 @@
+# Dependabot version updates (docs/threat_model.md C39). Weekly. Minor and patch updates are grouped into
+# one pull request per ecosystem; major updates come one per pull request so they get a closer review.
+# The cooldown delays version updates only, never security updates.
+version: 2
+
+updates:
+  # Python dependencies in uv.lock. "uv" is Dependabot's ecosystem name for uv projects.
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      python-minor-patch:
+        update-types: [minor, patch]
+
+  # The web app (web/package.json and web/package-lock.json).
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  # Actions in .github/workflows/. They are pinned to commit SHAs; Dependabot updates the SHA and the
+  # version comment together.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci(deps)"
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
+
+  # Dockerfiles in the repository root (the app Dockerfiles arrive in Phase 3).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      docker-minor-patch:
+        update-types: [minor, patch]
+
+  # Images in compose files (the Batfish compose file from Phase 0 task 7). Dependabot reads compose files
+  # only through the separate "docker-compose" ecosystem.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      compose-minor-patch:
+        update-types: [minor, patch]

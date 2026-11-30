@@ -56,3 +56,6 @@ evidence/*
 *.swp
 .DS_Store
 Thumbs.db
+
+# Claude Code agent worktrees (local checkouts, never committed)
+.claude/worktrees/
