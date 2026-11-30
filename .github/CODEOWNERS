@@ -1,0 +1,46 @@
+# Code owners for ChangeTwin (CLAUDE.md, "Ownership"). When several lines match, the last one wins.
+#
+# Only the team lead's GitHub username is known so far. The other modules are commented lines: replace
+# TODO(username) with the member's real GitHub username and uncomment the line in a reviewed pull request.
+# Never guess a username, because GitHub notifies whoever owns it. The module file names below come from
+# the task lists in docs/PHASES.md; most files do not exist yet, so check each path when it is created.
+
+# Default for the whole repository: M5 Report & Integration, repository, CI and release
+# (Huzaifa, 2023F-BCNS-047, team lead).
+*                                   @Huzaifa-Habib
+
+# M5 Report & Integration, repository, CI, release: Huzaifa (2023F-BCNS-047)
+/.github/                           @Huzaifa-Habib
+/api/                               @Huzaifa-Habib
+/web/                               @Huzaifa-Habib
+/changetwin/schema.py               @Huzaifa-Habib
+/changetwin/errors.py               @Huzaifa-Habib
+/pyproject.toml                     @Huzaifa-Habib
+/uv.lock                            @Huzaifa-Habib
+/noxfile.py                         @Huzaifa-Habib
+/.pre-commit-config.yaml            @Huzaifa-Habib
+/SECURITY.md                        @Huzaifa-Habib
+/CONTRIBUTING.md                    @Huzaifa-Habib
+/CHANGELOG.md                       @Huzaifa-Habib
+
+# M1 Input & Inventory: Owais (2023F-BCNS-001)
+# /networks/                        TODO(username) Owais
+# /changetwin/ios_blocks.py         TODO(username) Owais
+# /changetwin/inventory.py          TODO(username) Owais
+# /changetwin/dependency.py         TODO(username) Owais
+# /changetwin/secrets.py            TODO(username) Owais
+
+# M2 Batfish + M3 Coverage Gate: Hasan (2023F-BCNS-016)
+# /docker-compose.yml               TODO(username) Hasan
+# /tools/batfish_smoke.py           TODO(username) Hasan
+# /tools/evidence.py                TODO(username) Hasan
+# /docs/batfish_notes.md            TODO(username) Hasan
+# /changetwin/batfish_client.py     TODO(username) Hasan
+# /changetwin/verdict.py            TODO(username) Hasan
+# /changetwin/gate.py               TODO(username) Hasan
+# /changetwin/pipeline.py           TODO(username) Hasan
+# /changetwin/cli.py                TODO(username) Hasan
+
+# M4 Ranking + Evaluation: Jahanzaib (2023F-BCNS-027)
+# /ml/                              TODO(username) Jahanzaib
+# /changetwin/features.py           TODO(username) Jahanzaib
