@@ -126,7 +126,7 @@ already covers at that point.
   `hostname`; `nox -s integration` loads T1 and every file shows PASSED (exit-gate requirement). Full rule
   checks are Phase 1 work.
 
-### 9. [ ] ML rubric and feature drafts
+### 9. [x] ML rubric and feature drafts (done by jahanzaib-m4, review: Huzaifa; Owais's review pending; open questions in issues #5–#7 and the files)
 - **Owner:** Jahanzaib · **Branch:** `m4/rubric-features` · **Depends on:** nothing
 - **Files:** `ml/rubric.md` (High/Medium/Low definitions and decision questions, **no labels for any case**),
   `ml/features.md` (the eight features from PROJECT_SPEC section 8: source field, type, range, how a missing
