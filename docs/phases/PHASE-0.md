@@ -107,7 +107,7 @@ already covers at that point.
   freshly exported ones; YAML loaded only via `yaml.safe_load`; coverage ≥ 90% for `changetwin/`.
   **Approved by all four members** on GitHub (exit-gate requirement).
 
-### 7. [ ] Local Batfish
+### 7. [x] Local Batfish (done by hasan-m2-m3, review: Huzaifa; Hasan's review pending)
 - **Owner:** Hasan · **Branch:** `m2/batfish-compose` · **Depends on:** 3
 - **Files:** `docker-compose.yml` (service `batfish` only, image `batfish/allinone` pinned by digest, ports bound
   to `127.0.0.1`, `no-new-privileges`, healthcheck), `tools/batfish_smoke.py` (loads a snapshot folder, prints
