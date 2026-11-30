@@ -1,0 +1,66 @@
+# Pre-commit hooks for ChangeTwin. Install once per clone with `pre-commit install` (see CONTRIBUTING.md).
+# Every `rev:` is an exact release tag. Dependabot does not update this file; bump revs with
+# `pre-commit autoupdate` in a reviewed pull request and keep ruff in step with uv.lock.
+minimum_pre_commit_version: "4.0.0"
+default_install_hook_types: [pre-commit]
+default_stages: [pre-commit]
+
+repos:
+  # Generic file hygiene and secret checks.
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+      - id: check-json
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+        # Windows scripts keep CRLF on purpose (see .gitattributes).
+        exclude: '\.(bat|cmd|ps1)$'
+
+  # Ruff lint and format. Keep this rev equal to the ruff version in uv.lock (nox uses the lock).
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+      - id: ruff-format
+
+  - repo: local
+    hooks:
+      # Files that usually hold secrets are never committed, even with `git add -f` past .gitignore.
+      # `language: fail` rejects every staged file that matches `files`. Matching is case-insensitive.
+      # The list is in CONTRIBUTING.md ("Secrets and sensitive files"); keep both in step.
+      - id: forbid-secret-files
+        name: forbid secret-bearing files
+        entry: "secret-bearing file type; never commit it (see CONTRIBUTING.md, Secrets and sensitive files):"
+        language: fail
+        files: '(?i)(^|/)(\.env(\..+)?|[^/]*\.(pem|key|p12|pfx|kdbx|tfvars)|id_rsa[^/]*|id_ed25519[^/]*|credentials[^/]*\.json|secrets\.[^/]*|\.npmrc|\.pypirc)$|^\.claude/settings\.local\.json$'
+        exclude: '(?i)(^|/)\.env\.example$'
+
+      # mypy runs through uv from uv.lock, with the same targets and strict settings as
+      # `nox -s typecheck` (pyproject.toml [tool.mypy], pydantic plugin, types-PyYAML).
+      # A mirrors-mypy hook would need its own copy of every dependency and could drift from the lock.
+      - id: mypy
+        name: mypy (strict, via uv)
+        entry: uv run --locked mypy changetwin api
+        language: system
+        types_or: [python, pyi]
+        files: '^(changetwin|api)/'
+        pass_filenames: false
+        require_serial: true
+
+      # gitleaks uses the installed binary (8.30.1 pinned in CONTRIBUTING.md). The official hook
+      # is `language: golang` and needs a Go toolchain to build, which Windows machines here lack.
+      # `nox -s security` and CI scan the full git history with the same binary.
+      - id: gitleaks
+        name: gitleaks (staged changes)
+        entry: gitleaks git --pre-commit --staged --redact --no-banner --verbose
+        language: system
+        pass_filenames: false
+        always_run: true

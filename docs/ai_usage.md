@@ -21,3 +21,4 @@ Whether, and how, the supervisor allows AI tools in the FYDP is tracked in
 | 2026-11-30 | #3 | huzaifa-m5 | ADRs 0000–0003 and `docs/threat_model.md` (documentation) | Huzaifa (Hasan's review, named in the plan, still pending) |
 | 2026-11-30 | #4 | jahanzaib-m4 | `ml/rubric.md` and `ml/features.md` drafts (documentation; no labels) | Huzaifa (Owais's review, named in the plan, still pending) |
 | 2026-11-30 | #8 | huzaifa-m5 | Repository scaffold: pyproject, uv.lock, noxfile, changetwin package stubs, golden checker with tests, folder READMEs, CHANGELOG | Huzaifa |
+| 2026-11-30 | #9 | huzaifa-m5 | Pinned pre-commit hooks (ruff, mypy, gitleaks, secret-file blocklist, hygiene hooks), CONTRIBUTING.md, .gitignore patterns | Huzaifa |
