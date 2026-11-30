@@ -23,3 +23,4 @@ Whether, and how, the supervisor allows AI tools in the FYDP is tracked in
 | 2026-11-30 | #8 | huzaifa-m5 | Repository scaffold: pyproject, uv.lock, noxfile, changetwin package stubs, golden checker with tests, folder READMEs, CHANGELOG | Huzaifa |
 | 2026-11-30 | #9 | huzaifa-m5 | Pinned pre-commit hooks (ruff, mypy, gitleaks, secret-file blocklist, hygiene hooks), CONTRIBUTING.md, .gitignore patterns | Huzaifa |
 | 2026-11-30 | #10 | hasan-m2-m3 | Hardened, digest-pinned Batfish compose, `tools/batfish_smoke.py` with unit and integration tests, `docs/batfish_notes.md` (incl. trace_length definition, #6), pybatfish integration group | Huzaifa (Hasan's review, named in the plan, still pending) |
+| 2026-11-30 | #12 | huzaifa-m5 | CI workflow (SHA-pinned actions, verified gitleaks), Dependabot, CODEOWNERS, PR/issue templates, SECURITY.md, minimal web app with tests, Hypothesis profiles, threat-model control C44 | Huzaifa |
