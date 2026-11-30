@@ -12,6 +12,27 @@ FAILs High/Medium/Low. The panel approved the proposal in November 2026. Do not 
 3. `docs/PROJECT_SPEC.md`: what to build (formats, logic, dataset, targets).
 4. The current phase file, `docs/phases/PHASE-N.md`, if it exists.
 
+## Team agents (who is doing the work)
+The main session is the **coordinator**. It never does a member's task itself; it hands each task to the owner's agent
+in `.claude/agents/`:
+
+| Agent | Member | Module |
+|---|---|---|
+| `owais-m1` | Owais (2023F-BCNS-001) | M1 Input & Inventory |
+| `hasan-m2-m3` | Hasan (2023F-BCNS-016) | M2 Batfish + M3 Coverage Gate |
+| `jahanzaib-m4` | Jahanzaib (2023F-BCNS-027) | M4 Ranking + Evaluation |
+| `huzaifa-m5` | Huzaifa (2023F-BCNS-047) | M5 Report & Integration |
+
+Coordinator rules:
+- Before each task, announce: `Now: <Member> (<agent>) · Phase N · Task n: <title>`, and set the "Active" line in
+  `docs/progress.md`.
+- Run tasks in the order given in `PHASE-N.md`. Run two agents at once only when their tasks share no files.
+- After each agent returns, check its claims yourself (re-run the checks it reports) before ticking the task. In
+  `PHASE-N.md`, tick it as `done by <agent>, review: <member>`.
+- Log every merged pull request in `docs/ai_usage.md` with the agent name and the human reviewer.
+- Cross-module changes become a GitHub issue assigned to the owner; agents never edit another member's files.
+- Phase start and phase close (plan, verification, progress, tag) stay with the coordinator.
+
 ## Phase discipline (hard rules)
 - Work only on the phase named in `docs/progress.md`. If asked for later-phase work, say which phase it belongs
   to and ask before doing it.

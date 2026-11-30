@@ -5,6 +5,8 @@ entry, an update to `progress.md`, a git tag, and the user's confirmation.
 
 > **Schedule note (30 Nov 2026):** Phase 0 was planned for 10–30 Nov and starts late. Finish it by 7 Dec 2026.
 > The Objective 1 date (31 Jan 2027) does not move.
+> Phases run strictly in order. The dates are planning windows: a phase starts only after the previous one is
+> closed and confirmed by the user.
 
 | Phase | Dates | Proposal objective | Tag |
 |---|---|---|---|

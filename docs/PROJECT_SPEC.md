@@ -57,6 +57,9 @@ redistributes its static routes into its site's OSPF. Branch guest internet traf
 
 Interface numbering is the author's choice but must be identical in configs and `inventory.json`.
 
+Each network lives in `networks/T1/`, `networks/T2/` and `networks/T3/`, with `configs/<hostname>.cfg`,
+`inventory.json` and `rules.yaml` in each folder.
+
 ## 3. Rules (the same ids in every network; only the addresses change)
 | Id | Source → destination | Service | Must be | Priority | Protected |
 |---|---|---|---|---|---|
