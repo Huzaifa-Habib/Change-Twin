@@ -66,7 +66,7 @@ already covers at that point.
 - **Checks:** every control in CLAUDE.md "Security rules" appears in `threat_model.md` with the phase that
   implements it; review by Hasan.
 
-### 3. [ ] Repository scaffold
+### 3. [x] Repository scaffold (done by huzaifa-m5, review: Huzaifa)
 - **Owner:** Huzaifa · **Branch:** `m5/repo-scaffold` · **Depends on:** 2 (tooling ADR)
 - **Files:** the folder tree above with READMEs; `pyproject.toml` (Python `>=3.12,<3.13`, ruff, mypy strict,
   pytest, coverage with branch=true and `fail_under` 90 for `changetwin/`, 80 for `api/`), `uv.lock` (made by
