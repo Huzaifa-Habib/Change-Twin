@@ -1,0 +1,83 @@
+[project]
+name = "changetwin"
+version = "0.0.0"
+description = "Checks a proposed Cisco IOS change against named rules with Batfish and a coverage gate."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+authors = [{ name = "ChangeTwin team (SSUET FYDP group CNS-14)" }]
+dependencies = [
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.4",
+]
+
+[dependency-groups]
+dev = [
+    "bandit>=1.9.4",
+    "hypothesis>=6.170.26",
+    "mypy>=2.4.1",
+    "pip-audit>=2.10.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+    "types-pyyaml>=6.0.12.20261122",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["changetwin", "api"]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = ["web"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "N", "PL"]
+
+[tool.ruff.lint.per-file-ignores]
+# assert is how pytest checks results; it is allowed in tests only.
+"tests/**/*.py" = ["S101"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["changetwin", "api"]
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["changetwin", "api"]
+plugins = ["pydantic.mypy"]
+warn_unreachable = true
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+markers = [
+    "integration: needs a running Batfish service (run with `nox -s integration`)",
+]
+xfail_strict = true
+
+# ---------------------------------------------------------------- coverage
+[tool.coverage.run]
+branch = true
+source = ["changetwin", "api"]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = false
+# The per-package thresholds (90% for changetwin/, 80% for api/) are enforced as two separate
+# `coverage report --include=... --fail-under=...` calls in the `tests` nox session.
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.:",
+]
+
+# ---------------------------------------------------------------- bandit
+[tool.bandit]
+exclude_dirs = ["tests", ".venv", ".nox", "web"]
