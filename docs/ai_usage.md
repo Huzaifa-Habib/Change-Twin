@@ -18,3 +18,4 @@ Whether, and how, the supervisor allows AI tools in the FYDP is tracked in
 |---|---|---|---|---|
 | 2026-11-30 | #1 | huzaifa-m5 | Commit of the four team agent definitions and the approved Phase 0 plan (docs edited by the coordinator session) | Huzaifa |
 | 2026-11-30 | #2 | huzaifa-m5 | `docs/ai_usage.md` and `docs/supervisor_questions.md` (documentation; answer fields left blank) | Huzaifa |
+| 2026-11-30 | #3 | huzaifa-m5 | ADRs 0000–0003 and `docs/threat_model.md` (documentation) | Huzaifa (Hasan's review, named in the plan, still pending) |
