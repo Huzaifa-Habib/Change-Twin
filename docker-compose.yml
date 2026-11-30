@@ -1,0 +1,58 @@
+# Local Batfish for ChangeTwin (Phase 0 task 7, owner Hasan). Start: `docker compose up -d`.
+# Every setting below was tested on 30 Nov 2026; the results and errors are in docs/batfish_notes.md.
+services:
+  batfish:
+    # batfish/allinone, multi-arch index digest taken from `docker buildx imagetools inspect`
+    # (Batfish 2026.08.27.3685, paired with pybatfish 2026.9.17.3748).
+    image: batfish/allinone@sha256:54cb0ed94fd9a3c1ca0985f73e5be479e955cee9b9f6a6799b66be3364fd8e5c
+    # The image's ENTRYPOINT is ./wrapper.sh (Cmd is null); it starts Batfish AND a Jupyter server.
+    # We replace the entrypoint (a `command:` would only be passed to wrapper.sh as arguments) to
+    # run only the Batfish service, with the same java line as wrapper.sh, without the bundled
+    # Jupyter notebook server (not needed, and it listens on all interfaces inside the container).
+    entrypoint:
+      - java
+      - -XX:-UseCompressedOops
+      - -XX:+UseContainerSupport
+      - -XX:MaxRAMPercentage=80
+      - -Dlog4j.configurationFile=log4j2.yaml
+      - -cp
+      - allinone-bundle.jar
+      - org.batfish.allinone.Main
+      - -runclient
+      - "false"
+      - -loglevel
+      - warn
+      - -coordinatorargs
+      - -templatedirs questions -containerslocation /data/containers
+    # pybatfish talks only to port 9996 (Session default); nothing else is published.
+    ports:
+      - "127.0.0.1:9996:9996"
+    # uid/gid 1000 is the image's existing `ubuntu` user.
+    user: "1000:1000"
+    read_only: true
+    # Batfish keeps networks and snapshots under /data (HOME=/data); they live in memory and are
+    # lost on `docker compose down`, which is fine because every run re-uploads its snapshots.
+    tmpfs:
+      - /data:uid=1000,gid=1000,mode=0700,size=1g
+      - /tmp:uid=1000,gid=1000,mode=1777,size=256m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: "no"
+    # Healthy only if the API answers /v2/version with a Batfish version AND /data is writable
+    # (with a read-only /data the API still answers but every snapshot upload fails).
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - >-
+          import json, tempfile, urllib.request;
+          r = urllib.request.urlopen('http://127.0.0.1:9996/v2/version', timeout=5);
+          assert r.status == 200 and json.load(r).get('Batfish');
+          tempfile.TemporaryFile(dir='/data').close()
+      interval: 10s
+      timeout: 8s
+      retries: 6
+      start_period: 60s
