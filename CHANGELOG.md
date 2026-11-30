@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to ChangeTwin are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each phase closes with a tag (Phase 0:
+`v0.0-foundation`); the release is `v1.0`.
+
+## [Unreleased]
+
+### Added
+- Project rules (`CLAUDE.md`), project specification and phase plan (`docs/PROJECT_SPEC.md`, `docs/PHASES.md`).
+- Team agent definitions in `.claude/agents/` and the approved Phase 0 plan (`docs/phases/PHASE-0.md`) (#1).
+- AI-use log (`docs/ai_usage.md`) and the supervisor question about AI tools (`docs/supervisor_questions.md`) (#2).
+- ADRs 0000 to 0003 (template, use of ADRs, uv and nox tooling, local-only threat model) and
+  `docs/threat_model.md` (#3).
+- Repository scaffold (Phase 0 task 3): the folder tree with a README per folder, `pyproject.toml` (Python
+  3.12, ruff, mypy strict, pytest, branch coverage), `uv.lock`, `.python-version`, `noxfile.py` with the
+  sessions `lint`, `typecheck`, `tests`, `security`, `regression`, `web`, `verify`, `integration` and
+  `update-golden`, `changetwin/errors.py`, the golden checker `changetwin/golden.py`, unit tests,
+  `docs/golden-changes.md`, `.gitignore` and `.gitattributes` (LF line endings).
