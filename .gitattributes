@@ -1,1 +1,29 @@
+# Normalise every text file to LF in the repository and the working tree (also on Windows).
 * text=auto eol=lf
+
+# Windows scripts keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files: never convert or diff as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.tgz binary
+*.docx binary
+*.xlsx binary
+*.pptx binary
+*.woff binary
+*.woff2 binary
+*.joblib binary
+*.pkl binary
+
+# Lock files: generated, not reviewed line by line.
+uv.lock linguist-generated=true -diff
+web/package-lock.json linguist-generated=true -diff
