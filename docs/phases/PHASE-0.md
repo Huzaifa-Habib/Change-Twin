@@ -77,7 +77,7 @@ already covers at that point.
 - **Checks:** `nox -l` lists every session; `nox -s lint typecheck tests security` passes; `update-golden` refuses
   to run without `--reason`; coverage report shows branch coverage.
 
-### 4. [ ] Pre-commit hooks
+### 4. [x] Pre-commit hooks (done by huzaifa-m5, review: Huzaifa)
 - **Owner:** Huzaifa · **Branch:** `m5/pre-commit` · **Depends on:** 3
 - **Files:** `.pre-commit-config.yaml` (ruff, ruff-format, mypy, gitleaks, check-yaml, check-json,
   detect-private-key, end-of-file-fixer, trailing-whitespace; hook revisions pinned), CONTRIBUTING.md section on

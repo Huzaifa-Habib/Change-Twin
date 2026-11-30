@@ -1,7 +1,7 @@
 # ChangeTwin progress
 
 **Current phase:** 0 (Setup & foundations), in progress (plan approved 30 Nov 2026)
-**Active:** Huzaifa (huzaifa-m5) · Phase 0 · Task 4: Pre-commit hooks
+**Active:** Huzaifa (huzaifa-m5) · Phase 0 · Task 5: GitHub CI and repository files
 **Last updated:** 30 Nov 2026
 
 | Phase | Status | Tag | Evidence |
