@@ -30,18 +30,19 @@ GOLDEN_CHANGE_LOG = "docs/golden-changes.md"
 PYTEST_NO_TESTS_COLLECTED = 5
 
 
-def install_locked(session: nox.Session) -> None:
-    """Install the project and its dev group into the session venv from ``uv.lock``.
+def install_locked(session: nox.Session, *extra_groups: str) -> None:
+    """Install the project, its dev group and any extra groups into the venv from ``uv.lock``.
 
     Args:
         session: The running nox session.
+        extra_groups: Further dependency groups to install, e.g. ``integration`` (pybatfish).
     """
+    group_args = [arg for group in ("dev", *extra_groups) for arg in ("--group", group)]
     session.run_install(
         "uv",
         "sync",
         "--locked",
-        "--group",
-        "dev",
+        *group_args,
         env={"UV_PROJECT_ENVIRONMENT": session.virtualenv.location},
         external=True,
     )
@@ -200,12 +201,13 @@ def verify(session: nox.Session) -> None:
 def integration(session: nox.Session) -> None:
     """Run the tests marked ``integration`` (they need a running Batfish service).
 
-    If pytest collects no integration tests (exit code 5), the session fails with a clear message.
+    Installs the ``integration`` dependency group (pybatfish) on top of ``dev``. If pytest
+    collects no integration tests (exit code 5), the session fails with a clear message.
 
     Args:
         session: The running nox session.
     """
-    install_locked(session)
+    install_locked(session, "integration")
     try:
         session.run("pytest", "-m", "integration", *session.posargs)
     except CommandFailed as exc:

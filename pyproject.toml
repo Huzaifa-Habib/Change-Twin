@@ -21,6 +21,9 @@ dev = [
     "ruff>=0.17.6",
     "types-pyyaml>=6.0.12.20261122",
 ]
+integration = [
+    "pybatfish==2026.9.17.3748",
+]
 
 [build-system]
 requires = ["hatchling"]
