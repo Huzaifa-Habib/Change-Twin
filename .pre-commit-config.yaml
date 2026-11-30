@@ -33,6 +33,16 @@ repos:
 
   - repo: local
     hooks:
+      # Files that usually hold secrets are never committed, even with `git add -f` past .gitignore.
+      # `language: fail` rejects every staged file that matches `files`. Matching is case-insensitive.
+      # The list is in CONTRIBUTING.md ("Secrets and sensitive files"); keep both in step.
+      - id: forbid-secret-files
+        name: forbid secret-bearing files
+        entry: "secret-bearing file type; never commit it (see CONTRIBUTING.md, Secrets and sensitive files):"
+        language: fail
+        files: '(?i)(^|/)(\.env(\..+)?|[^/]*\.(pem|key|p12|pfx|kdbx|tfvars)|id_rsa[^/]*|id_ed25519[^/]*|credentials[^/]*\.json|secrets\.[^/]*|\.npmrc|\.pypirc)$|^\.claude/settings\.local\.json$'
+        exclude: '(?i)(^|/)\.env\.example$'
+
       # mypy runs through uv from uv.lock, with the same targets and strict settings as
       # `nox -s typecheck` (pyproject.toml [tool.mypy], pydantic plugin, types-PyYAML).
       # A mirrors-mypy hook would need its own copy of every dependency and could drift from the lock.

@@ -26,9 +26,23 @@ web/coverage/
 npm-debug.log*
 
 # Secrets and local settings (no secrets are needed; never commit these)
+# The forbid-secret-files pre-commit hook blocks the same patterns (see CONTRIBUTING.md).
 .env
 .env.*
+!.env.example
 .claude/settings.local.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.kdbx
+*.tfvars
+id_rsa*
+id_ed25519*
+credentials*.json
+secrets.*
+.npmrc
+.pypirc
 
 # Outputs of later phases: keep only the READMEs
 results/*

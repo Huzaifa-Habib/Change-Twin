@@ -24,7 +24,8 @@ The hooks in [`.pre-commit-config.yaml`](.pre-commit-config.yaml) run on every `
 - file hygiene: `check-yaml`, `check-json`, `check-toml`, `check-merge-conflict`,
   `check-added-large-files` (over 1 MB is blocked), `end-of-file-fixer`, `trailing-whitespace`,
   `mixed-line-ending --fix=lf` (`.bat`, `.cmd` and `.ps1` keep CRLF, as in `.gitattributes`);
-- secrets: `detect-private-key` and `gitleaks` on the staged changes;
+- secrets: `forbid-secret-files` (see "Secrets and sensitive files"), `detect-private-key` and
+  `gitleaks` on the staged changes;
 - Python: `ruff-check`, `ruff-format` and `mypy --strict` on `changetwin/` and `api/`.
 
 A hook that fixes a file (for example, trailing whitespace) stops the commit. Check the change, `git add` the
@@ -77,6 +78,44 @@ request, and keep the `ruff-pre-commit` rev equal to the ruff version in `uv.loc
 
 Never use `git commit --no-verify`. If a hook fails and you cannot see why, ask the module owner or
 Huzaifa (team lead).
+
+## Secrets and sensitive files
+
+ChangeTwin needs no secrets: no API keys, passwords or tokens. The lab configs are fictional. Three
+layers keep secrets out of the repository:
+
+1. `.gitignore` ignores the file types below.
+2. The `forbid-secret-files` pre-commit hook rejects them even if someone runs `git add -f`.
+   Matching ignores case and works in any folder.
+3. `gitleaks` scans the staged content of every commit, and `nox -s security` and CI scan the whole
+   history.
+
+Blocked file names and patterns:
+
+| Pattern | Why |
+|---|---|
+| `.env`, `.env.*` (`.env.example` is allowed) | environment files with keys and passwords |
+| `*.pem`, `*.key`, `*.p12`, `*.pfx` | private keys and certificate bundles |
+| `id_rsa*`, `id_ed25519*` | SSH keys |
+| `*.kdbx` | KeePass password databases |
+| `credentials*.json`, `secrets.*` | cloud and service credentials |
+| `*.tfvars` | Terraform variables, often with secrets |
+| `.npmrc`, `.pypirc` | can hold registry tokens |
+| `.claude/settings.local.json` | personal Claude Code settings |
+
+If the hook blocks a file you really need, do not rename it to get past the hook. Ask Huzaifa (team
+lead). The pattern list is in `.pre-commit-config.yaml` and `.gitignore`; change both together in a
+reviewed pull request.
+
+### If a secret is committed
+
+1. Treat it as leaked as soon as it is pushed, even to a branch, even if you delete it a minute later.
+2. **Rotate it first:** revoke or change the key, token or password where it was issued.
+3. Tell Huzaifa (team lead) and open an issue that does **not** contain the secret.
+4. Remove the file in a normal commit. Rewriting git history (`git filter-repo`, force-push) happens
+   only with the lead's approval, because it breaks every other clone. Rotating the secret is what
+   actually protects you; a history rewrite does not undo a leak.
+5. If gitleaks reports a false positive, the lead decides whether to add it to `.gitleaksignore`.
 
 ## Branches, commits and pull requests
 
