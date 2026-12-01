@@ -1,0 +1,9 @@
+# Example case.yaml (PROJECT_SPEC section 4). Illustrative only; not a dataset case.
+id: T1-INC-DEV-01
+topology: T1
+category: incomplete_device
+change_type: ACL
+target_rule: R1
+expected: UNKNOWN
+description: Permit Guest to Payroll in GUEST_IN; core.cfg left out
+expected_confirmed_by: null

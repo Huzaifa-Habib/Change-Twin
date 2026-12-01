@@ -9,10 +9,17 @@
   `validate_snapshot_dir`, `judge_parse_status`, `format_table` (pure, unit-tested) and
   `fetch_parse_status` (Batfish I/O). pybatfish is in the `integration` dependency group.
 
+- `export_schemas.py` (Phase 0 task 6, owner Huzaifa): writes the JSON Schemas of the four data formats
+  from `changetwin/schema.py` to `docs/schemas/` (sorted keys, LF, trailing newline). `--check` writes
+  nothing and exits 1 if a committed schema is missing or out of date; `tests/unit/test_schema.py` runs the
+  same check. Public functions: `build_schemas`, `render`, `stale_files`, `write_schemas`, `main`.
+
 **Example**
 ```bash
+uv run python -m tools.export_schemas          # regenerate docs/schemas/*.schema.json
+uv run python -m tools.export_schemas --check  # exit 1 if they are stale
 docker compose up -d
 uv run --group integration python tools/batfish_smoke.py tests/integration/fixtures/smoke
 ```
 
-**Later.** `export_schemas.py` (Phase 0 task 6), then `evidence.py` and the case generators.
+**Later.** `evidence.py` and the case generators.
