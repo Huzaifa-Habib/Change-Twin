@@ -55,8 +55,25 @@ has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in the
 `verdict`, `gate`, `pipeline` for three workflows, `cli` (Hasan) · `features`, `ml/baseline` (Jahanzaib) ·
 FastAPI and React on mock data, API tests (Huzaifa) · golden regression for the 5 demo cases.
 
+**Added tasks (ADRs 0006–0009, approved by the user on 1 Dec 2026):** root cause for each FAIL from the traces
+(failing flow, responsible ACL line via `testFilters` or route) and the fix verification run on the patched
+copy, with the `testFilters` and timing experiments in `batfish_notes.md` (Hasan, ADR 0006) · mapping Batfish
+lines to old/new file, block and line number, and the patched copy built in a fresh temporary folder (Owais,
+ADR 0006) · the bounded `differentialReachability` impact query (zone subnets only, 50-flow cap, time limit,
+`covered_by` mapping) and its experiments in `batfish_notes.md` (Hasan, ADR 0007) · the `TraceHop` path data
+(Hasan, ADRs 0006 and 0009) · the workflow flag that runs any case as `batfish_only`, `any_warning` or
+`changetwin` from the same snapshots (Hasan, ADR 0008) · schema models `Flow`, `TraceHop`, `RootCause`,
+`FixSuggestion`, `UnintendedImpact` and their validators, golden files updated with the user's approval
+(Huzaifa, ADRs 0006 and 0007).
+
 **Exit gate:** the CLI gives the spec's verdicts for all five demo cases under all three workflows; golden
 regression green; coverage thresholds met.
+**Enhancement checks (ADRs 0006–0008):** under `nox -s integration`, an ACL FAIL fixture and a route FAIL
+fixture each give the right responsible line and a `verified` fix, and a fix that breaks another rule gives
+`not_verified`; the user's input folder is byte-identical before and after a run (hash test); the impact query
+lists a side-effect flow outside R1–R6 on its fixture; the R1–R6 verdicts of all five demo cases are identical
+with root cause and impact on and off; a forced tiny time limit gives `not_verified` / `timed_out` and leaves
+every verdict unchanged.
 **Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
 has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
 `docs/learning/<member>.md`, that they can explain the work.
@@ -66,8 +83,20 @@ has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in the
 wired to the pipeline, upload with all security limits, Dockerfiles (non-root, pinned), nginx security headers,
 full compose (Huzaifa) · `run_eval.py` dry run (Jahanzaib) · pilot results added to the golden regression.
 
+**Added tasks (ADRs 0006, 0007, 0009):** report and web sections for the root cause, the fix ("Advice only. Not
+applied to your files.") and its verification status, and the "Unintended impact" section with its status in
+words (Huzaifa) · topology view from `inventory_new.json` with the failing path highlighted hop by hop, a text
+hop list, a drop marker that is not colour-only, and keyboard access (Huzaifa, ADR 0009) · for every pilot FAIL,
+a member reads the root cause and fix and records "agree" or "disagree, because ..." in `cases/pilot/LOG.md`
+(Hasan + Owais).
+
 **Exit gate:** 20 of 20 pilot cases correct, with every expected verdict confirmed by a named member; `docker compose up` works on a clean machine; upload abuse tests
 pass (oversize, zip slip, symlink, wrong extension); Trivy shows no high or critical issues.
+**Enhancement checks (ADRs 0006, 0007, 0009):** web tests show hostile names and config text (`<script>`,
+`"><svg onload=...>`, very long lines) rendered as text in the report, the impact section and the topology
+view; the topology view works under the production CSP in the compose stack; jsx-a11y lint passes; a
+`timed_out` or `incomplete_input` impact status is never shown as "no impact"; there is no API endpoint or UI
+action that applies a fix; every pilot FAIL has a member's root-cause note in `cases/pilot/LOG.md`.
 **Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
 has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
 `docs/learning/<member>.md`, that they can explain the work.
@@ -77,8 +106,19 @@ has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in the
 `run_all.py` (Owais + Hasan) · labelling done by hand by the members (A: Jahanzaib, B: Owais, decider: Huzaifa; Claude Code only builds the sheet), kappa, `train.py` with held-out
 folds, `model.joblib` plus its SHA-256 (Jahanzaib) · priority shown in the API and web app, dataset browser (Huzaifa).
 
+**Added tasks (ADRs 0008, 0009):** every generated case records its mutation operator names in `case.yaml`
+`mutations` (Owais, ADR 0008) · `run_all.py` writes a result per case for each of the three workflows (Hasan,
+ADR 0008) · `run_eval.py` on the dataset: per-workflow confusion matrices, false PASS, false FAIL, accuracy,
+mutation scores and the exact McNemar test (Jahanzaib, ADR 0008) · per-tree path contributions and template
+reasons in `changetwin/ranking.py` (Jahanzaib, ADR 0009) · schema fields `CaseSpec.mutations` and
+`PriorityExplanation` (Huzaifa) · contribution chart and reason next to each priority in the web app (Huzaifa,
+ADR 0009).
+
 **Exit gate:** counts exact; all old snapshots clean; kappa reported (at least 0.60, or the rubric revised and
 labelling redone); fold scores saved; the model hash is checked when it loads.
+**Enhancement checks (ADRs 0008, 0009):** every case lists at least one known mutation name; all 150 cases
+have results in all three workflows; for every ranked FAIL, base value plus contributions equals the predicted
+probability (test), and the explanation is identical across two runs.
 **Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
 has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
 `docs/learning/<member>.md`, that they can explain the work.
@@ -87,8 +127,16 @@ has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in the
 **Tasks:** final rerun on the frozen engine, `summary.csv`, charts, error analysis (Jahanzaib + Hasan) · error
 handling, version pinning, user manual, release checklist (Huzaifa) · lab and dataset chapters (Owais).
 
+**Added tasks (ADRs 0006–0008):** final gate-value run on the frozen engine: `results/gate_value.csv`,
+confusion-matrix and mutation-score charts, and the error analysis of every false PASS in any workflow
+(Jahanzaib + Hasan) · fix-verification rate (verified fixes out of the FAIL cases) and unintended-impact counts
+reported (Hasan) · user manual sections on the root cause, the fix advice and the impact section (Huzaifa).
+
 **Exit gate:** `nox -s generate run_all train evaluate` recreates every number; all targets reported, whether met
 or missed; fresh-machine test passed; `v1.0` tagged with release notes.
+**Enhancement checks (ADRs 0006–0008):** `nox -s evaluate` recreates `results/gate_value.csv` and its charts;
+the ChangeTwin false-PASS count on all 150 cases (target 0) and the `batfish_only` false-PASS count are both
+reported, whatever they are; the fix-verification rate is reported.
 **Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
 has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
 `docs/learning/<member>.md`, that they can explain the work.
@@ -96,7 +144,12 @@ has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in the
 ## Phase 6: Report & defence
 **Tasks:** final report (including an AI-assistance statement drawn from `docs/ai_usage.md`), poster, slides, demo video, handover package, two timed rehearsals in which each member explains their own module without notes.
 
+**Added tasks (ADRs 0006–0009):** a report chapter on the coverage gate's value against the no-gate baseline,
+from `results/gate_value.csv` (Jahanzaib supplies the numbers, Huzaifa assembles) · demo-video segments on the
+root cause and verified fix, the impact section and the path view (Huzaifa).
+
 **Exit gate:** every number in the report matches `summary.csv`; supervisor sign-off.
+**Enhancement checks (ADR 0008):** every gate-value number in the report matches `results/gate_value.csv`.
 **Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
 has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
 `docs/learning/<member>.md`, that they can explain the work.

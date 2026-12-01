@@ -14,6 +14,7 @@ model answers. A guide describes only what exists in the repository.
 | Hasan (2023F-BCNS-016) | M2 Batfish + M3 Coverage Gate | not written yet |
 | Jahanzaib (2023F-BCNS-027) | M4 Ranking + Evaluation | not written yet |
 | Huzaifa (2023F-BCNS-047) | M5 Report & Integration | [`huzaifa.md`](huzaifa.md) |
+| All four members | The four enhancements (ADRs 0006 to 0009), viva questions per member and a whole-team pitch | [`enhancements.md`](enhancements.md) |
 
 **Who updates them.** The member's own agent (`owais-m1`, `hasan-m2-m3`, `jahanzaib-m4`, `huzaifa-m5`) updates
 the guide after each phase, through a normal pull request, so it covers everything merged in that module.
