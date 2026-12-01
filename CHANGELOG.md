@@ -6,6 +6,10 @@ All notable changes to ChangeTwin are listed here. The format follows
 
 ## [Unreleased]
 
+## [v0.0-foundation] - 2026-12-01 (proposed; tag waits for the user's confirmation)
+
+Phase 0 (Setup & foundations) closed. Verification evidence is in `docs/phases/PHASE-0.md`.
+
 ### Added
 - Project rules (`CLAUDE.md`), project specification and phase plan (`docs/PROJECT_SPEC.md`, `docs/PHASES.md`).
 - Team agent definitions in `.claude/agents/` and the approved Phase 0 plan (`docs/phases/PHASE-0.md`) (#1).
@@ -28,6 +32,12 @@ All notable changes to ChangeTwin are listed here. The format follows
   (0008); failing-path view and per-tree path-contribution explanations of the ranking (0009).
 - The new tasks and exit-gate checks for these ADRs in `docs/PHASES.md` (Phases 2 to 6), planned threat-model
   controls C45 to C51, and the study guide `docs/study/enhancements.md`.
+- Pinned pre-commit hooks with a secret-file blocklist (#9); CI with SHA-pinned actions, Dependabot,
+  CODEOWNERS, templates, SECURITY.md and the minimal web app (#12); hardened, digest-pinned local Batfish with a
+  smoke tool and `docs/batfish_notes.md` (#10); data formats in `changetwin/schema.py` with JSON Schemas,
+  examples, safe loaders, contract and architecture tests, and ADR 0004 (#18); the draft T1 network (#23).
+- Study guides for every member (#19, #20, #22), Prompt 8 study packs for every Phase 0 PR (#25, #26, #27, #30)
+  and the project guardrails `.claude/settings.json` (#28).
 - Prompt 8 study packs in `docs/study/prompt8/` (README, template, and packs for PRs #1, #2, #3, #8, #9, #12, #16,
   #18, #21, #24 and #30), and a section "Enhancements I own (ADRs 0006–0009)" in `docs/study/huzaifa.md`.
 

@@ -1,6 +1,6 @@
 # Phase 0: Setup & foundations
 
-**Status:** approved by the user on 30 Nov 2026, in progress
+**Status:** approved by the user on 30 Nov 2026; closed on 1 Dec 2026, tag `v0.0-foundation` waiting for confirmation
 **Deadline:** 7 Dec 2026 (see the schedule note in `docs/PHASES.md`)
 **Tag on close:** `v0.0-foundation`
 
@@ -136,14 +136,15 @@ already covers at that point.
   writes no example labels for real cases.
 
 ## Exit criteria (from `docs/PHASES.md`)
-- [ ] `nox -s verify` green locally.
-- [ ] CI green on `main`.
-- [ ] `nox -s integration` loads T1 and every file shows PASSED.
-- [ ] The formats PR (task 6) reviewed and approved by all four members; offline approvals recorded by the team
+- [x] `nox -s verify` green locally.
+- [x] CI green on `main`.
+- [x] `nox -s integration` loads T1 and every file shows PASSED.
+- [x] The formats PR (task 6) reviewed and approved by all four members; offline approvals recorded by the team
   lead in `docs/approvals/phase-0-formats.md`.
-- [ ] Knowledge check: each member whose module changed in Phase 0 has run Prompt 8 (`PROMPTS.md`) on each of
-  their merged PRs and confirmed in their own words, in `docs/learning/<member>.md`, that they can explain the work.
-- [ ] `CHANGELOG.md` and `docs/progress.md` updated, tag `v0.0-foundation` proposed and confirmed by the user.
+- [x] Knowledge check (rule changed by the user on 1 Dec 2026): a Prompt 8 study pack exists in
+  `docs/study/prompt8/` for every PR merged in Phase 0 (pack-only PRs excepted). Members study the packs and write
+  their own learning rows before the viva or when the supervisor asks.
+- [ ] `CHANGELOG.md` and `docs/progress.md` updated (done), tag `v0.0-foundation` proposed (done) and confirmed by the user (waiting).
 
 ## Risks
 | Risk | Effect | Mitigation |
@@ -170,10 +171,36 @@ accepted by the user; from now on nothing is committed to `main` directly.
 | D8 | Repository licence | no licence file for now (all rights reserved); revisit with the supervisor in Phase 6 (open question in `progress.md`) |
 
 ## Verification evidence
-_To be filled at phase close with real command output summaries._
+Recorded by the coordinator on 1 Dec 2026, from runs on `main` at 7dcfba0 (after PR #30) in a clean worktree.
 
-- `nox -s verify` (local):
-- CI run on `main` (link and result):
-- `nox -s integration` (T1 `fileParseStatus`):
-- Formats PR approvals (`docs/approvals/phase-0-formats.md`, recorded by the team lead):
-- Tool versions at close (Python, uv, nox, Node, Docker, Batfish image digest, pybatfish):
+- `nox -s verify` (local, `HYPOTHESIS_PROFILE=ci`): exit 0, "Ran 7 sessions in 6 minutes", all successful.
+  lint "All checks passed!"; typecheck successful; tests **388 passed, 6 deselected** (integration), coverage
+  100% lines and branches for `changetwin/` (gate 90%) and `api/` (gate 80%); security (bandit, pip-audit,
+  gitleaks) successful; regression "0 golden cases"; web "Tests 2 passed (2)".
+- CI run on `main`: https://github.com/Huzaifa-Habib/Change-Twin/actions/runs/46667899001, conclusion
+  **success** (lint, typecheck, tests, security, regression, web, pre-commit).
+- `nox -s integration`: **6 passed, 388 deselected**, session successful. The first attempt failed because Docker
+  Desktop had stopped (Batfish unreachable on 127.0.0.1:9996); after Docker was restarted the run passed.
+  T1 `fileParseStatus` (`tools/batfish_smoke.py networks/T1`):
+  ```
+  configs/acc.cfg   PASSED  CISCO_IOS    ['acc']
+  configs/core.cfg  PASSED  CISCO_IOS    ['core']
+  configs/dc.cfg    PASSED  CISCO_IOS    ['dc']
+  configs/edge.cfg  PASSED  CISCO_IOS    ['edge']
+  configs/mgmt.cfg  PASSED  CISCO_IOS    ['mgmt']
+  smoke: OK, all 5 file(s) PASSED
+  ```
+  The container was healthy and bound to `127.0.0.1:9996` only.
+- Formats PR approvals: all four members approved PR #18 through the team lead's GitHub link on 1 Dec 2026,
+  recorded in `docs/approvals/phase-0-formats.md` by Huzaifa (via the coordinator, on his instruction).
+- Tool versions at close: Python 3.12.16 (uv-managed), uv 0.13.10, nox 2026.10.20, pre-commit 4.7.0,
+  Node v26.13.1 / npm 11.7.0, Docker Engine 29.10.1, gitleaks 8.30.1, Batfish image
+  `batfish/allinone@sha256:54cb0ed94fd9a3c1ca0985f73e5be479e955cee9b9f6a6799b66be3364fd8e5c` (Batfish
+  2026.08.27.3685), pybatfish 2026.9.17.3748.
+
+### Open items carried into Phase 1
+- Reviews named in the plan but still pending: Hasan on PR #3; Owais on PR #4.
+- Dependabot PRs #13 (TypeScript 7) and #17 (ESLint major) are held by ADR 0005; revisit in Phase 2.
+- Issue #11 (update `ml/features.md` for #5/#6/#7) and issue #29 (two ADR 0009 wording fixes).
+- Issue #5 stays open for Owais's Phase 2 diff-based change-type derivation.
+- Learning rows in `docs/learning/` are written by members before the viva.

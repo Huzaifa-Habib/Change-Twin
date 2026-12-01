@@ -32,3 +32,8 @@ Whether, and how, the supervisor allows AI tools in the FYDP is tracked in
 | 2026-12-01 | #22 | hasan-m2-m3 | `docs/study/hasan.md` study guide | Huzaifa |
 | 2026-12-01 | #23 | owais-m1 | T1 draft: five static-routed Cisco IOS configs, inventory.json, README, 32 unit and 4 integration tests (all files PASSED in Batfish) | Huzaifa |
 | 2026-12-01 | #24 | huzaifa-m5 | ADRs 0006–0009 (four approved enhancements, ADR 0007 scope extension), PHASES.md tasks, CLAUDE.md scope line, threat-model controls C45–C51, `docs/study/enhancements.md` | Huzaifa |
+| 2026-12-01 | #25 | jahanzaib-m4 | Prompt 8 packs for #4 and #19; enhancements section in `docs/study/jahanzaib.md` (no case labels) | Huzaifa |
+| 2026-12-01 | #26 | hasan-m2-m3 | Prompt 8 packs for #10 and #22; enhancements section in `docs/study/hasan.md` | Huzaifa |
+| 2026-12-01 | #27 | owais-m1 | Prompt 8 packs for #20 and #23; enhancements section in `docs/study/owais.md` | Huzaifa |
+| 2026-12-01 | #28 | none (written by Huzaifa) | `.claude/settings.json` guardrails; coordinator opened the PR and checked the SHA-256 | Huzaifa |
+| 2026-12-01 | #30 | huzaifa-m5 | Prompt 8 packs for Huzaifa's PRs, pack README and template, knowledge-check gate change in PHASES.md and CLAUDE.md | Huzaifa |
