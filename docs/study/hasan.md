@@ -1,7 +1,8 @@
 # Study guide: Hasan (M2 Batfish + M3 Coverage Gate)
 
 **For:** Hasan (2023F-BCNS-016) · **Written:** 1 Dec 2026, during Phase 0 · **State of the code:** `main` at
-PR #16 (`bba1347`).
+PR #16 (`bba1347`). Section (i), on the enhancements of ADRs 0006 to 0009, was added on 1 Dec 2026 at `0d57459`.
+Prompt 8 packs for your merged PRs are in `docs/study/prompt8/` (`PR-10.md`, `PR-22.md`).
 
 This guide helps you learn your own module well enough to explain it in the viva without notes. It describes
 what is merged today and what the plan says comes later. Every statement about how Batfish behaves comes from
@@ -909,3 +910,183 @@ Say the answers in your own words. Each answer here is short on purpose.
   `cases/pilot/LOG.md`.
 - **Phase 4:** `generate_cases.py`, `validate_cases.py` (exact counts, clean old snapshots), `run_all.py`.
 - **Phase 5:** final rerun on the frozen engine and error analysis with Jahanzaib.
+
+---
+
+## (i) Enhancements I own (ADRs 0006–0009)
+
+**Added:** 1 Dec 2026, at `main` `0d57459` (PR #24, the four ADRs). The user (Huzaifa, team lead) approved the
+four enhancements on 1 Dec 2026. **All of this is [planned, Phase 2] or later. Nothing here is built.** The
+whole-team view is in `docs/study/enhancements.md`; this section covers your part only.
+
+| ADR | What you build | Phase |
+|---|---|---|
+| 0006 Root cause and verified fix | choose the failing flow; find the responsible ACL line or route from the traces; run the fix verification on the patched copy; record the experiments | 2 |
+| 0007 Differential impact report | the bounded `differentialReachability` query, the 50-flow cap, the time limit, the zone and `covered_by` mapping; record the experiments | 2 |
+| 0008 Coverage gate value | the pipeline/CLI workflow flag (the no-gate mode) and `run_all.py` writing one result per case per workflow | 2 (flag), 4 (`run_all`) |
+| 0009 Path view and explained ranking | the `TraceHop` path data that M5 draws | 2 |
+
+Boundaries: Owais (M1) maps Batfish lines to files, blocks and line numbers and builds the patched copy;
+Huzaifa (M5) changes `changetwin/schema.py`, the report and the web view; Jahanzaib (M4) computes the
+evaluation metrics and the ranking explanation. You do not edit their files.
+
+### i.1 Root-cause trace analysis and fix verification (ADR 0006)
+
+Runs only for a **FAIL** in the `changetwin` workflow, and only **after** the verdict is written.
+
+1. **Pick one failing flow.** From the traces you already collect, take the first failing flow in a fixed sort
+   order (source IP, destination IP, protocol, port). Why fixed: we have not verified that Batfish's row order is
+   stable, and golden files must not change between runs. The planned unit test shuffles the input and expects
+   the same flow.
+2. **Find the responsible line.**
+   - ACL outcome (`DENIED_IN`, `DENIED_OUT`, or a permit that lets DENY-rule traffic through): the trace step
+     names the filter. Our recorded trace shows the form for a permit: `PERMITTED(SERVER_OUT (EGRESS_FILTER))`
+     (`batfish_notes.md`). `testFilters` on that flow is documented to give the matching line in `Line_Content`.
+   - Routing outcome (`NO_ROUTE`, `NULL_ROUTED`, a different next hop): compare the route used in the old trace
+     (the `FORWARDED(... Routes: [static (Network: ..., Next Hop: ...)])` step, seen in our trace) with the new
+     snapshot's routes.
+   - If no line can be found: "root cause not found" with the reason. Never a guess.
+3. **Propose a minimal fix** from a fixed set of actions (`remove_line`, `restore_line`, `restore_route`,
+   `move_line`), built only from lines M1 parsed from the old or new config. No free text (threat model C47).
+4. **Verify it.** M1 builds a patched copy of the new snapshot in a fresh `tempfile.mkdtemp` folder; you run
+   Batfish on it. **Verified** only if the target rule's Batfish verdict is PASS, gate checks C1 to C3 all pass,
+   and no rule that was PASS on the new snapshot becomes FAIL. Otherwise **not verified**, with the condition
+   that failed, "timed out", or the error.
+
+Hard limits: the fix is advice only (C46); it never changes the verdict, the gate, the features or the priority;
+a failure or timeout gives `not_verified`, never a crash (C49); the verification snapshot is deleted after the
+run because Batfish keeps snapshots in a 1 GiB tmpfs (C45, `batfish_notes.md` "Consequence of tmpfs"); the
+patched copy given to Batfish is never masked (C35).
+
+### i.2 `differentialReachability` and its bounds (ADR 0007)
+
+**What it is.** A Batfish question that "Returns flows that are successful in one snapshot but not in another"
+(pybatfish "Differential Questions" page, read 1 Dec 2026, quoted in ADR 0007). We run it with the new snapshot
+against the old one as reference, once per case.
+
+**What our run confirmed** (`batfish_notes.md`, 30 Nov 2026): the columns `Flow, Snapshot_Traces,
+Snapshot_TraceCount, Reference_Traces, Reference_TraceCount`; one row for a flow newly delivered
+(`Snapshot_Traces: [('DELIVERED_TO_SUBNET', 3), ('DELIVERED_TO_SUBNET', 3)]`,
+`Reference_Traces: [('DENIED_OUT', 3), ('DENIED_OUT', 3)]`) and one row for a flow newly denied at the first
+router (`Snapshot_Traces=[('DENIED_IN', 1)]`).
+
+**The bounds, and why each exists:**
+
+| Bound | Value | Why |
+|---|---|---|
+| Search space | start locations = zone interfaces from `inventory_new.json`; source and destination addresses = the inventory's zone subnets (plus the rules' destination IPs) | keeps the question small and the answer meaningful; no other address space is searched |
+| Cap | at most 50 example flows listed, sorted by source zone, destination zone, then the flow fields; the rest only counted | a big routing change could list many flows; sorting makes the list deterministic |
+| Time limit | client-side, proposed 120 s, tuned in Phase 2 | the docs page lists **no timeout input**, so we must enforce it ourselves (C49) |
+| `maxTraces` | used once its effect is confirmed | fewer traces per flow, smaller answer (C48) |
+| Answer size | capped when read from Batfish | a hostile change must not produce a huge `result.json` (C48) |
+
+**Status values:** `complete`, `capped`, `timed_out`, `incomplete_input`, `error`. If the gate found a missing
+device, link or related warning for **any** rule in the case, the status is `incomplete_input`, because a list
+built from incomplete files may miss flows. The report never says "no unintended impact" unless the status is
+`complete` with zero flows. Each flow gets its source and destination zone, `newly_allowed` or `newly_blocked`,
+its old and new dispositions, and `covered_by` (the rule id, or null for a true side effect).
+
+**Evidence only.** R1 to R6 verdicts, C1 to C4, the workflows and the eight ranking features do not change. The
+per-rule `diff_flows` and `diff_zones` keep their definitions.
+
+### i.3 The no-gate pipeline mode (ADR 0008)
+
+The no-gate mode is **the existing `batfish_only` workflow** (B1: accept Batfish's verdict as it is, never
+UNKNOWN), selected with the pipeline/CLI workflow option (`--workflow batfish_only`, and `any_warning` for B2).
+We deliberately do **not** add a fourth workflow that means the same thing. Your part: make sure the flag runs
+all three workflows from the **same** pair of snapshots (integration test: one demo case, three results), and
+that `run_all.py` writes one result per case per workflow. Jahanzaib then scores the target rule of each of the
+150 cases against its confirmed expected verdict: confusion matrix, false PASS, false FAIL, accuracy, mutation
+score per operator, and the exact McNemar test on false PASS. Proposed target: ChangeTwin false PASS = 0 on all
+150 cases. The `batfish_only` count is reported honestly, whatever it is; nothing in your code is tuned to make
+it look better or worse.
+
+### i.4 The path data for ADR 0009
+
+You provide `TraceHop` records (device, in and out interface, the step action such as `FORWARDED`, `PERMITTED`
+or `DENIED`, the filter name) for the old and new path of the failing flow, at most 64 hops. They come straight
+from the trace steps; M5 draws them. The ranking explanation is Jahanzaib's part, not yours.
+
+### i.5 Confirmed versus still to be confirmed
+
+**Confirmed**, by our run in `batfish_notes.md` (image `batfish/allinone@sha256:54cb0ed9...8e5c`, pybatfish
+`2026.9.17.3748`) or by the official docs as quoted in the ADRs:
+- A trace is a disposition plus one hop per device, each hop a list of steps; a permit step looks like
+  `PERMITTED(SERVER_OUT (EGRESS_FILTER))`; a forward step names the route used. [our run]
+- Equal-cost paths give several traces for one flow; a change that moves the drop point changes the hop count
+  (3 vs 1). [our run]
+- `differentialReachability` columns as above, for both a newly delivered and a newly denied flow. [our run]
+- `differentialReachability` inputs `pathConstraints`, `headers`, `actions` (default success), `maxTraces`,
+  `invertSearch`, `ignoreFilters`, and no timeout input. [docs, quoted in ADR 0007]
+- `testFilters` and `searchFilters` exist and return `Node, Filter_Name, Flow, Action, Line_Content, Trace`.
+  [docs, quoted in ADR 0006; not run by us]
+
+**To confirm in Phase 2.** Each result goes into `batfish_notes.md`, with the digest and pybatfish version,
+before code depends on it:
+- `testFilters` on our own configs: does `Line_Content` give the exact ACL line, in a form M1 can map to a block
+  and line number? If not, fall back to the ACL name from the trace step and M1's parser, and record that.
+- The exact text of a **deny** step for `DENIED_IN` and `DENIED_OUT`. Our notes print only the disposition and
+  hop count for the denied traces, not their steps.
+- What a `NO_ROUTE` or `NULL_ROUTED` trace looks like (not yet produced in a run).
+- How many `differentialReachability` rows one changed set of packets gives (rows are example flows, not totals).
+- How `pathConstraints` start locations and `headers` limits behave on T1 to T3, and what `maxTraces` changes.
+- How long the impact query and one fix verification take on T3, the memory used, and how the client-side time
+  limit is enforced.
+- That deleting the verification snapshot frees the tmpfs space.
+- Whether Batfish's row and trace order is stable (the design does not depend on it either way).
+- `INSUFFICIENT_INFO`, still not produced in a run (it matters here because C1 must pass on the patched copy).
+
+### i.6 Viva questions on the enhancements
+
+1. **What does "verified fix" mean, exactly?**
+   On a patched copy of the new snapshot, the target rule's Batfish verdict is PASS, gate checks C1 to C3 pass,
+   and no rule that was PASS on the new snapshot turns FAIL. It means "this edit makes the rules hold in
+   Batfish", not "this is what the engineer meant".
+
+2. **Can root-cause work change a FAIL into a PASS?**
+   No. The verdict is computed and written first. The fix is advice only; a failure or timeout in the feature
+   gives `not_verified` and leaves the verdict untouched.
+
+3. **Why is the fix built only from existing config lines?**
+   So no free text, and nothing a hostile config contains beyond parsed lines, can be injected into the patched
+   copy. The fix uses a fixed set of edit actions over lines M1 parsed (threat model C47).
+
+4. **Why do you need `testFilters` if the trace already names the ACL?**
+   The trace step names the filter; `testFilters` is documented to return the matching line in `Line_Content`.
+   We have not run it on our configs yet. That is a Phase 2 experiment, with a fallback to the trace step and
+   M1's parser if it does not behave as documented.
+
+5. **Why give the impact query a time limit, and why client-side?**
+   A large or hostile change could make it slow. The pybatfish docs page lists no timeout input for
+   `differentialReachability`, so our client must enforce the limit. A timeout gives `timed_out`, never
+   "no impact".
+
+6. **Why does a gate problem in any rule make the impact status `incomplete_input`?**
+   The impact query covers the whole case, not one rule. If a device or link is missing anywhere, the list may be
+   missing flows. Saying "no side effects" then would be the same false comfort the gate exists to stop.
+
+7. **Does the impact report affect ranking or verdicts?**
+   No. It is evidence only. The six verdicts, C1 to C4, the workflows and the eight features are unchanged.
+
+8. **What is the no-gate mode, and why not add a new workflow for it?**
+   It is the `batfish_only` workflow, selected by the workflow flag. A second workflow with the same meaning
+   would duplicate code and could drift apart from the first.
+
+9. **Why must all three workflows run from the same snapshots?**
+   The comparison is paired: the McNemar test compares the workflows' answers on the same 150 cases. If the
+   snapshots differed, a difference in answers could come from the inputs, not from the gate.
+
+10. **Isn't the baseline unfair, since `batfish_only` can never say UNKNOWN?**
+    Partly, by design, and the report says so. That is why `any_warning` is shown too, as the cautious baseline.
+    Its counts are reported honestly whatever they are, and nothing is tuned.
+
+11. **What resource risk do the enhancements add to Batfish?**
+    One more query per case and one more snapshot per FAIL. Batfish keeps snapshots in a 1 GiB tmpfs, and memory
+    has only been measured on tiny snapshots (418.6 MiB and 886.4 MiB), so each verification snapshot is deleted
+    after use, and time and memory are measured on T3 in Phase 2.
+
+12. **What have you actually confirmed about these questions so far?**
+    From our 30 Nov run: the trace structure, the permit and forward step forms, several traces for equal-cost
+    paths, and the `differentialReachability` columns. From the docs: the `differentialReachability` inputs (no
+    timeout input) and the `testFilters` columns. Everything else, including `testFilters` on our configs and the
+    deny step text, is to confirm in Phase 2.
