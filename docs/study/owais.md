@@ -9,6 +9,10 @@ guide prepares him for that task and for the viva. It is a study aid, not a reco
 studied is `docs/learning/owais.md`, which only Owais fills in, one row per merged pull request after running
 Prompt 8 from `PROMPTS.md`.
 
+**Update, 1 Dec 2026.** Since this guide was first written, the schema (PR #18) and the T1 draft (PR #23) have
+merged, and ADRs 0006 to 0009 (PR #24) were accepted. Section (h) at the end covers M1's part of ADRs 0006 and
+0008. Prompt 8 packs for PRs #20 and #23 are in `docs/study/prompt8/` (`PR-20.md`, `PR-23.md`).
+
 **Status labels used below.**
 - **Exists:** merged on `main` today.
 - **Planned (Phase N):** described in the spec or phase plan, not written yet. Details may still change.
@@ -769,3 +773,172 @@ Answers are model answers to learn from. Say them in your own words.
 **Self-check before the viva.** Can you, without notes: draw T1, T2 and T3 with their zones; write `GUEST_IN`
 and say where it is applied; explain why a missing `core.cfg` gives `INSUFFICIENT_INFO` in T1; list what goes
 into R1's dependency set in T1; and explain why masking never touches Batfish's input?
+
+---
+
+## (h) Enhancements I own (ADRs 0006 and 0008)
+
+**Status: planned, not built.** The user approved four enhancements on 1 Dec 2026 (ADRs 0006 to 0009, PR #24).
+Two of them give M1 work. Nothing below exists in code yet. Where this section describes *how* M1 might do
+something beyond what the ADR says, it is marked **proposed**: a starting idea for the Phase 2 or Phase 4 design,
+not a decision. The whole-team explanation is `docs/study/enhancements.md`; this section goes deeper into M1's
+part.
+
+| Part | ADR | Phase | What M1 delivers |
+|---|---|---|---|
+| Map a failing ACL line or route back to the config diff | 0006 | 2 | old and new file, block, 1-based line numbers, and a label `added` / `removed` / `changed` / `unchanged` |
+| Build the patched copy for fix verification | 0006 | 2 | a copy of the new snapshot in a fresh temporary folder, with the proposed fix applied |
+| Mutation operator names for the gate-value evaluation | 0008 | 4 | a stable list of operator names, written into each generated `case.yaml` `mutations` field |
+| Read each pilot FAIL's root cause and fix (with Hasan) | 0006 | 3 | agree/disagree notes in `cases/pilot/LOG.md` (human judgement, not an agent's) |
+
+### 1. Mapping a failing ACL line or route back to the config diff
+
+**Where it sits.** After a FAIL verdict has been written, M2 (Hasan) picks one failing flow and finds what
+decided it in the new snapshot:
+- an **ACL line**: the trace step names the ACL (for example a `PERMITTED(SERVER_OUT (EGRESS_FILTER))` step),
+  and `testFilters` returns the matching line in its `Line_Content` column (documented by pybatfish; not yet
+  run on our configs, a Phase 2 experiment);
+- a **route**: the trace's `FORWARDED` step names the route used, for example
+  `Routes: [static (Network: 203.0.113.0/24, Next Hop: ip 198.51.100.2)]` (format recorded in
+  `docs/batfish_notes.md`), compared with the routes of the other snapshot.
+
+M1's job starts there: turn "ACL `GUEST_IN` on `edge`, line text X" or "static route N via H on `edge`" into a
+place in the engineer's own files.
+
+**What M1 returns** (the `ResponsibleLine` model planned in ADR 0006): `kind` (`ACL_LINE` or `ROUTE`), `change`
+(`added`, `removed`, `changed`, `unchanged`), `device`, `file`, `block`, `old_line` and `new_line` (1-based or
+null) and the line `text` (untrusted plain text, masked only in report copies).
+
+**Proposed method.**
+1. Parse the device's old and new files with `ios_blocks.py`, keeping 1-based line numbers that include the
+   RANCID header as line 1 (the same numbering that must match `parseWarning.Line`).
+2. Find the block: for an ACL, the `ip access-list ... NAME` block (or the numbered `access-list N` block); for
+   a static route, the one-line `ip route ...` block; for OSPF, the `router ospf` block.
+3. Find the line in that block. Compare normalised text (collapsed spaces). Do not rely on Batfish's text
+   matching ours character for character until the Phase 2 experiment shows how `Line_Content` is written
+   (for example, whether it includes the sequence number).
+4. Label it with the block diff:
+   - in new, not in old: `added`;
+   - in old, not in new: `removed` (`new_line` is null);
+   - the same ACL sequence number or the same route network with different text or next hop: `changed`;
+   - identical in both: `unchanged` (the line did not change but now decides the flow, for example because a
+     line above it was deleted).
+5. If the line cannot be found, or matches more than one place, return no line and a reason ("root cause not
+   found: ..."). **Never guess.**
+
+**Illustration on T1** (made up to explain the idea; not a dataset case and not Batfish output). A change adds
+`5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443` as the first line of `GUEST_IN`. R1 now fails. M2
+reports that `GUEST_IN` permitted the flow on that line. M1 finds it in `edge.cfg` in the `GUEST_IN` block: not
+present in old, present in new, so `change: added`, `old_line: null`, `new_line` = its line in the new file.
+If instead the change had **deleted** line 10, the matching line would be `30 permit tcp ... any eq 443`,
+labelled `unchanged`, and the real cause (the removed deny) shows up in the block diff as line 10 `removed`.
+This is why the block diff matters, not just the matching line. The ADR's fix actions cover both cases:
+remove the added line, or restore the removed line.
+
+**What can go wrong.** Off-by-one line numbers (prevented by the Phase 2 numbering check); two identical lines in
+one ACL (report the one Batfish names and say others may overlap, ADR 0006 risk); a numbered ACL whose lines
+are spread over the file (the parser merges them into one block per number); routes changed through OSPF
+rather than a single `ip route` line (the responsible block is `router ospf`).
+
+### 2. Building the patched copy in a fresh temp folder
+
+**Why a copy.** The fix is advice only (threat model C46). To check it, Batfish must analyse the new snapshot
+*with the fix applied*, but the user's files must never be written. So M1 builds a copy and M2 runs Batfish on
+the copy.
+
+**How (ADR 0006 and threat model C45).**
+1. Make a new folder with `tempfile.mkdtemp` under the run's own work folder. A fresh folder means no leftover
+   file from an earlier run can slip into the snapshot.
+2. Copy the new snapshot's files into it, opening the sources read-only.
+3. For every path written, resolve it and check it stays inside the temp folder (**proposed:** `Path.resolve()`
+   and `Path.is_relative_to`), so a crafted device or file name cannot write elsewhere.
+4. Apply the fix by line number to the copy only. The fix is one of a fixed set of actions (`remove_line`,
+   `restore_line`, `restore_route`, `move_line`), and its lines come only from lines M1 parsed from the old
+   or new config (C47). No free text, no `eval`, no shell.
+5. **Do not mask** anything in the copy. Batfish must see the real lines; a masked line could raise its own
+   parse warning (C35).
+6. Delete the folder in a `finally` block, even after an error or timeout, and M2 deletes the Batfish snapshot
+   after the run (Batfish keeps snapshots in a 1 GiB tmpfs).
+
+**Tests planned in ADR 0006.** The copy is built in a new folder; the source folder is byte-identical before
+and after (a hash check); line mapping of an added, a removed and a changed ACL line and route, with Hypothesis
+tests over generated block lists.
+
+**What "verified" means.** Only that, on the patched copy, the target rule is PASS in Batfish, C1 to C3 all
+pass, and no rule that was PASS on the new snapshot becomes FAIL. The FAIL verdict itself never changes.
+
+### 3. The mutation library's role in the gate-value evaluation (ADR 0008)
+
+**What ADR 0008 measures.** All 150 cases are run in each workflow (`changetwin`, `batfish_only`, `any_warning`)
+and scored on the target rule: a confusion matrix, false PASS, false FAIL, accuracy, a paired McNemar test, and a
+**mutation score**: of the 120 fault-injecting cases (expected FAIL or UNKNOWN), the share each workflow did
+**not** call PASS, overall and **per mutation operator**.
+
+**Where M1 comes in.** Every case is made by `tools/generate_cases.py` applying functions from
+`tools/mutations.py` to the new snapshot only. ADR 0008 adds a `mutations` field to `case.yaml`: the operator
+name(s) the generator really applied, written by the generator and **never typed by hand**. M1 must:
+- give each operator a **stable** name (a pattern-checked identifier, listed by M1 in Phase 4), so the
+  per-operator scores mean the same thing in every run and in the golden files;
+- make sure each generated case lists at least one name, and every name is in the operator list (the unit test
+  ADR 0008 asks of M1);
+- keep the operators honest: the old snapshot stays the clean baseline that satisfies all six rules, and an
+  `incomplete_command` operator uses a command real IOS accepts but Batfish does not understand, never a typo.
+
+**Why it matters.** The per-operator score shows *which kind of fault* plain Batfish lets through. For example,
+if `batfish_only` gave its false PASSes mainly on "leave a device file out" cases, that would be direct evidence
+for C1. That only works if the operator names are correct and stable. The `batfish_only` numbers are reported
+as they come; nothing is tuned to make them larger or smaller.
+
+### Viva questions on the enhancements
+
+1. **Your root-cause part takes a line from Batfish. Why not just show Batfish's line text?**
+   Batfish's text says *what* matched, not *where it is in the engineer's diff* or whether this change added it.
+   Mapping to file, block and line number, with `added` / `removed` / `changed` / `unchanged`, turns it into
+   something the engineer can act on in their own files.
+
+2. **Why can the "responsible line" be labelled `unchanged`?**
+   The line that decides the flow may be an old line that now matters because something above it was removed,
+   for example `30 permit ... any eq 443` once the deny at line 10 is deleted. The block diff then shows the
+   deleted line as `removed`, and the proposed fix is to restore it.
+
+3. **How do you make sure your line numbers match Batfish's?**
+   By the Phase 2 experiment required by PROJECT_SPEC section 6: compare a known warning's `parseWarning.Line`
+   with the parser's 1-based numbering, which counts the RANCID header as line 1. The result goes into
+   `docs/batfish_notes.md` before any code depends on it.
+
+4. **What do you do if the same ACL line appears twice?**
+   Report the line Batfish says matched and say that others may overlap. If the mapping is ambiguous, return
+   "root cause not found" with the reason. Never claim more than Batfish shows.
+
+5. **Why build the patched copy in a fresh `mkdtemp` folder rather than a fixed `tmp/patched` folder?**
+   A fixed folder could hold files from an earlier run that would silently join the snapshot, and two runs could
+   collide. A fresh folder is empty and unique, and is deleted in `finally`.
+
+6. **How do you stop a crafted file name from writing outside the folder?**
+   Every path is resolved and checked to be inside the temp folder before writing (threat model C45). The
+   user's files are only opened for reading.
+
+7. **Could the fix feature change a verdict?**
+   No. The verdict is written first. A failure or timeout in this feature gives `not_verified` with the reason.
+   The FAIL stays a FAIL, and the ranking features do not change (ADR 0006, threat model C46, C49).
+
+8. **What is a mutation operator, and why must its name be stable?**
+   A named kind of fault the generator injects into the new snapshot, such as adding a permit above a deny or
+   leaving a device file out. The evaluation reports a mutation score per operator, so a name that changed
+   between runs would split or merge rows and make results incomparable, including the golden files.
+
+9. **Why does ADR 0008 count "did not answer PASS" as caught, instead of "answered exactly right"?**
+   The dangerous error is a false PASS. A FAIL case answered UNKNOWN is still not a false PASS. ADR 0008 also
+   reports a stricter score that counts only exact answers, so both views are visible.
+
+10. **Is the baseline unfair, since `batfish_only` can never say UNKNOWN?**
+    Partly by design, and the report must say so. That is why `any_warning` is shown as a third column: it is the
+    fairer "cautious" baseline. No number is tuned in either direction.
+
+11. **Why must `mutations` be written by the generator and never by hand?**
+    So it always matches what the generator actually did. A hand-typed list could drift from the real change and
+    spoil the per-operator scores.
+
+12. **Why is the patched copy never masked, when evidence copies are?**
+    Batfish must see the real file. A masked line can create a parse warning of its own, which could change C3 on
+    the patched copy and make a good fix look "not verified" (C35).
