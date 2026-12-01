@@ -30,3 +30,4 @@ Whether, and how, the supervisor allows AI tools in the FYDP is tracked in
 | 2026-12-01 | #20 | owais-m1 | `docs/study/owais.md` study guide | Huzaifa |
 | 2026-12-01 | #21 | huzaifa-m5 | Supervisor answer recorded verbatim, `docs/study/README.md`, `docs/study/huzaifa.md` | Huzaifa |
 | 2026-12-01 | #22 | hasan-m2-m3 | `docs/study/hasan.md` study guide | Huzaifa |
+| 2026-12-01 | #23 | owais-m1 | T1 draft: five static-routed Cisco IOS configs, inventory.json, README, 32 unit and 4 integration tests (all files PASSED in Batfish) | Huzaifa |
