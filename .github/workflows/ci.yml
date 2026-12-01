@@ -219,8 +219,11 @@ jobs:
           images="$(bash .github/scripts/compose-images.sh docker-compose.yml)"
           while IFS= read -r image; do
             echo "::group::trivy image ${image}"
+            # The Batfish image is large (Java bundle plus Python packages); Trivy's default 5-minute
+            # timeout was too short in a local run on 1 Dec 2026, so the limit is raised to 20 minutes.
             trivy image --image-src remote --platform linux/amd64 --scanners vuln \
-              --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --no-progress "${image}"
+              --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --no-progress \
+              --timeout 20m "${image}"
             echo "::endgroup::"
           done <<< "${images}"
 
