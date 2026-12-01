@@ -6,6 +6,17 @@ All notable changes to ChangeTwin are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- ADR 0011, approved by the user on 1 Dec 2026 (planned work, nothing built yet): T4, a generated,
+  evaluation-only stress network of about 10, 20 and 30 Cisco IOS routers, for the coverage gate's
+  generalisation (ADR 0008 metrics, target ChangeTwin false PASS = 0) and per-stage time and memory. No labels
+  and no ML on T4. The T4 tasks and checks in `docs/PHASES.md` (Phases 4 and 5), a "T4 stress network" section
+  in `docs/study/enhancements.md`, and the Prompt 8 pack for this PR.
+
+### Changed
+- `CLAUDE.md` scope lock: the in-scope list now names the "T4 evaluation-only stress network (ADR 0011)". The
+  out-of-scope list is unchanged.
+
 ## [v0.0-foundation] - 2026-12-01 (proposed; tag waits for the user's confirmation)
 
 Phase 0 (Setup & foundations) closed. Verification evidence is in `docs/phases/PHASE-0.md`.
