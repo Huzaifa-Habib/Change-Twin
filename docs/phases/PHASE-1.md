@@ -1,6 +1,6 @@
 # Phase 1: Lab networks & proof (Objective 1)
 
-**Status:** plan, waiting for approval (1 Dec 2026)
+**Status:** approved by the user on 1 Dec 2026, in progress
 **Planning window:** to 31 Jan 2027 (Objective 1 date in `docs/PHASES.md`). Phases run strictly in order.
 **Tag on close:** `v0.1-labs`
 **Starts from:** `v0.0-foundation` (00296752)
@@ -142,8 +142,21 @@ works before the engine is written. By the end:
 - **Tests:** render tests for PASS, FAIL and UNKNOWN; a test that a `<script>` in a warning is shown as text; no
   `dangerouslySetInnerHTML` (ESLint already blocks it).
 
+### 9. [ ] Supply-chain hardening (added on approval, 1 Dec 2026)
+- **Owner:** Huzaifa (`huzaifa-m5`) · **Branch:** `m5/supply-chain` · **Depends on:** nothing
+- **Why:** CLAUDE.md already requires a Trivy image scan; this task builds it, together with the other checks
+  professional teams run on every build. No scope change; recorded in ADR 0010.
+- **Files:**
+  - `.github/workflows/ci.yml`: a Trivy scan of the pinned Batfish image digest, failing on fixable HIGH or
+    CRITICAL findings (with a documented, reviewed `.trivyignore` only when needed).
+  - CycloneDX SBOMs for the Python (uv lock) and npm dependencies, uploaded as CI artifacts.
+  - `.github/workflows/scorecard.yml`: an OpenSSF Scorecard workflow with SHA-pinned actions and least privilege.
+  - `docs/adr/0010-supply-chain-checks.md` and `docs/threat_model.md` (control status updated).
+- **Tests:** CI green with the new jobs; a negative test showing Trivy fails on a known-vulnerable image (run
+  locally, not committed); every new action pinned to a full SHA.
+
 ## Order and parallel work
-- **Round 1:** tasks 1, 2, 3, 7 and 8 share no files and run in parallel, each in its own worktree.
+- **Round 1:** tasks 1, 2, 3, 7, 8 and 9 share no files and run in parallel, each in its own worktree.
 - **Round 2:** task 4, after 1 and 2.
 - **Round 3:** task 5, after 3 and 4.
 - **Round 4:** task 6.

@@ -1,13 +1,13 @@
 # ChangeTwin progress
 
-**Current phase:** 1 (Lab networks & proof), plan written 1 Dec 2026, waiting for approval
-**Active:** none (coordinator waiting for approval of `docs/phases/PHASE-1.md`)
+**Current phase:** 1 (Lab networks & proof), plan approved 1 Dec 2026, in progress
+**Active:** round 1: Owais (owais-m1) tasks 1–2 · Hasan (hasan-m2-m3) task 3 · Jahanzaib (jahanzaib-m4) task 7 · Huzaifa (huzaifa-m5) tasks 8–9
 **Last updated:** 1 Dec 2026
 
 | Phase | Status | Tag | Evidence |
 |---|---|---|---|
 | 0 Setup & foundations | closed | `v0.0-foundation` | `docs/phases/PHASE-0.md` |
-| 1 Lab networks & proof | plan waiting for approval | | `docs/phases/PHASE-1.md` |
+| 1 Lab networks & proof | in progress | | `docs/phases/PHASE-1.md` |
 | 2 Core engine | not started | | |
 | 3 Product & pilot | not started | | |
 | 4 150 cases & ML | not started | | |
@@ -15,7 +15,7 @@
 | 6 Report & defence | not started | | |
 
 ## Next step
-Wait for the user to approve `docs/phases/PHASE-1.md`, then run round 1 (tasks 1, 2, 3, 7, 8).
+Round 1 (tasks 1, 2, 3, 7, 8, 9), then task 4, then 5, then 6; then close Phase 1.
 
 ## Open questions
 - Licence (D8): no licence file for now, so all rights are reserved. Revisit with the supervisor in Phase 6.
