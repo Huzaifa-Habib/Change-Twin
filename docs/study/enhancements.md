@@ -12,6 +12,9 @@ built, its owner's own study guide covers the code.
 | 3 | Coverage gate value evaluation | `docs/adr/0008-coverage-gate-value-evaluation.md` | 4, 5 | Jahanzaib, Hasan, Owais |
 | 4 | Visual failing path and explained ranking | `docs/adr/0009-path-visualisation-and-explained-ranking.md` | 3, 4 | Huzaifa, Jahanzaib |
 
+**Added later (1 Dec 2026):** the T4 stress network, `docs/adr/0011-t4-stress-network.md` (Phases 4 and 5;
+Owais, Hasan, Jahanzaib, Huzaifa). It has its own section, "T4 stress network", after Part 2.
+
 **About the examples.** Every example below is made up. It uses an imaginary network with addresses in
 10.9.0.0/16, which none of our lab networks (T1 to T3 use 10.1, 10.2 and 10.3) uses. The examples show what
 the report is meant to say. They are **not** Batfish output, and they are not cases from the dataset.
@@ -321,6 +324,131 @@ through `nox -s update-golden`.
 
 ---
 
+## T4 stress network (ADR 0011)
+
+**Status:** approved by the user (Huzaifa, team lead) on 1 Dec 2026, **planned, not built**. The ADR is
+`docs/adr/0011-t4-stress-network.md`. The generator is built in Phase 4; the runs and results come in Phase 5.
+
+**The problem, for a non-expert.** We built and tested ChangeTwin on three small networks that we designed
+ourselves (5, 7 and 8 routers). That is like a driving student who has only ever driven around the school
+car park. An examiner will ask two fair questions: *does it still work on a road it has never seen?* and *does
+it still work when the road is busy?* T4 is that unfamiliar, busier road.
+
+**How it works, step by step.**
+1. **Describe, don't hand-write.** Owais writes a short topology file (YAML): which sites exist, how many
+   routers each has, which OSPF areas, which links and link costs, where the six zones sit, and a seed number.
+2. **Generate.** `tools/generate_topology.py` reads that file and writes the router configs,
+   `inventory.json` and `rules.yaml` (the same rules R1 to R6, with 10.4.x addresses). It makes three sizes from
+   the same description: about 10, 20 and 30 routers. Same seed in, exactly the same bytes out.
+3. **Make it less tidy.** Real networks are not perfectly regular, so the description adds different link
+   costs, more than one OSPF area, and an edge connected to the internet twice (dual-homed).
+4. **Check the network itself.** At each size, Batfish must parse every file (PASSED), the links Batfish sees
+   (`layer3Edges`) must equal the inventory, and all six rules must hold on the unchanged network.
+5. **Generalisation run.** The same mutation library that makes the 150 cases makes T4 cases. Each one gets an
+   expected verdict written first and confirmed by a member. We run them in all three workflows and score them
+   exactly as ADR 0008 does. Target: ChangeTwin false PASS = 0. Plain Batfish's number is reported, whatever
+   it is.
+6. **Scalability run.** At 10, 20 and 30 routers we time each stage (loading the snapshots, the Batfish
+   questions, the coverage gate) and record peak memory, then draw a table and a chart.
+7. **Keep it apart.** T4 gets no severity labels and is never used to train or test the Random Forest. Its
+   results sit in their own files and their own section of the report.
+
+**Made-up example.** (Invented numbers, for illustration only. They are not measurements.) The table might
+look like this:
+
+| Routers | Snapshot load | Questions | Gate | Batfish peak memory |
+|---|---|---|---|---|
+| 10 | 9 s | 6 s | 0.2 s | 1.1 GiB |
+| 20 | 15 s | 13 s | 0.4 s | 1.6 GiB |
+| 30 | 24 s | 22 s | 0.6 s | 2.3 GiB |
+
+And the generalisation line might read: "T4, 40 cases: ChangeTwin false PASS 0; `batfish_only` false PASS 6."
+The real numbers are whatever the Phase 5 runs give.
+
+**Why it matters.** Without T4, every number we report comes from networks we designed alongside the rules,
+so an examiner can say "you tuned it to your own lab". T4 is a network the rules were not designed on, with
+more paths and more areas, so a zero false PASS there is stronger evidence. The timing table also tells a
+future user how big a network the tool can handle on a laptop, and where Batfish's memory becomes the limit.
+
+**Why "evaluation-only" and not a fourth dataset network?** A full fourth network would need about 30 more
+FAIL cases labelled by two members and a decider, a new kappa, and leave-one-topology-out redone with four
+folds. That is a lot of Phase 4 work and changes the approved dataset. Keeping T4 out of the labels and the ML
+gives the two answers we want at a fraction of the cost.
+
+**Why it needed a scope extension.** The scope lock in CLAUDE.md listed exactly three lab networks. A fourth
+network is a scope change, so the user approved it on 1 Dec 2026, ADR 0011 records it, and the scope-lock line
+now names the "T4 evaluation-only stress network (ADR 0011)". The out-of-scope list did not change.
+
+### What you own
+
+**Owais (M1), Phase 4:** the topology spec, `tools/generate_topology.py` and its tests, the generated T4
+configs, `inventory.json` and `rules.yaml` at three sizes, and the T4 case spec.
+
+1. **Why generate T4 instead of writing it?** Three sizes of up to 30 routers is about 60 files. By hand that
+   is slow and easy to get out of step with the inventory. A generator writes configs and inventory from one
+   description, so they always agree, and it can be tested.
+2. **How do you prove the generator is deterministic?** Generate twice from the same spec and seed and compare
+   the file hashes; they must be identical. Randomness comes only from `random.Random(seed)`, keys are sorted,
+   line endings are fixed, and nothing writes a date or time.
+3. **How do you stop the generator writing outside `networks/T4/`?** Every output path is resolved and checked
+   to be inside the resolved `networks/T4/` folder before writing. An absolute path, `..` or a symlink that
+   leaves the folder is refused with an error and nothing is written. Hostnames must match the device-name
+   pattern, so they cannot form a path. A test covers each case.
+4. **Why are generated networks a risk to realism, and what did you do?** A generator tends to repeat one
+   pattern. We vary link costs, add a second non-backbone area and dual-home the edge and some sites, so traffic
+   has real choices of path. The report still says plainly that T4 is generated.
+5. **Do the generated files contain any secrets?** No. The generator writes no passwords, `enable secret`,
+   SNMP communities or keys, a test checks the output, and gitleaks scans the files like any other.
+
+**Hasan (M2/M3), Phases 4 and 5:** loading T4 at each size, the baseline check, the T4 case runs in all three
+workflows, the per-stage timing and memory hooks, and the memory notes in `batfish_notes.md`.
+
+1. **What has to be true before any T4 case is run?** At every size: every file PASSED, `layer3Edges` equals
+   the inventory, and R1 to R6 all hold on the unchanged network. Otherwise a FAIL could come from a broken
+   network, not from the change.
+2. **Which stages do you time, and how?** Snapshot load (old and new), the Batfish questions, and the coverage
+   gate, each wrapped with `time.perf_counter`. The method and the number of repeats are fixed in Phase 4 and
+   written in `batfish_notes.md`.
+3. **How do you measure memory?** Batfish runs in Java inside the container, so its memory is the container's,
+   read from `docker stats` as in our earlier notes. ChangeTwin's own Python memory can be measured with
+   `tracemalloc`. We report peak values per size.
+4. **What is the main risk at 30 routers?** Memory. The JVM may grow to about 80% of the Docker VM, and
+   snapshots sit in a 1 GiB tmpfs. We measure 10 and 20 first, delete snapshots after use, and if 30 does not
+   fit we report the largest size that does, honestly.
+5. **Why is T4 a fair test of the gate?** Its dependency sets cross several areas and redundant paths that T1
+   to T3 do not have. If the gate misses a missing router or link there, the T4 false PASS count shows it.
+
+**Jahanzaib (M4), Phase 5:** the T4 gate-value metrics, the performance table and chart in `results/`.
+
+1. **Which metrics do you report on T4?** The ADR 0008 set: confusion matrix, false PASS, false FAIL,
+   accuracy, mutation scores and the exact McNemar test, for all three workflows, in their own table.
+2. **Why are T4 numbers kept apart from the 150 cases?** The 150 cases are the approved dataset with its own
+   targets. Mixing T4 in would change what those numbers mean. T4 answers a different question: does it
+   generalise?
+3. **Is T4 used for the Random Forest?** No. No labels, no training, no testing on T4. Leave-one-topology-out
+   over T1 to T3 is unchanged, and a test checks that `train.py` refuses T4 rows.
+4. **What goes in the performance table?** For 10, 20 and 30 routers: time per stage and peak memory, with the
+   median and spread over the repeats. It is recreated by `nox -s evaluate` from the saved measurements.
+5. **What if ChangeTwin gives a false PASS on T4?** We report it as missed and analyse the case. No threshold,
+   test or expected verdict is changed to hide it.
+
+**Huzaifa (M5), Phases 4 to 6:** ADR 0011, the scope-lock line, schema support for T4 and its own case-id
+pattern, and the report section on generalisation and scalability.
+
+1. **Why does T4 need its own case-id pattern?** So a T4 case can never match the dataset pattern for the 150
+   cases (T1 to T3) and be counted with them by mistake. The size goes in the id, for example `T4-N20-ACL-01`.
+2. **How was the scope change handled?** CLAUDE.md says any scope change needs an ADR and the user's approval.
+   ADR 0011 records the approval of 1 Dec 2026, what is added, and what stays out; the scope-lock line now
+   names the T4 evaluation-only stress network.
+3. **What did you reject, and why?** A full fourth dataset network: about 30 more labelled cases, a new kappa
+   and a four-fold redesign of leave-one-topology-out, all in Phase 4.
+4. **How will the report present T4?** As its own section: what T4 is and that it is generated, the
+   generalisation table, the performance table and chart, and every target reported as met or missed.
+5. **Does T4 change any existing target?** No. The PROJECT_SPEC section 9 targets, the 150 cases, the 90
+   labels and LOTO stay as they are. T4 adds one new target, ChangeTwin false PASS = 0 on the T4 cases.
+
+---
+
 ## Part 3. Whole-team pitch
 
 **The 60-second version (any member can give it).**
@@ -338,7 +466,8 @@ through `nox -s update-golden`.
 >
 > And we measured it: on the same 150 test cases we compare ChangeTwin with plain Batfish, counting how often
 > each says "safe" when it should not. Our target is zero for ChangeTwin, and we report the baseline's number
-> honestly, whatever it is.
+> honestly, whatever it is. We also repeat that test on T4, a generated network of up to 30 routers that the
+> rules were never designed on, and measure how time and memory grow from 10 to 30 routers.
 
 **Three things to stress if the panel pushes.**
 1. **Honesty over confidence.** ChangeTwin prefers UNKNOWN to a false PASS, and the same idea runs through the

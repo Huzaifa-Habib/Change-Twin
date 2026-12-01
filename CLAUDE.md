@@ -52,9 +52,10 @@ Coordinator rules:
 - **Scope lock.** In scope: 3 fictional lab networks (5, 7, 8 Cisco IOS devices), ACL and routing changes
   (static and OSPF), six rules R1–R6, 150 scripted cases, Batfish, the coverage gate, the report, FastAPI + React,
   Random Forest ranking, root cause with a Batfish-verified fix suggestion, advice only (ADR 0006), differential
-  impact report (ADR 0007), coverage gate value evaluation (ADR 0008), and failing-path view with explained
-  ranking (ADR 0009). Out of scope: real or live devices, emulators, other vendors, NAT, VPN, Wi-Fi,
-  automatic deployment, user accounts, cloud hosting. Any scope change needs an ADR and the user's approval.
+  impact report (ADR 0007), coverage gate value evaluation (ADR 0008), failing-path view with explained
+  ranking (ADR 0009), and T4 evaluation-only stress network (ADR 0011). Out of scope: real or live devices,
+  emulators, other vendors, NAT, VPN, Wi-Fi, automatic deployment, user accounts, cloud hosting. Any scope
+  change needs an ADR and the user's approval.
 
 ## Human-only work (never do these yourself)
 - **Severity labels.** The 90 High/Medium/Low labels come from two team members labelling independently. You may build
