@@ -1,7 +1,7 @@
 # ChangeTwin progress
 
 **Current phase:** 0 (Setup & foundations), in progress (plan approved 30 Nov 2026)
-**Active:** Huzaifa (huzaifa-m5) · Phase 0 · Task 6: Data formats (the formats PR)
+**Active:** Huzaifa (huzaifa-m5) · Phase 0 · Phase 0 close preparation (Prompt 8 packs, enhancements ADRs)
 **Last updated:** 30 Nov 2026
 
 | Phase | Status | Tag | Evidence |
