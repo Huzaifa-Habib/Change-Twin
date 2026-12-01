@@ -20,3 +20,5 @@ All notable changes to ChangeTwin are listed here. The format follows
 - Offline approval record for the formats PR (`docs/approvals/phase-0-formats.md`), per-member learning files
   (`docs/learning/`), a knowledge-check item in every phase exit gate, and a Prompt 8 line in the PR template.
 - ADR 0005: stay on ESLint 9 for the web lint; Dependabot `eslint-major` group for `eslint` and `@eslint/js`.
+- The supervisor's answer to Q1 (use of AI tools) in `docs/supervisor_questions.md`, and study guides in
+  `docs/study/` (README and Huzaifa's guide for M5).
