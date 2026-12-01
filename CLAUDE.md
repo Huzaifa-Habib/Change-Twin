@@ -43,6 +43,9 @@ Coordinator rules:
 - **Closing a phase:** run `nox -s verify` (plus `nox -s integration` where Batfish is needed), paste the real
   command output summary into the "Verification evidence" section of PHASE-N.md, update `CHANGELOG.md` and
   `docs/progress.md`, propose the git tag, then **stop and wait** for the user to confirm before the next phase.
+  **Knowledge check:** before proposing the tag, the coordinator lists each member's merged PRs in the phase that
+  are not yet in that member's `docs/learning/<member>.md` (Prompt 8 in `PROMPTS.md`), and stops until that list is
+  empty. Claude Code never writes, suggests or marks done learning entries; each member writes their own.
 - **Scope lock.** In scope: 3 fictional lab networks (5, 7, 8 Cisco IOS devices), ACL and routing changes
   (static and OSPF), six rules R1–R6, 150 scripted cases, Batfish, the coverage gate, the report, FastAPI + React,
   and Random Forest ranking. Out of scope: real or live devices, emulators, other vendors, NAT, VPN, Wi-Fi,
@@ -55,6 +58,10 @@ Coordinator rules:
 - **Expected verdicts.** You may draft `expected` in case specs, but mark each draft `expected_confirmed_by: null`.
   A case counts only after a member sets their name there. The 20 pilot cases also need a member to read the trace.
 - **Supervisor decisions and sign-offs.** Prepare material only; never record an approval that did not happen.
+- **Member approvals (`docs/approvals/`).** Only the team lead records a member's review or approval there. Never
+  fill, suggest or pre-fill a row.
+- **Learning files (`docs/learning/`).** Each member writes their own entries after running Prompt 8. Never fill,
+  suggest or pre-fill an entry, and never mark one done.
 
 ## AI-use log
 Append one line per merged pull request to `docs/ai_usage.md`: date, PR number, what you generated, and who on the

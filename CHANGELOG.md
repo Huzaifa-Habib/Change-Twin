@@ -17,3 +17,6 @@ All notable changes to ChangeTwin are listed here. The format follows
   sessions `lint`, `typecheck`, `tests`, `security`, `regression`, `web`, `verify`, `integration` and
   `update-golden`, `changetwin/errors.py`, the golden checker `changetwin/golden.py`, unit tests,
   `docs/golden-changes.md`, `.gitignore` and `.gitattributes` (LF line endings).
+- Offline approval record for the formats PR (`docs/approvals/phase-0-formats.md`), per-member learning files
+  (`docs/learning/`), a knowledge-check item in every phase exit gate, and a Prompt 8 line in the PR template.
+- ADR 0005: stay on ESLint 9 for the web lint; Dependabot `eslint-major` group for `eslint` and `@eslint/js`.
