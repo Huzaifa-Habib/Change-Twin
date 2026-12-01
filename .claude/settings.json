@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "disableBypassPermissionsMode": "disable",
+    "deny": [
+      "Bash(git push *--force*)",
+      "Bash(git push -f *)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(git push * +*)",
+      "Bash(git push *--mirror*)",
+      "Bash(git push *--delete*)",
+      "Bash(git push -d *)",
+      "Bash(git push * -d *)",
+      "Bash(git push * :*)",
+      "Bash(git push * main)",
+      "Bash(git push * main *)",
+      "Bash(git push *HEAD:main*)",
+      "Bash(git push *:refs/heads/main*)",
+      "Bash(*--no-verify*)",
+      "Bash(git config *hooksPath*)",
+      "Bash(pre-commit uninstall*)",
+      "Bash(gh repo delete *)",
+      "Bash(gh repo edit *)",
+      "Bash(gh api *rulesets*)",
+      "Bash(gh api *protection*)",
+      "Bash(gh api *-X DELETE*)",
+      "Bash(gh api *--method DELETE*)",
+      "PowerShell(git push *--force*)",
+      "PowerShell(git push -f *)",
+      "PowerShell(*--no-verify*)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Edit(./.claude/settings.json)",
+      "Bash(gh pr merge *--admin*)",
+      "PowerShell(gh pr merge *--admin*)"
+    ],
+    "ask": [
+      "Bash(git rebase *)",
+      "Bash(git reset *)",
+      "Bash(git branch -D *)",
+      "Bash(git tag *)",
+      "Bash(git push *--tags*)",
+      "Bash(git stash drop*)",
+      "Bash(git clean *)",
+      "Bash(rm -rf *)",
+      "Bash(rm -r *)"
+    ]
+  }
+}
