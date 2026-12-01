@@ -1,0 +1,16 @@
+# Example rules.yaml for T1 (PROJECT_SPEC sections 2 to 4). Illustrative; networks/T1/rules.yaml is authoritative.
+topology: T1
+rules:
+  - {id: R1, name: Guest to Payroll, src: guest, dst: payroll, dst_ips: [10.1.200.10],
+     apps: [https], expect: DENY, priority: 3, protected: true}
+  - {id: R2, name: Guest to Internet, src: guest, dst: internet, dst_ips: [198.51.100.10],
+     apps: [http, https], expect: ALLOW, priority: 1, protected: false}
+  - {id: R3, name: Staff to DNS, src: staff, dst: dns, dst_ips: [10.1.201.53],
+     apps: [dns], expect: ALLOW, priority: 3, protected: true}
+  - {id: R4, name: Staff to Payroll, src: staff, dst: payroll, dst_ips: [10.1.200.10],
+     apps: [https], expect: ALLOW, priority: 2, protected: true}
+  - {id: R5, name: Printer to Staff, src: printer, dst: staff, dst_ips: [10.1.20.0/24],
+     apps: [], expect: DENY, priority: 2, protected: false}
+  - {id: R6, name: Management to routers, src: mgmt, dst_devices: [edge, core, dc, acc, mgmt],
+     dst_ips: [10.1.250.1, 10.1.250.2, 10.1.250.3, 10.1.250.4, 10.1.250.5],
+     apps: [ssh], expect: ALLOW, priority: 3, protected: true}

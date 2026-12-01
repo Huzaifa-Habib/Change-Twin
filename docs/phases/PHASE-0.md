@@ -96,7 +96,7 @@ already covers at that point.
 - **Checks:** CI green on the PR; `nox -s web` passes locally; `npm audit --audit-level=high` clean; a grep shows
   no action referenced by tag only.
 
-### 6. [ ] Data formats (the "formats PR")
+### 6. [x] Data formats (the "formats PR") (done by huzaifa-m5, review: all four members, offline approvals recorded in docs/approvals/phase-0-formats.md)
 - **Owner:** Huzaifa · **Branch:** `m5/schema` · **Depends on:** 3
 - **Files:** `changetwin/schema.py` (Pydantic models: Inventory, RulesFile, CaseSpec, Result, with the validation
   rules from PROJECT_SPEC section 4), `tools/export_schemas.py`, `docs/schemas/{inventory,rules,case,result}.schema.json`,

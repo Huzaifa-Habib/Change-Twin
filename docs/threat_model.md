@@ -83,8 +83,8 @@ in which the control is built and tested. Phase 0 controls come from the tasks i
 
 | # | Control | Threat it addresses | Phase that implements it | Status |
 |---|---|---|---|---|
-| C01 | Validate every input at the boundary with Pydantic | Malformed or hostile data reaching the engine | 0 (formats: `changetwin/schema.py`, task 6); 2 (API request models); 3 (upload handling) | planned |
-| C02 | YAML only through `yaml.safe_load` | Unsafe YAML tags building arbitrary Python objects (code execution) | 0 (`schema.py` loaders, task 6) | planned |
+| C01 | Validate every input at the boundary with Pydantic | Malformed or hostile data reaching the engine | 0 (formats: `changetwin/schema.py`, task 6); 2 (API request models); 3 (upload handling) | in progress: the four file formats done and tested (task 6; loaders cap files at 1 MiB, 100,000 values and 32 levels); API and upload models later |
+| C02 | YAML only through `yaml.safe_load` | Unsafe YAML tags building arbitrary Python objects (code execution) | 0 (`schema.py` loaders, task 6) | implemented (task 6): loaders use only `yaml.safe_load`; tests reject `!!python/...` tags; `tests/unit/test_architecture.py` fails on any `yaml.load(` in `changetwin/` or `api/` |
 | C03 | Uploads: at most 20 MB per file | Disk or memory exhaustion | 3 (upload with all security limits) | planned |
 | C04 | Uploads: at most 200 zip entries | Resource exhaustion from zips with very many entries | 3 | planned |
 | C05 | Uploads: at most 100 MB uncompressed in total | Zip bombs (small archive, huge extracted size) | 3 | planned |

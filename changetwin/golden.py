@@ -6,8 +6,9 @@ and fails on the first one that is not valid JSON or does not have the expected 
 fresh results with the goldens needs the engine and arrives in Phase 2; Phase 0 checks only that
 the folder is well formed.
 
-The shape checked here is the minimum every golden file must have. The full ``Result`` model
-arrives with ``changetwin/schema.py`` (Phase 0 task 6) and will replace :class:`GoldenCase`.
+A golden file has the shape of :class:`changetwin.schema.ResultBody`: a full ``result.json``
+(:class:`changetwin.schema.Result`) without the volatile fields in
+:data:`changetwin.schema.RESULT_VOLATILE_FIELDS`. :data:`GoldenCase` is that model.
 
 Example:
     >>> from pathlib import Path
@@ -24,18 +25,18 @@ import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Literal
+from typing import Final
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import ValidationError
 
 from changetwin.errors import GoldenFileError
+from changetwin.schema import RESULT_VOLATILE_FIELDS, ResultBody
 
 __all__ = [
     "ALLOWED_NON_CASE_FILES",
     "MAX_REASON_LENGTH",
     "VOLATILE_FIELDS",
     "GoldenCase",
-    "GoldenRule",
     "format_change_line",
     "load_golden_case",
     "load_golden_dir",
@@ -44,7 +45,7 @@ __all__ = [
     "summary_line",
 ]
 
-VOLATILE_FIELDS: frozenset[str] = frozenset({"created_at", "git_commit"})
+VOLATILE_FIELDS: Final[frozenset[str]] = RESULT_VOLATILE_FIELDS
 """Top-level result fields that change on every run and must not be stored in a golden file."""
 
 ALLOWED_NON_CASE_FILES: frozenset[str] = frozenset({"README.md"})
@@ -57,34 +58,8 @@ DEFAULT_GOLDEN_DIR = Path("tests/golden")
 DEFAULT_CHANGE_LOG = Path("docs/golden-changes.md")
 
 
-class GoldenRule(BaseModel):
-    """One rule verdict inside a golden case.
-
-    Attributes:
-        rule: The rule id, for example ``R1``.
-        verdict: The verdict ChangeTwin gave for the rule.
-    """
-
-    model_config = ConfigDict(extra="allow", strict=True)
-
-    rule: str = Field(min_length=1)
-    verdict: Literal["PASS", "FAIL", "UNKNOWN"]
-
-
-class GoldenCase(BaseModel):
-    """The minimum shape of a golden case file (a ``result.json`` without volatile fields).
-
-    Attributes:
-        case_id: The case id, for example ``T1-INC-DEV-01``.
-        workflow: The workflow that produced the result, for example ``changetwin``.
-        rules: At least one rule verdict.
-    """
-
-    model_config = ConfigDict(extra="allow", strict=True)
-
-    case_id: str = Field(min_length=1)
-    workflow: str = Field(min_length=1)
-    rules: list[GoldenRule] = Field(min_length=1)
+GoldenCase = ResultBody
+"""The shape of a golden case file: a ``result.json`` without its volatile fields."""
 
 
 def load_golden_case(path: Path) -> GoldenCase:
@@ -98,7 +73,8 @@ def load_golden_case(path: Path) -> GoldenCase:
 
     Raises:
         GoldenFileError: If the file cannot be read, is not valid UTF-8 JSON, is not a JSON
-            object, contains a volatile field, or does not match :class:`GoldenCase`.
+            object, contains a volatile field, or does not match :data:`GoldenCase`
+            (:class:`changetwin.schema.ResultBody`).
     """
     try:
         text = path.read_text(encoding="utf-8")
