@@ -150,8 +150,9 @@ What exists today is the foundation. The end-to-end picture, from `docs/threat_m
 - `requires-python = ">=3.12,<3.13"`: Python is pinned to 3.12 (ADR 0002). pybatfish supports 3.10 to 3.14; 3.12
   was chosen as a mature middle version. Without the upper bound, uv could resolve for 3.13 and pick wheels that
   were never tested.
-- Runtime dependencies are only `pydantic` and `pyyaml`. Dev tools are in the `dev` group; `pybatfish` is in a
-  separate `integration` group pinned exactly (`==2026.9.17.3748`), so the normal test run never needs Batfish.
+- Runtime dependencies are only `pydantic` and `pyyaml`. Dev tools are in the `dev` group. `pybatfish` is in a
+  separate `integration` group pinned exactly (`==2026.9.17.3748`), so the normal test run never needs Batfish;
+  that group was added by Hasan's PR #10, not by PR #8.
 - `[tool.ruff]`: line length 100, rule sets `E, F, W, I, B, UP, S, SIM, RUF, N, PL` as CLAUDE.md requires. `S`
   is the bandit-style security set (it flags `shell=True`, `eval`, `pickle`). `S101` (assert) is allowed only in
   `tests/`.
