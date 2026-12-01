@@ -1,6 +1,6 @@
 # ChangeTwin threat model
 
-**Last updated:** 30 Nov 2026 (Phase 0) · **Decision record:** ADR 0003 (local-only, single-user tool)
+**Last updated:** 1 Dec 2026 (Phase 0; controls C45 to C51 added for ADRs 0006 to 0009) · **Decision record:** ADR 0003 (local-only, single-user tool)
 
 This document describes what ChangeTwin protects, where untrusted data enters, who we defend against, and which
 controls we will build. At the time of writing **no control is implemented yet**: every row in the control
@@ -51,6 +51,7 @@ or a file in a fresh, checked folder.
 | JSON (`inventory*.json`, request bodies, `result.json`) | API, CLI, repository | malformed or oversized data, unknown fields, values that break later logic |
 | Path parameters (group, case id) | API routes, CLI arguments | path traversal outside the base folder |
 | `ml/model.joblib` | loaded at run time | arbitrary code execution through unpickling |
+| Batfish answers used by the enhancements (traces, `testFilters`, `differentialReachability`) | M2, from the local Batfish container | very large answers or slow queries from a hostile config; names inside the answers reaching the UI |
 | Third-party code (Python and npm packages, container images, GitHub Actions) | install, build and CI | known vulnerabilities, tampered or moved tags |
 
 ## 5. Attacker model
@@ -127,6 +128,13 @@ in which the control is built and tested. Phase 0 controls come from the tasks i
 | C42 | Least-privilege `permissions:` in GitHub Actions | A compromised CI step using broad repository rights | 0 (`permissions: contents: read`, task 5) | planned |
 | C43 | API errors give a helpful message and never a stack trace; details go to the server log | Leaking internal paths and code details; confusing users | 2 (FastAPI app); 5 (error handling hardening) | planned |
 | C44 | API request limits: rate limiting per client, a maximum request body size, request timeouts, and timeouts on every Batfish call | Resource exhaustion and a hung UI from a huge or hostile request, a runaway script or browser tab calling the local API in a loop, or a Batfish analysis that never returns | 2 (FastAPI app and the Batfish client); 5 (hardening: limits tuned and tested under load) | planned |
+| C45 | Patched snapshot copies (fix verification, ADR 0006) are built only in a fresh folder from `tempfile.mkdtemp` under the run's work folder; every written path is resolved and checked to stay inside it; the user's files are opened read-only; the folder is deleted in a `finally` block and the Batfish snapshot is deleted after the run | Writing to or overwriting the user's configs; path traversal through device or file names; leftover copies filling the disk or Batfish's 1 GiB tmpfs | 2 (M1 patched copy, M2 verification run) | planned |
+| C46 | A fix is advice only: no API endpoint, CLI command or UI action applies or deploys it, and it never changes a verdict, a gate check or a priority (ADR 0006) | A suggested edit reaching a real config or device; a fix hiding a FAIL | 2 (engine), 3 (API and web) | planned |
+| C47 | Fix lines are built only from lines M1 parsed from the user's old or new config and a fixed set of edit actions; no free text, no evaluation, no shell (ADR 0006) | Injecting unexpected commands into the patched copy through crafted config text | 2 (M1, M2) | planned |
+| C48 | `differentialReachability` impact query is bounded: start locations and addresses limited to the inventory's zone subnets, at most 50 listed flows, `maxTraces` once its effect is confirmed, and a cap on the answer size read from Batfish (ADR 0007) | Resource exhaustion and a huge `result.json` from a hostile or very large change | 2 (M2) | planned |
+| C49 | Every extra Batfish run (fix verification, impact query) has a client-side time limit; a timeout is recorded as `not_verified` or `timed_out`, never as a pass and never as a changed verdict (ADRs 0006, 0007; extends C44) | A hung analysis blocking the tool; a timeout read as "no problem" | 2 (M2); 5 (limits tuned) | planned |
+| C50 | The topology and path SVG is built from React elements only: names are React text nodes or escaped attribute values, never `innerHTML`/`dangerouslySetInnerHTML`, no `href`, `xlink:href`, `<foreignObject>` or event attributes from data, DOM ids from list indexes, styling by CSS classes so it works under CSP `default-src 'self'` (ADR 0009) | Script injection (XSS) through device, interface, zone or ACL names in an uploaded inventory or config | 3 (path view), 4 (contribution chart) | planned |
+| C51 | Ranking explanations use fixed templates and the enum of the eight feature names; no config text and no model-generated free text (ADR 0009) | Untrusted text reaching the page through the explanation; misleading generated text | 4 (M4 explanation, M5 view) | planned |
 
 ## 8. Keeping this document current
 - When a control is merged with its test, change its status to "implemented (PR #n, test `<name>`)".

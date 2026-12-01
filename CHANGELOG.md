@@ -22,3 +22,13 @@ All notable changes to ChangeTwin are listed here. The format follows
 - ADR 0005: stay on ESLint 9 for the web lint; Dependabot `eslint-major` group for `eslint` and `@eslint/js`.
 - The supervisor's answer to Q1 (use of AI tools) in `docs/supervisor_questions.md`, and study guides in
   `docs/study/` (README and Huzaifa's guide for M5).
+- ADRs 0006 to 0009, approved by the user on 1 Dec 2026 (planned work, nothing built yet): root cause and
+  Batfish-verified fix suggestion, advice only (0006); bounded differential impact report, a scope extension
+  (0007); coverage gate value evaluation against the no-gate `batfish_only` baseline, with mutation scores
+  (0008); failing-path view and per-tree path-contribution explanations of the ranking (0009).
+- The new tasks and exit-gate checks for these ADRs in `docs/PHASES.md` (Phases 2 to 6), planned threat-model
+  controls C45 to C51, and the study guide `docs/study/enhancements.md`.
+
+### Changed
+- `CLAUDE.md` scope lock: the in-scope list now names the four enhancements, including the
+  "differential impact report (ADR 0007)".
