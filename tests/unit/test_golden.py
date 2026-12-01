@@ -5,6 +5,7 @@ import datetime as dt
 import json
 import tempfile
 from pathlib import Path
+from typing import Any
 
 import pytest
 from hypothesis import given
@@ -13,6 +14,8 @@ from hypothesis import strategies as st
 from changetwin.errors import GoldenFileError
 from changetwin.golden import (
     MAX_REASON_LENGTH,
+    VOLATILE_FIELDS,
+    GoldenCase,
     format_change_line,
     load_golden_case,
     load_golden_dir,
@@ -20,18 +23,37 @@ from changetwin.golden import (
     record_golden_change,
     summary_line,
 )
+from changetwin.schema import Result, ResultBody, Verdict, Workflow
 
 TODAY = dt.date(2026, 11, 30)
 ARGPARSE_USAGE_ERROR = 2
 
 
+EXAMPLE_RESULT = Path(__file__).parents[2] / "docs" / "schemas" / "examples" / "result.json"
+SKIPPED = {"C1": "skipped", "C2": "skipped", "C3": "skipped"}
+
+
 def valid_case(case_id: str = "T1-INC-DEV-01", workflow: str = "changetwin") -> dict[str, object]:
-    return {
-        "case_id": case_id,
-        "workflow": workflow,
-        "tool_versions": {"batfish_image": "sha256:x", "pybatfish": "y"},
-        "rules": [{"rule": "R1", "verdict": "UNKNOWN", "reason": "C1: device file missing"}],
-    }
+    """A valid golden body: the committed example result without its volatile fields.
+
+    For the baseline workflows the gate checks are skipped and the verdict is the Batfish verdict.
+    """
+    data: dict[str, Any] = json.loads(EXAMPLE_RESULT.read_text(encoding="utf-8"))
+    for name in VOLATILE_FIELDS:
+        del data[name]
+    data["case_id"] = case_id
+    data["workflow"] = workflow
+    if workflow != "changetwin":
+        for entry in data["rules"]:
+            facts = entry["batfish"]
+            if entry["expect"] == "DENY":
+                fail = facts["new_ok"] and not facts["old_ok"]
+            else:
+                fail = facts["old_ok"] and not facts["new_ok"]
+            entry["verdict"] = "FAIL" if fail else "PASS"
+            entry["checks"] = dict(SKIPPED)
+            entry["reason"] = "Batfish verdict accepted as it is"
+    return data
 
 
 def write_json(path: Path, data: object) -> Path:
@@ -63,6 +85,25 @@ def test_valid_file_is_loaded(tmp_path: Path) -> None:
     assert summary_line(cases, Path("tests/golden")).startswith("regression: 1 golden cases valid")
 
 
+def test_golden_shape_is_result_without_volatile_fields() -> None:
+    assert GoldenCase is ResultBody
+    assert set(Result.model_fields) - set(ResultBody.model_fields) == VOLATILE_FIELDS
+
+
+def test_baseline_workflow_body_is_loaded(tmp_path: Path) -> None:
+    write_json(tmp_path / "b1.json", valid_case(workflow="batfish_only"))
+    (case,) = load_golden_dir(tmp_path)
+    assert case.workflow is Workflow.BATFISH_ONLY
+    assert [entry.verdict for entry in case.rules] == [
+        Verdict.PASS,
+        Verdict.FAIL,
+        Verdict.FAIL,
+        Verdict.FAIL,
+        Verdict.PASS,
+        Verdict.FAIL,
+    ]
+
+
 def test_malformed_json_fails_with_location(tmp_path: Path) -> None:
     (tmp_path / "bad.json").write_text('{"case_id": "x",', encoding="utf-8")
     with pytest.raises(GoldenFileError, match=r"bad\.json: not valid JSON \(line 1"):
@@ -79,6 +120,10 @@ def test_malformed_json_fails_with_location(tmp_path: Path) -> None:
         ({"case_id": 7, "workflow": "w", "rules": [{"rule": "R1", "verdict": "PASS"}]}, "case_id"),
         ({**valid_case(), "created_at": "2027-04-12T10:20:00Z"}, "volatile fields"),
         ({**valid_case(), "git_commit": "a1b2c3d"}, "git_commit"),
+        ({**valid_case(), "rules": valid_case()["rules"][:1]}, "rules"),
+        ({**valid_case(), "workflow": "other"}, "workflow"),
+        ({**valid_case(), "extra": 1}, "extra"),
+        ({k: v for k, v in valid_case().items() if k != "change_type"}, "change_type"),
     ],
 )
 def test_wrong_shape_fails(tmp_path: Path, data: object, fragment: str) -> None:
