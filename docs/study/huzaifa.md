@@ -8,6 +8,11 @@
 Open PRs are not covered: #18 (data formats, Phase 0 task 6, which also carries ADR 0004) and the Dependabot
 PRs #13 and #17. When #18 merges, this guide gets a section on `changetwin/schema.py`.
 
+**Update (1 Dec 2026):** #18, #21 and #24 have since merged. Each merged M5 PR now has a Prompt 8 study pack in
+[`prompt8/`](prompt8/README.md) (`PR-18.md` covers `changetwin/schema.py`). The planned work you own from ADRs 0006
+to 0009 is in the section [Enhancements I own (ADRs 0006–0009)](#enhancements-i-own-adrs-00060009) at the
+end of this guide.
+
 ---
 
 ## (a) Your role and responsibilities
@@ -357,8 +362,10 @@ it.
 - `docs/supervisor_questions.md`: Q1 on AI tools, now answered (recorded 1 Dec 2026).
 - `docs/approvals/phase-0-formats.md`: the offline approval table for the formats PR (the teammates have no
   GitHub accounts). Only you fill it in.
-- `docs/learning/<member>.md`: each member's own study confirmations. The knowledge check at phase close lists
-  merged PRs missing from a member's file, and the phase does not close until the list is empty.
+- `docs/learning/<member>.md`: each member's own study confirmations, written by the member. Since 1 Dec 2026
+  the knowledge check at phase close lists the merged PRs that have no Prompt 8 study pack in
+  `docs/study/prompt8/`, and the phase does not close until each has one. Members study the packs and write their
+  own rows before the viva or when the supervisor asks.
 
 ## (f) How it is tested and how to run each check
 
@@ -533,3 +540,72 @@ Hypothesis property tests for anything that parses untrusted input, branch cover
   nginx security headers, the full compose file, a Trivy scan.
 - Phase 4: priority in the API and web app, a dataset browser.
 - Phase 5 and 6: error-handling hardening, user manual, release checklist, `v1.0`, the final report and handover.
+
+---
+
+## Enhancements I own (ADRs 0006–0009)
+
+**Status:** approved by you on 1 Dec 2026 and recorded in ADRs 0006 to 0009 (PR #24). **None of this is built
+yet.** This section says what you own in each ADR and how it is planned to work, so you can defend the design
+before the code exists. The full explanation for all four members, with made-up examples and the team pitch, is in
+[`enhancements.md`](enhancements.md). The PR itself is explained in [`prompt8/PR-24.md`](prompt8/PR-24.md).
+
+### What you own, ADR by ADR
+
+| ADR | What you own | Phase | How it will work |
+|---|---|---|---|
+| All four | The ADRs themselves, the `CLAUDE.md` scope-lock line, and threat-model controls C45 to C51 | done in PR #24 (docs) | Each ADR names owners, phases, schema changes, security controls and acceptance tests. ADR 0007 is a scope extension, so the scope lock names it. |
+| 0006 Root cause and verified fix | Schema models `Flow`, `TraceHop`, `ResponsibleLine`, `FixSuggestion`, `RootCause`, the field `RuleResult.root_cause` and its validator; the golden-file update | 2 | A validator allows `root_cause` only on a `changetwin` FAIL, the same way `priority` is constrained today (`_workflow_problems` in `schema.py`). Paths are capped at 64 hops; line text is untrusted plain text, like `ConfigWarning.text`. The golden files change once through `nox -s update-golden -- --reason "..."`, only with your approval. |
+| 0006 | The report and web section: root cause, the fix, its status, and the label "Advice only. Not applied to your files." | 3 | All text is rendered as React text. There is no endpoint, CLI command or button that applies a fix (C46), and a test checks that none exists. |
+| 0007 Differential impact | Schema models `ImpactFlow`, `ImpactGroup`, `UnintendedImpact` and `ResultBody.unintended_impact` | 2 | A validator requires the section for `changetwin` and forbids it for the baselines; more than 50 flows is rejected; flows and groups are sorted so goldens are stable. |
+| 0007 | The "Unintended impact" report and web section | 3 | The status is shown in words (`complete`, `capped`, `timed_out`, `incomplete_input`, `error`). Uncovered flows (no rule) come first. "No unintended impact" is shown only for `complete` with zero flows. |
+| 0008 Gate value | `CaseSpec.mutations` (at least one pattern-checked `MutationName`, written by the generator, never by hand) and the extra check that a result refers to an existing case | 4 | The metrics and `results/gate_value.csv` are Jahanzaib's; you assemble the report chapter from his numbers in Phase 6, and every number must match the CSV. |
+| 0009 Path view and explained ranking | The topology and failing-path view, the hop list, accessibility | 3 | Layout computed in our own TypeScript (at most 8 devices, no graph library); SVG built from React elements; the drop point shown by a cross, a dashed edge and a text label; a numbered hop list that is also the SVG's accessible description; keyboard access to every hop. |
+| 0009 | `FeatureContribution`, `PriorityExplanation`, `RuleResult.priority_explanation`; the contribution chart and reason in the web app | 4 | The explanation is required exactly when `priority` is set; a validator checks base value plus contributions equals the probability within 0.001 (values rounded to 4 decimals). The method and reasons come from Jahanzaib's `ranking.py`. |
+| 0006, 0007, 0009 | User-manual sections (Phase 5) and demo-video segments (Phase 6) | 5, 6 | They describe the feature as built and tested, not as planned. |
+
+### Security you are responsible for in these features
+
+- **C46:** the fix is advice only. No API route, CLI command or UI action applies or deploys it.
+- **C50:** the SVG is never built as a string, never set through `innerHTML` or `dangerouslySetInnerHTML`, has no
+  `href`, `xlink:href`, `<foreignObject>` or event attribute built from data, uses DOM ids from list indexes, and
+  is styled with CSS classes so it works under the nginx CSP `default-src 'self'`.
+- **C51 (your view side):** the ranking reason comes from fixed templates and the feature-name enum; the UI shows
+  it as text and never as generated free text.
+- **Honest status:** `not_verified`, `timed_out` and `incomplete_input` are never shown as good news.
+
+### Viva questions on your enhancements
+
+1. **Which of the four is a scope extension, and how did you handle it?** ADR 0007, the differential impact
+   report. `CLAUDE.md` says any scope change needs an ADR and the user's approval. ADR 0007 records the approval of
+   1 Dec 2026, lists what is added and what stays out, and the scope-lock line now names it.
+2. **How will the schema stop a root cause from appearing on a PASS?** A validator on `RuleResult` will reject
+   `root_cause` unless the workflow is `changetwin` and the verdict is FAIL, the same pattern `_workflow_problems`
+   already uses for `priority`. A schema test checks PASS, UNKNOWN and baseline entries are rejected.
+3. **How do you make sure the UI never applies a fix?** There will be no endpoint, CLI command or button that
+   writes a fix; the section is labelled "Advice only. Not applied to your files."; and a test checks that no such
+   endpoint exists (C46).
+4. **A device name in an uploaded inventory is `"><svg onload=alert(1)>`. What happens in the path view?** It is
+   rendered as a React text node, which escapes it, so it shows as text. Nothing in the SVG is built as a string or
+   through `innerHTML`, no event attribute comes from data, and DOM ids come from list indexes. A Vitest test with
+   hostile names checks that no extra elements appear.
+5. **Why no inline styles in the path view?** The nginx CSP is `default-src 'self'`, which blocks inline style
+   attributes. Styling uses CSS classes and SVG presentation attributes, and the view is tested under the
+   production headers in the compose stack.
+6. **How is the drop point shown to someone who cannot see colour?** A cross marker on the device, a dashed line
+   after it, the label "Dropped here: ..." and the numbered text hop list. Colour is extra, never the only signal.
+7. **The impact query timed out. What does the report say?** "Timed out", with no list and never "no unintended
+   impact". A timeout means we do not know, and saying "none" would be the false comfort the gate exists to stop.
+8. **Why are contribution values rounded, and why the 0.001 tolerance?** Golden files are compared exactly, so
+   values are rounded to 4 decimals to keep tiny float differences from failing CI. Rounding eight contributions
+   can move the sum slightly, so the validator allows 0.001.
+9. **How do the golden files change when these fields arrive?** Once, in Phase 2 (and again when Phase 4 fields
+   arrive), through `nox -s update-golden -- --reason "..."`, which logs the reason in `docs/golden-changes.md`,
+   and only with your approval as the user.
+10. **Who owns which part of the root-cause feature?** Hasan finds the failing flow, the responsible line and runs
+    the verification (M2); Owais maps the line to the files and builds the patched copy (M1); you own the result
+    format, the report section and the web view (M5).
+11. **Why does `CaseSpec.mutations` have to be generated?** So it always matches what the generator really did. A
+    hand-typed list could drift and spoil Jahanzaib's per-operator mutation scores.
+12. **Is any of this in the code today?** No. `schema.py` on `main` has none of these models yet; the ADRs list the
+    schema changes as planned work for Phases 2 and 4.

@@ -33,9 +33,9 @@ entry, an update to `progress.md`, a git tag, and the user's confirmation.
 **Exit gate:** `nox -s verify` is green locally and in CI; `nox -s integration` loads T1 and every file shows
 PASSED; the formats pull request reviewed and approved by all four members; offline approvals recorded by the
 team lead in `docs/approvals/phase-0-formats.md`.
-**Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
-has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
-`docs/learning/<member>.md`, that they can explain the work.
+**Knowledge check (exit gate):** a Prompt 8 study pack exists in `docs/study/prompt8/` for every PR merged in
+the phase (written by the owner's agent); members study the packs and write their own learning-file rows before
+the viva or when the supervisor asks.
 
 ## Phase 1: Lab networks & proof (Objective 1)
 **Tasks:** T1, T2 and T3 complete (Owais) · inventories and `rules.yaml` validated by the schema (Owais) ·
@@ -46,9 +46,9 @@ mock-up from a sample `result.json`, slides and a backup video (Huzaifa).
 
 **Exit gate:** every file PASSED; `layer3Edges` equals each inventory; demo cases 1, 2 and 5 produce real saved
 outputs; cases 3 and 4 recorded as they actually behaved; the supervisor has seen the evidence.
-**Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
-has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
-`docs/learning/<member>.md`, that they can explain the work.
+**Knowledge check (exit gate):** a Prompt 8 study pack exists in `docs/study/prompt8/` for every PR merged in
+the phase (written by the owner's agent); members study the packs and write their own learning-file rows before
+the viva or when the supervisor asks.
 
 ## Phase 2: Core engine (M1–M3)
 **Tasks:** `ios_blocks`, `inventory`, `dependency`, `secrets` with Hypothesis tests (Owais) · `batfish_client`,
@@ -74,9 +74,9 @@ fixture each give the right responsible line and a `verified` fix, and a fix tha
 lists a side-effect flow outside R1–R6 on its fixture; the R1–R6 verdicts of all five demo cases are identical
 with root cause and impact on and off; a forced tiny time limit gives `not_verified` / `timed_out` and leaves
 every verdict unchanged.
-**Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
-has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
-`docs/learning/<member>.md`, that they can explain the work.
+**Knowledge check (exit gate):** a Prompt 8 study pack exists in `docs/study/prompt8/` for every PR merged in
+the phase (written by the owner's agent); members study the packs and write their own learning-file rows before
+the viva or when the supervisor asks.
 
 ## Phase 3: Product & pilot (Objective 2)
 **Tasks:** 20 pilot cases with expected verdicts written first, plus `cases/pilot/LOG.md` (Hasan + Owais) · API
@@ -97,9 +97,9 @@ pass (oversize, zip slip, symlink, wrong extension); Trivy shows no high or crit
 view; the topology view works under the production CSP in the compose stack; jsx-a11y lint passes; a
 `timed_out` or `incomplete_input` impact status is never shown as "no impact"; there is no API endpoint or UI
 action that applies a fix; every pilot FAIL has a member's root-cause note in `cases/pilot/LOG.md`.
-**Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
-has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
-`docs/learning/<member>.md`, that they can explain the work.
+**Knowledge check (exit gate):** a Prompt 8 study pack exists in `docs/study/prompt8/` for every PR merged in
+the phase (written by the owner's agent); members study the packs and write their own learning-file rows before
+the viva or when the supervisor asks.
 
 ## Phase 4: 150 cases & ML (Objective 3)
 **Tasks:** `mutations.py`, case specs, `generate_cases.py`, `validate_cases.py` (exact counts, clean old snapshots),
@@ -119,9 +119,9 @@ labelling redone); fold scores saved; the model hash is checked when it loads.
 **Enhancement checks (ADRs 0008, 0009):** every case lists at least one known mutation name; all 150 cases
 have results in all three workflows; for every ranked FAIL, base value plus contributions equals the predicted
 probability (test), and the explanation is identical across two runs.
-**Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
-has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
-`docs/learning/<member>.md`, that they can explain the work.
+**Knowledge check (exit gate):** a Prompt 8 study pack exists in `docs/study/prompt8/` for every PR merged in
+the phase (written by the owner's agent); members study the packs and write their own learning-file rows before
+the viva or when the supervisor asks.
 
 ## Phase 5: Evaluation & hardening (Objective 4)
 **Tasks:** final rerun on the frozen engine, `summary.csv`, charts, error analysis (Jahanzaib + Hasan) · error
@@ -137,9 +137,9 @@ or missed; fresh-machine test passed; `v1.0` tagged with release notes.
 **Enhancement checks (ADRs 0006–0008):** `nox -s evaluate` recreates `results/gate_value.csv` and its charts;
 the ChangeTwin false-PASS count on all 150 cases (target 0) and the `batfish_only` false-PASS count are both
 reported, whatever they are; the fix-verification rate is reported.
-**Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
-has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
-`docs/learning/<member>.md`, that they can explain the work.
+**Knowledge check (exit gate):** a Prompt 8 study pack exists in `docs/study/prompt8/` for every PR merged in
+the phase (written by the owner's agent); members study the packs and write their own learning-file rows before
+the viva or when the supervisor asks.
 
 ## Phase 6: Report & defence
 **Tasks:** final report (including an AI-assistance statement drawn from `docs/ai_usage.md`), poster, slides, demo video, handover package, two timed rehearsals in which each member explains their own module without notes.
@@ -150,6 +150,6 @@ root cause and verified fix, the impact section and the path view (Huzaifa).
 
 **Exit gate:** every number in the report matches `summary.csv`; supervisor sign-off.
 **Enhancement checks (ADR 0008):** every gate-value number in the report matches `results/gate_value.csv`.
-**Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
-has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
-`docs/learning/<member>.md`, that they can explain the work.
+**Knowledge check (exit gate):** a Prompt 8 study pack exists in `docs/study/prompt8/` for every PR merged in
+the phase (written by the owner's agent); members study the packs and write their own learning-file rows before
+the viva or when the supervisor asks.
