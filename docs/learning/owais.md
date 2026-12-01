@@ -6,8 +6,8 @@
 area. This file is the record that Owais has studied each merged pull request in their module and can explain it.
 
 **How to use it:** after each of your pull requests is merged, run Prompt 8 from `PROMPTS.md` on it, then add one
-row here yourself. Write the confirmation in your own words. At phase close the coordinator lists any of your
-merged pull requests that are not yet in this file, and the phase does not close until that list is empty.
+row here yourself. Write the confirmation in your own words. Study the Prompt 8 packs in `docs/study/prompt8/`
+and add your own rows before the viva or when the supervisor asks.
 
 **Who fills it in:** only Owais. Claude Code never fills in this file, suggests entries or marks anything done.
 

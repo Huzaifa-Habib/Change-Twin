@@ -90,7 +90,7 @@ code or the expectation is wrong, with evidence. Propose the fix, and wait for m
 expected verdict or a golden file.
 ```
 
-## Prompt 8: learning your module for the viva (each member, after every merged PR)
+## Prompt 8: learning your module for the viva (each member, from the study packs, before the viva)
 
 ```
 I am <name>, owner of <module>. Teach me the code merged in PR #<n> so I can defend it in the viva without help.
