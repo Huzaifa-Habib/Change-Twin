@@ -4,6 +4,8 @@
 #   Dependabot (github-actions ecosystem) proposes updates.
 # - The workflow token is read-only. No job needs secrets.
 # - actions/checkout never leaves the token in .git/config (persist-credentials: false).
+# - image-scan and sbom are the supply-chain jobs of ADR 0010 (C40, C52). Trivy is a release binary
+#   pinned by SHA-256, like gitleaks, not a third-party action.
 name: CI
 
 on:
@@ -190,3 +192,71 @@ jobs:
         run: bash .github/scripts/install-gitleaks.sh
       - name: pre-commit run --all-files
         run: uvx "pre-commit==${PRE_COMMIT_VERSION}" run --all-files --show-diff-on-failure
+
+  # Trivy scan of every image in docker-compose.yml (ADR 0010, docs/threat_model.md C40).
+  # The image list is read from the compose file itself, so the scan and `docker compose up` always use
+  # the same digest. The job fails on any HIGH or CRITICAL finding that has a fix; accepted findings are
+  # listed one by one, with a reason, in .trivyignore (none so far).
+  image-scan:
+    name: image-scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Trivy 0.76.2 (SHA-256 checked)
+        run: bash .github/scripts/install-trivy.sh
+      - name: Self-test the compose image reader (a tag-only image must be rejected)
+        run: |
+          printf 'services:\n  x:\n    image: alpine:3.20\n' > "${RUNNER_TEMP}/tag-only.yml"
+          if bash .github/scripts/compose-images.sh "${RUNNER_TEMP}/tag-only.yml"; then
+            echo "compose-images.sh accepted a tag-only image" >&2
+            exit 1
+          fi
+      - name: Trivy scan of every compose image (fixable HIGH and CRITICAL fail the job)
+        run: |
+          images="$(bash .github/scripts/compose-images.sh docker-compose.yml)"
+          while IFS= read -r image; do
+            echo "::group::trivy image ${image}"
+            trivy image --image-src remote --platform linux/amd64 --scanners vuln \
+              --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --no-progress "${image}"
+            echo "::endgroup::"
+          done <<< "${images}"
+
+  # CycloneDX SBOMs for the Python (uv.lock) and npm (web/package-lock.json) dependencies (ADR 0010).
+  # Both are made from the lockfiles alone, without installing anything, and checked against them
+  # before upload.
+  sbom:
+    name: sbom
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Python SBOM (uv export, CycloneDX 1.5, all dependency groups)
+        run: |
+          mkdir -p sbom
+          uv export --locked --preview-features sbom-export --format cyclonedx1.5 --all-groups \
+            --output-file sbom/python.cdx.json > /dev/null
+      - name: npm SBOM (npm sbom, CycloneDX, from the lockfile only)
+        working-directory: web
+        run: npm sbom --sbom-format cyclonedx --sbom-type application --package-lock-only > ../sbom/npm.cdx.json
+      - name: Check both SBOMs against the lockfiles
+        run: python -I .github/scripts/check_sboms.py sbom/python.cdx.json sbom/npm.cdx.json uv.lock web/package-lock.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-cyclonedx
+          path: sbom/
+          if-no-files-found: error
+          retention-days: 30
