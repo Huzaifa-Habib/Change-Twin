@@ -21,10 +21,19 @@ team members only, never by the tool.
 3. What disclosure do you expect: for example, a statement in the final report, the full log, or something
    else?
 
-**Asked on:**
+**Asked on:** _(date not recorded)_
 
-**Asked by:**
+**Asked by:** Huzaifa
 
 **Answer:**
 
-**Recorded by:**
+> Yes they can use but they should know their roles and work related to it. It can be use anywhere Claude code have full authority as long each member know it work and how it has been implemnted. Nothing to disclose team member will tell verbally to the panel if they ask. The project matter and the team can explan it no matter who build it or from what agent helps.
+
+**Recorded by:** Huzaifa (team lead), via the coordinator on his instruction, 2026-12-01.
+
+**What this means for the project:** AI use is allowed in every area of the project. Each member must
+understand their own module and be able to explain it, which the knowledge check in every phase exit gate and
+the study guides in `docs/study/` enforce. No written disclosure is required, but `docs/ai_usage.md` is kept as
+an internal record that helps each member study their own pull requests. (`CLAUDE.md`, the `docs/ai_usage.md`
+header and the Phase 6 task list in `docs/PHASES.md` still mention a written AI-assistance statement in the
+final report; whether to keep that wording is the team lead's decision.)
