@@ -31,7 +31,11 @@ entry, an update to `progress.md`, a git tag, and the user's confirmation.
 - [ ] (Huzaifa) `docs/ai_usage.md` started; ask the supervisor whether AI tools are allowed and record the answer
 
 **Exit gate:** `nox -s verify` is green locally and in CI; `nox -s integration` loads T1 and every file shows
-PASSED; all four members approved the formats pull request.
+PASSED; the formats pull request reviewed and approved by all four members; offline approvals recorded by the
+team lead in `docs/approvals/phase-0-formats.md`.
+**Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
+has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
+`docs/learning/<member>.md`, that they can explain the work.
 
 ## Phase 1: Lab networks & proof (Objective 1)
 **Tasks:** T1, T2 and T3 complete (Owais) · inventories and `rules.yaml` validated by the schema (Owais) ·
@@ -42,6 +46,9 @@ mock-up from a sample `result.json`, slides and a backup video (Huzaifa).
 
 **Exit gate:** every file PASSED; `layer3Edges` equals each inventory; demo cases 1, 2 and 5 produce real saved
 outputs; cases 3 and 4 recorded as they actually behaved; the supervisor has seen the evidence.
+**Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
+has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
+`docs/learning/<member>.md`, that they can explain the work.
 
 ## Phase 2: Core engine (M1–M3)
 **Tasks:** `ios_blocks`, `inventory`, `dependency`, `secrets` with Hypothesis tests (Owais) · `batfish_client`,
@@ -50,6 +57,9 @@ FastAPI and React on mock data, API tests (Huzaifa) · golden regression for the
 
 **Exit gate:** the CLI gives the spec's verdicts for all five demo cases under all three workflows; golden
 regression green; coverage thresholds met.
+**Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
+has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
+`docs/learning/<member>.md`, that they can explain the work.
 
 ## Phase 3: Product & pilot (Objective 2)
 **Tasks:** 20 pilot cases with expected verdicts written first, plus `cases/pilot/LOG.md` (Hasan + Owais) · API
@@ -58,6 +68,9 @@ full compose (Huzaifa) · `run_eval.py` dry run (Jahanzaib) · pilot results add
 
 **Exit gate:** 20 of 20 pilot cases correct, with every expected verdict confirmed by a named member; `docker compose up` works on a clean machine; upload abuse tests
 pass (oversize, zip slip, symlink, wrong extension); Trivy shows no high or critical issues.
+**Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
+has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
+`docs/learning/<member>.md`, that they can explain the work.
 
 ## Phase 4: 150 cases & ML (Objective 3)
 **Tasks:** `mutations.py`, case specs, `generate_cases.py`, `validate_cases.py` (exact counts, clean old snapshots),
@@ -66,6 +79,9 @@ folds, `model.joblib` plus its SHA-256 (Jahanzaib) · priority shown in the API 
 
 **Exit gate:** counts exact; all old snapshots clean; kappa reported (at least 0.60, or the rubric revised and
 labelling redone); fold scores saved; the model hash is checked when it loads.
+**Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
+has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
+`docs/learning/<member>.md`, that they can explain the work.
 
 ## Phase 5: Evaluation & hardening (Objective 4)
 **Tasks:** final rerun on the frozen engine, `summary.csv`, charts, error analysis (Jahanzaib + Hasan) · error
@@ -73,8 +89,14 @@ handling, version pinning, user manual, release checklist (Huzaifa) · lab and d
 
 **Exit gate:** `nox -s generate run_all train evaluate` recreates every number; all targets reported, whether met
 or missed; fresh-machine test passed; `v1.0` tagged with release notes.
+**Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
+has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
+`docs/learning/<member>.md`, that they can explain the work.
 
 ## Phase 6: Report & defence
 **Tasks:** final report (including an AI-assistance statement drawn from `docs/ai_usage.md`), poster, slides, demo video, handover package, two timed rehearsals in which each member explains their own module without notes.
 
 **Exit gate:** every number in the report matches `summary.csv`; supervisor sign-off.
+**Knowledge check (exit gate):** before the phase closes, each member whose module changed in the phase
+has run Prompt 8 (`PROMPTS.md`) on each of their merged PRs and confirmed in their own words, in
+`docs/learning/<member>.md`, that they can explain the work.
