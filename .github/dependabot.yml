@@ -33,6 +33,11 @@ updates:
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
+      # ADR 0005: eslint and @eslint/js majors move together in one visible PR, so the team sees when
+      # ESLint 10 becomes possible. Not an ignore rule; every major still raises a PR.
+      eslint-major:
+        patterns: ["eslint", "@eslint/js"]
+        update-types: [major]
 
   # Actions in .github/workflows/. They are pinned to commit SHAs; Dependabot updates the SHA and the
   # version comment together.

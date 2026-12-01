@@ -24,3 +24,9 @@ Whether, and how, the supervisor allows AI tools in the FYDP is tracked in
 | 2026-11-30 | #9 | huzaifa-m5 | Pinned pre-commit hooks (ruff, mypy, gitleaks, secret-file blocklist, hygiene hooks), CONTRIBUTING.md, .gitignore patterns | Huzaifa |
 | 2026-11-30 | #10 | hasan-m2-m3 | Hardened, digest-pinned Batfish compose, `tools/batfish_smoke.py` with unit and integration tests, `docs/batfish_notes.md` (incl. trace_length definition, #6), pybatfish integration group | Huzaifa (Hasan's review, named in the plan, still pending) |
 | 2026-11-30 | #12 | huzaifa-m5 | CI workflow (SHA-pinned actions, verified gitleaks), Dependabot, CODEOWNERS, PR/issue templates, SECURITY.md, minimal web app with tests, Hypothesis profiles, threat-model control C44 | Huzaifa |
+| 2026-12-01 | #16 | huzaifa-m5 | Offline approval table and learning files (all blank), knowledge-check gate in PHASES.md and CLAUDE.md, PR template line, ADR 0005 (ESLint 9), Dependabot eslint-major group | Huzaifa |
+| 2026-12-01 | #18 | huzaifa-m5 | `changetwin/schema.py` (Inventory, RulesFile, CaseSpec, Result), safe loaders, JSON Schemas and examples, export tool, schema/contract/architecture tests, ADR 0004 (#7, #5) | All four members (offline, see docs/approvals/phase-0-formats.md) |
+| 2026-12-01 | #19 | jahanzaib-m4 | `docs/study/jahanzaib.md` study guide (no case labels) | Huzaifa |
+| 2026-12-01 | #20 | owais-m1 | `docs/study/owais.md` study guide | Huzaifa |
+| 2026-12-01 | #21 | huzaifa-m5 | Supervisor answer recorded verbatim, `docs/study/README.md`, `docs/study/huzaifa.md` | Huzaifa |
+| 2026-12-01 | #22 | hasan-m2-m3 | `docs/study/hasan.md` study guide | Huzaifa |

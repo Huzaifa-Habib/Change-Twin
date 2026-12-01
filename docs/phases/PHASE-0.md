@@ -96,7 +96,7 @@ already covers at that point.
 - **Checks:** CI green on the PR; `nox -s web` passes locally; `npm audit --audit-level=high` clean; a grep shows
   no action referenced by tag only.
 
-### 6. [ ] Data formats (the "formats PR")
+### 6. [x] Data formats (the "formats PR") (done by huzaifa-m5, review: all four members, offline approvals recorded in docs/approvals/phase-0-formats.md)
 - **Owner:** Huzaifa · **Branch:** `m5/schema` · **Depends on:** 3
 - **Files:** `changetwin/schema.py` (Pydantic models: Inventory, RulesFile, CaseSpec, Result, with the validation
   rules from PROJECT_SPEC section 4), `tools/export_schemas.py`, `docs/schemas/{inventory,rules,case,result}.schema.json`,
@@ -105,7 +105,8 @@ already covers at that point.
   interface used twice, bad CIDR, duplicate zone name, rule with both or neither of `dst`/`dst_devices`, unknown
   category); Hypothesis round-trip test (model → JSON → model); a test that the committed JSON Schemas equal the
   freshly exported ones; YAML loaded only via `yaml.safe_load`; coverage ≥ 90% for `changetwin/`.
-  **Approved by all four members** on GitHub (exit-gate requirement).
+  **Reviewed and approved by all four members**; offline approvals recorded by the team lead in
+  `docs/approvals/phase-0-formats.md` (exit-gate requirement).
 
 ### 7. [x] Local Batfish (done by hasan-m2-m3, review: Huzaifa; Hasan's review pending)
 - **Owner:** Hasan · **Branch:** `m2/batfish-compose` · **Depends on:** 3
@@ -138,7 +139,10 @@ already covers at that point.
 - [ ] `nox -s verify` green locally.
 - [ ] CI green on `main`.
 - [ ] `nox -s integration` loads T1 and every file shows PASSED.
-- [ ] The formats PR (task 6) approved by all four members.
+- [ ] The formats PR (task 6) reviewed and approved by all four members; offline approvals recorded by the team
+  lead in `docs/approvals/phase-0-formats.md`.
+- [ ] Knowledge check: each member whose module changed in Phase 0 has run Prompt 8 (`PROMPTS.md`) on each of
+  their merged PRs and confirmed in their own words, in `docs/learning/<member>.md`, that they can explain the work.
 - [ ] `CHANGELOG.md` and `docs/progress.md` updated, tag `v0.0-foundation` proposed and confirmed by the user.
 
 ## Risks
@@ -171,5 +175,5 @@ _To be filled at phase close with real command output summaries._
 - `nox -s verify` (local):
 - CI run on `main` (link and result):
 - `nox -s integration` (T1 `fileParseStatus`):
-- Formats PR approvals (links):
+- Formats PR approvals (`docs/approvals/phase-0-formats.md`, recorded by the team lead):
 - Tool versions at close (Python, uv, nox, Node, Docker, Batfish image digest, pybatfish):
