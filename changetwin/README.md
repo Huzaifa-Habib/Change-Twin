@@ -6,14 +6,27 @@ and failure ranking (M4). The engine modules arrive in Phase 2.
 **What is here in Phase 0**
 - `__init__.py`: package docstring and `__version__`.
 - `errors.py`: `ChangeTwinError` and its subclasses `SchemaError`, `GoldenFileError`, `UploadRejectedError`.
+- `schema.py`: frozen Pydantic models for the four data formats (PROJECT_SPEC section 4, ADR 0004):
+  `Inventory`, `RulesFile`, `CaseSpec`, `Result` (and `ResultBody`, a result without its volatile
+  fields). Loaders `load_inventory`, `load_rules`, `load_case`, `load_result` read files of at most 1 MiB,
+  parse YAML only with `yaml.safe_load`, and raise `SchemaError` with a short message. Cross-file checks
+  `check_rules_against_inventory`, `check_result_against_rules`, `check_result_against_case`; also
+  `is_valid_identifier` and `json_schema`.
 - `golden.py`: the golden regression checker used by `nox -s regression` and `nox -s update-golden`.
-  Public functions: `load_golden_dir`, `load_golden_case`, `summary_line`, `format_change_line`,
-  `record_golden_change`, `main`.
-- `schema.py` arrives in task 6: Pydantic models for the four data formats.
+  A golden file has the shape of `schema.ResultBody`. Public functions: `load_golden_dir`,
+  `load_golden_case`, `summary_line`, `format_change_line`, `record_golden_change`, `main`.
 
 **Example**
 ```python
 from pathlib import Path
+from changetwin.schema import check_rules_against_inventory, load_inventory, load_rules
+
+examples = Path("docs/schemas/examples")
+rules = load_rules(examples / "rules.yaml")
+check_rules_against_inventory(rules, load_inventory(examples / "inventory.json"))
+rules.by_id("R1").expect
+# <Expect.DENY: 'DENY'>
+
 from changetwin.golden import load_golden_dir, summary_line
 
 cases = load_golden_dir(Path("tests/golden"))
