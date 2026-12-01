@@ -54,3 +54,8 @@ Phase: · Task:
 <!-- The team member who reviews this pull request. AI-generated work is logged in docs/ai_usage.md after merge. -->
 
 Reviewer:
+
+<!-- The owner records this after running Prompt 8 (PROMPTS.md) and adding a row to docs/learning/<member>.md.
+     Leave it "pending" until then; the phase cannot close while any merged PR is still pending. -->
+
+Owner has studied this change (Prompt 8): yes / pending
