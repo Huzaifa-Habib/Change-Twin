@@ -118,7 +118,7 @@ already covers at that point.
   fixture snapshot; `nox -s verify` does not need Batfish. Whether the image can run as non-root or read-only is
   tested and recorded in `batfish_notes.md`, not assumed.
 
-### 8. [ ] Draft T1 network
+### 8. [x] Draft T1 network (done by owais-m1, review: Huzaifa; static routing per PROJECT_SPEC section 2)
 - **Owner:** Owais · **Branch:** `m1/t1-draft` · **Depends on:** 6 (schema) and 7 (Batfish)
 - **Files:** `networks/T1/configs/{edge,core,dc,acc,mgmt}.cfg` (layout, naming and addresses from
   PROJECT_SPEC section 2, each starting with `!RANCID-CONTENT-TYPE: cisco`), `networks/T1/inventory.json`,
