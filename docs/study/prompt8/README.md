@@ -1,0 +1,61 @@
+# Prompt 8 study packs
+
+The supervisor allowed AI tools on the condition that each member knows their role and can explain how their own
+work was built (`docs/supervisor_questions.md`, Q1). A **Prompt 8 study pack** is the written form of Prompt 8 in
+`PROMPTS.md` ("Teach me the code merged in PR #n so I can defend it in the viva without help"), prepared ahead of
+time so a member can study when it suits them: before the viva, or when the supervisor asks.
+
+## What a pack is
+
+One file per merged pull request: `docs/study/prompt8/PR-<n>.md`. It is written by the PR owner's agent
+(`owais-m1`, `hasan-m2-m3`, `jahanzaib-m4` or `huzaifa-m5`) from the merged code, and it describes only what
+exists in that PR. Every pack has the same five sections, in this order (see [`TEMPLATE.md`](TEMPLATE.md)):
+
+| Section | What it holds |
+|---|---|
+| (a) Summary | One paragraph: what the PR added and why. |
+| (b) Walkthrough | File by file, function by function, in plain language: what it does, why it is written that way, what breaks if it is removed, and how it is tested. |
+| (c) Panel questions | At least 5 questions a panel might ask, each with a model answer. |
+| (d) Trap questions | At least 3 follow-up "what if" or "why not" questions, with answers. |
+| (e) Say it in one minute | A short spoken explanation you could give without notes. |
+
+Since 1 Dec 2026 every new PR includes its own pack (`CLAUDE.md`, coordinator rules). At phase close the
+coordinator lists the PRs merged in the phase that have no pack and stops until each has one.
+
+## How a member uses a pack
+
+1. **Read the walkthrough** next to the real files on `main`. Open each file it names and find each function.
+2. **Answer the questions without looking.** Cover sections (c) and (d), read each question, and say or write
+   your answer first.
+3. **Check against the model answers.** Note anything you missed or got wrong, and go back to the code for it.
+4. **Write a learning row in your own words** in `docs/learning/<member>.md`: what you studied, the questions
+   you practised, any open doubts, and your confirmation that you can explain the work. Do this before the viva
+   or when the supervisor asks.
+
+Then practise section (e) aloud until you can give it in about a minute.
+
+## What a pack is not
+
+- It is not proof of understanding. The proof is your own row in `docs/learning/<member>.md`, written by you.
+  Claude Code never writes, suggests or marks done a learning row (`CLAUDE.md`, "Human-only work").
+- It is not a design document. If a pack and the code disagree, the code is right and the pack needs a fix in a
+  reviewed PR.
+- It does not describe planned work as if it existed. Planned work is named as planned, with its ADR or phase.
+
+## Packs so far
+
+| PR | Owner | Title | Pack |
+|---|---|---|---|
+| #1 | Huzaifa (M5) | Team agents and approved Phase 0 plan | [`PR-1.md`](PR-1.md) |
+| #2 | Huzaifa (M5) | AI-use log and supervisor question | [`PR-2.md`](PR-2.md) |
+| #3 | Huzaifa (M5) | ADRs 0000 to 0003 and threat model | [`PR-3.md`](PR-3.md) |
+| #8 | Huzaifa (M5) | Repository scaffold, uv tooling and nox sessions | [`PR-8.md`](PR-8.md) |
+| #9 | Huzaifa (M5) | Pinned pre-commit hooks and contributing guide | [`PR-9.md`](PR-9.md) |
+| #12 | Huzaifa (M5) | GitHub CI, repository files and minimal web app | [`PR-12.md`](PR-12.md) |
+| #16 | Huzaifa (M5) | Offline approvals, learning files and knowledge-check gate | [`PR-16.md`](PR-16.md) |
+| #18 | Huzaifa (M5) | Data formats, schemas and loaders | [`PR-18.md`](PR-18.md) |
+| #21 | Huzaifa (M5) | Supervisor answer to Q1 and M5 study guide | [`PR-21.md`](PR-21.md) |
+| #24 | Huzaifa (M5) | ADRs 0006 to 0009 for the four approved enhancements | [`PR-24.md`](PR-24.md) |
+| #30 | Huzaifa (M5) | Prompt 8 study packs and knowledge-check gate change | [`PR-30.md`](PR-30.md) |
+
+Packs for the other members' merged PRs (#4, #10, #19, #20, #22, #23) are written by their own agents.

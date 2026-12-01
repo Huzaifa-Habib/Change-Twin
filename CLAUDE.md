@@ -31,6 +31,8 @@ Coordinator rules:
   `PHASE-N.md`, tick it as `done by <agent>, review: <member>`.
 - Log every merged pull request in `docs/ai_usage.md` with the agent name and the human reviewer.
 - Cross-module changes become a GitHub issue assigned to the owner; agents never edit another member's files.
+- Every new PR includes its own Prompt 8 study pack, `docs/study/prompt8/PR-<n>.md`, written by the owner's agent
+  in the format of `docs/study/prompt8/README.md`.
 - Phase start and phase close (plan, verification, progress, tag) stay with the coordinator.
 
 ## Phase discipline (hard rules)
@@ -43,9 +45,10 @@ Coordinator rules:
 - **Closing a phase:** run `nox -s verify` (plus `nox -s integration` where Batfish is needed), paste the real
   command output summary into the "Verification evidence" section of PHASE-N.md, update `CHANGELOG.md` and
   `docs/progress.md`, propose the git tag, then **stop and wait** for the user to confirm before the next phase.
-  **Knowledge check:** before proposing the tag, the coordinator lists each member's merged PRs in the phase that
-  are not yet in that member's `docs/learning/<member>.md` (Prompt 8 in `PROMPTS.md`), and stops until that list is
-  empty. Claude Code never writes, suggests or marks done learning entries; each member writes their own.
+  **Knowledge check:** before proposing the tag, the coordinator lists the PRs merged in the phase that have no
+  Prompt 8 study pack in `docs/study/prompt8/PR-<n>.md`, and stops until each has one. Members study the packs and
+  write their own rows in `docs/learning/<member>.md` before the viva or when the supervisor asks. Learning rows
+  stay member-written: Claude Code never writes, suggests or marks done learning rows.
 - **Scope lock.** In scope: 3 fictional lab networks (5, 7, 8 Cisco IOS devices), ACL and routing changes
   (static and OSPF), six rules R1–R6, 150 scripted cases, Batfish, the coverage gate, the report, FastAPI + React,
   Random Forest ranking, root cause with a Batfish-verified fix suggestion, advice only (ADR 0006), differential

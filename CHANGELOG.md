@@ -28,7 +28,13 @@ All notable changes to ChangeTwin are listed here. The format follows
   (0008); failing-path view and per-tree path-contribution explanations of the ranking (0009).
 - The new tasks and exit-gate checks for these ADRs in `docs/PHASES.md` (Phases 2 to 6), planned threat-model
   controls C45 to C51, and the study guide `docs/study/enhancements.md`.
+- Prompt 8 study packs in `docs/study/prompt8/` (README, template, and packs for PRs #1, #2, #3, #8, #9, #12, #16,
+  #18, #21, #24 and #30), and a section "Enhancements I own (ADRs 0006–0009)" in `docs/study/huzaifa.md`.
 
 ### Changed
 - `CLAUDE.md` scope lock: the in-scope list now names the four enhancements, including the
   "differential impact report (ADR 0007)".
+- Knowledge check (user decision, 1 Dec 2026): every phase exit gate in `docs/PHASES.md` and the "Closing a phase"
+  step in `CLAUDE.md` now require a Prompt 8 study pack in `docs/study/prompt8/` for every PR merged in the phase;
+  members study the packs and write their own learning rows before the viva or when the supervisor asks. A new
+  coordinator rule in `CLAUDE.md` says every new PR includes its own pack.

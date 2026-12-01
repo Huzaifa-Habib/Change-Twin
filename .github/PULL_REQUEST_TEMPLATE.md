@@ -55,7 +55,9 @@ Phase: · Task:
 
 Reviewer:
 
-<!-- The owner records this after running Prompt 8 (PROMPTS.md) and adding a row to docs/learning/<member>.md.
-     Leave it "pending" until then; the phase cannot close while any merged PR is still pending. -->
+<!-- Every PR includes its own Prompt 8 study pack, docs/study/prompt8/PR-<n>.md (format in
+     docs/study/prompt8/README.md). Write "yes" once the owner has studied it and written their own row in
+     docs/learning/<member>.md; leave it "pending" until then. Members do this before the viva or when the
+     supervisor asks. -->
 
 Owner has studied this change (Prompt 8): yes / pending
