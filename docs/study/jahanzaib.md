@@ -10,7 +10,8 @@ examples use made-up counts that belong to no case (CLAUDE.md, "Human-only work"
 
 Sources: `CLAUDE.md`, `docs/PROJECT_SPEC.md` (sections 3, 7, 8 and 9), `docs/PHASES.md`, `PROMPTS.md`
 (Prompt 8), `ml/rubric.md`, `ml/features.md`, `docs/batfish_notes.md` (trace_length section), PR #4 and
-issues #5, #7 and #11.
+issues #5, #7 and #11. Section (h) adds ADRs 0008 and 0009 (1 Dec 2026). Prompt 8 packs for PRs #4 and #19 are in
+`docs/study/prompt8/`.
 
 ## Status key
 
@@ -643,3 +644,229 @@ Model answers are short. Say them in your own words.
    `changetwin/ranking.py` with the hash check.
 8. **Phase 5:** final rerun, `results/summary.csv`, charts and error analysis.
 9. **Every phase:** run Prompt 8 on each merged PR and write the row in `docs/learning/jahanzaib.md`.
+
+---
+
+## (h) Enhancements I own (ADRs 0008–0009)
+
+Added 1 Dec 2026 (agent `jahanzaib-m4`). Sources: `docs/adr/0008-coverage-gate-value-evaluation.md`,
+`docs/adr/0009-path-visualisation-and-explained-ranking.md` and `docs/study/enhancements.md`. The user (Huzaifa,
+team lead) approved both ADRs on 1 Dec 2026. Everything here is **Planned**: no code exists yet. Every number
+below is invented for teaching and belongs to no case and to no real run.
+
+| Part | ADR | Phase | My files |
+|---|---|---|---|
+| With-gate versus no-gate evaluation | 0008 | 4 (on the dataset), 5 (final, frozen engine) | `tools/run_eval.py`, `results/gate_value.csv`, `results/summary.csv`, charts, error analysis |
+| Explained ranking (per-tree path contributions, template reasons) | 0009 | 4 | `changetwin/ranking.py` and its tests |
+
+Not mine (named so I can point to the right person): the workflow flag and `run_all.py` (Hasan), the
+`mutations` field in `case.yaml` (Owais), the `PriorityExplanation` schema and the web chart (Huzaifa).
+
+### h.1 The with-gate versus no-gate evaluation (ADR 0008)
+
+**The question.** The project claims that plain Batfish can say PASS when an input is missing or not understood,
+and that the gate stops this. ADR 0008 measures that claim on the same 150 cases, side by side.
+
+**The workflows.** The "no-gate" mode is not new code. It is the existing `batfish_only` workflow (B1): it
+accepts Batfish's answer as it is and can only say PASS or FAIL. `any_warning` (B2) says UNKNOWN when any
+warning exists anywhere. `changetwin` is the gate. All three run on the same snapshots, so every case gives three
+answers to compare.
+
+**What is scored.** Only the **target rule** of each case: 150 decisions per workflow. The other five rules have
+no member-confirmed expected verdict, so scoring them would mean scoring against answers nobody checked. Only
+cases with `expected_confirmed_by` set count.
+
+**The confusion matrix.** Rows are the expected verdict, columns the answer. Made-up example: an imaginary set
+of 20 cases (6 expected PASS, 8 expected FAIL, 6 expected UNKNOWN) and two imaginary workflows, "plain" and
+"gated".
+
+| plain | answered PASS | answered FAIL | answered UNKNOWN |
+|---|---|---|---|
+| expected PASS | 5 | 1 | 0 |
+| expected FAIL | 1 | 7 | 0 |
+| expected UNKNOWN | 4 | 2 | 0 |
+
+| gated | answered PASS | answered FAIL | answered UNKNOWN |
+|---|---|---|---|
+| expected PASS | 4 | 0 | 2 |
+| expected FAIL | 0 | 7 | 1 |
+| expected UNKNOWN | 0 | 0 | 6 |
+
+Reading it:
+- The plain workflow's UNKNOWN column is empty **by design**; that is what B1 looks like.
+- **False PASS** = expected FAIL or UNKNOWN, answered PASS (the first column below the top row). Plain:
+  1 + 4 = 5. Gated: 0. This is the dangerous error, the one the gate exists to stop.
+- **False FAIL** = expected PASS or UNKNOWN, answered FAIL. Plain: 1 + 2 = 3. Gated: 0.
+- **Accuracy** = the diagonal ÷ 20. Plain: (5 + 7 + 0) ÷ 20 = 0.60. Gated: (4 + 7 + 6) ÷ 20 = 0.85.
+- **False-alarm rate** on the safe cases (expected PASS, answered FAIL or UNKNOWN). Plain: 1 of 6. Gated: 2 of 6.
+  The gate is not free: caution costs some safe changes. This number must be shown next to the false PASS.
+
+**The mutation score.** Every case is a fault injected by an operator in `tools/mutations.py` (or a safe change).
+A fault-injecting case is one expected FAIL or UNKNOWN (120 of the 150 in the real dataset; 14 of the 20 here).
+- **Loose score:** share of fault-injecting cases the workflow did **not** answer PASS, that is, it raised some
+  alarm. Plain: (7 + 0) + (2 + 0) = 9 of 14 = 0.643. Gated: 14 of 14 = 1.000.
+- **Strict score:** share answered exactly as expected. Plain: 7 + 0 = 7 of 14 = 0.500. Gated: 7 + 6 = 13 of
+  14 = 0.929.
+- Reported overall **and per operator** (the names come from the generated `mutations` field, never typed by
+  hand). Per operator is where the story is: it shows which kind of fault plain Batfish misses, for example a
+  "remove a device file" operator.
+- The term comes from mutation testing in software: you inject known faults and count how many the checker
+  "kills". Here a fault is killed when the workflow does not say PASS.
+
+**The paired test (exact McNemar).** Both workflows answer the same cases, so the data is paired. McNemar uses
+only the cases where they disagree on false PASS:
+- b = cases where plain gives a false PASS and gated does not; c = the reverse.
+- Under "no difference", each disagreement is a coin toss, so p = 2 × P(Binomial(b + c, 0.5) ≤ min(b, c)),
+  capped at 1. In Python: `math.comb`, no new dependency.
+- Example: b = 5, c = 0. p = 2 × (1 ÷ 2⁵) = 0.0625. With b = 6, c = 0, p = 0.03125.
+- Lesson: even 5 against 0 is **not** significant at 0.05. With few disagreements the test has little power.
+  That is why ADR 0008 asks for counts as well as percentages, and why we never say "significant" unless the p
+  value says so.
+
+**How to present an honest baseline.** This is the part the panel will push on.
+1. **Say what the baseline can and cannot do.** B1 can never say UNKNOWN, so on the incomplete-input cases its
+   only choices are PASS or FAIL. Part of its false PASS is built in. Say this before the panel does.
+2. **Show the fairer cautious baseline too.** `any_warning` can say UNKNOWN. If ChangeTwin beats B1 but
+   `any_warning` also has 0 false PASS, the honest story is "the gate matches the cautious baseline on safety
+   and has fewer false alarms", which the false-alarm rate on the 10 safe cases with an unrelated warning shows.
+3. **Fix the metrics before the run.** The definitions in ADR 0008 were written before any case was run, and
+   expected verdicts are written and confirmed before the run. Nothing is tuned afterwards to make the baseline
+   look worse or ChangeTwin better.
+4. **Report counts with denominators** ("4 of 30"), not just percentages, and every target as met or missed.
+5. **Show the cost side.** False FAIL and false alarm for every workflow, not only false PASS.
+6. **Error analysis for every ChangeTwin false PASS,** if there is any. The proposed target is 0 on all 150
+   cases; a miss is reported as a miss.
+7. **State the limits.** 150 scripted cases on three fictional networks; the cases were designed by us to
+   exercise the gate, so the gap may be larger than in real use.
+
+### h.2 The explained ranking (ADR 0009)
+
+**The problem.** A priority from the Random Forest comes with no reason. ADR 0009 adds, for every ranked FAIL,
+how much each of the eight features pushed the predicted class's probability up or down, the base value, and a
+one-line reason from a fixed template. It never changes the priority, the verdict or the model, and it is
+computed from the same model whose SHA-256 was checked.
+
+**Per-tree path contributions (the "Saabas" method), step by step.**
+1. For one tree, every node holds the class shares of the training rows that reached it. Normalise the node's
+   `value` row so it is a probability.
+2. Follow the case from the root to its leaf (`children_left`, `children_right`, `feature`, `threshold`).
+3. At each split, the probability of the chosen class changes from the parent to the child. Credit that change
+   to the feature the parent split on.
+4. The leaf probability = the root probability + the sum of the credits. This is exact for one tree.
+5. The forest's `predict_proba` is the mean of the 100 trees' leaf probabilities. Average the credits per
+   feature over the 100 trees and the root probabilities too: base value + the eight averaged contributions
+   = the forest's probability, exactly (before rounding).
+
+**Worked toy example (two trees, made-up numbers, abstract features a, b, c, class X).**
+
+| Tree | Root P(X) | Step 1 | Step 2 | Leaf P(X) |
+|---|---|---|---|---|
+| 1 | 0.40 | split on a: 0.70 (a +0.30) | split on b: 0.60 (b −0.10) | 0.60 |
+| 2 | 0.50 | split on b: 0.45 (b −0.05) | split on c: 0.55 (c +0.10) | 0.55 |
+
+- Forest P(X) = (0.60 + 0.55) ÷ 2 = 0.575. Base value = (0.40 + 0.50) ÷ 2 = 0.45.
+- a = 0.30 ÷ 2 = +0.15; b = (−0.10 − 0.05) ÷ 2 = −0.075; c = 0.10 ÷ 2 = +0.05.
+- Check: 0.45 + 0.15 − 0.075 + 0.05 = 0.575. Additivity holds, which is what the Hypothesis test checks within
+  1e-9.
+
+**A detail to check in Phase 4.** ADR 0009 calls the base value "the training-set share of that class". In
+scikit-learn each tree is grown on its own bootstrap sample, so each root holds that sample's class share, and
+the forest base value is the **mean of the 100 root shares**. That is close to the training share but not always
+equal to it. Additivity holds only with the mean of the root shares. Confirm this with a small experiment when
+`ranking.py` is written; if confirmed, ask Huzaifa (the ADR's author) to correct the wording, since I do not edit
+that file.
+
+**TreeSHAP, and why we did not use it.**
+- TreeSHAP computes Shapley values for trees: each feature's effect is averaged over **every order** in which the
+  features could be added. That gives two guarantees: local accuracy (it adds up, like ours) and
+  **consistency** (if the model changes so a feature matters more, its attribution never goes down).
+- Path contributions use **one order only**: the order in which the tree happens to split. So they add up, but
+  they are not consistent, and credit for an interaction goes to whichever feature the tree split on at the step
+  where the jump happened.
+- Toy interaction (made up): the target is X only when both a and b are 1; a and b are independent, each 1 half
+  the time. Root P(X) = 0.25. A tree that splits a first then b gives: a moves 0.25 to 0.50 (credit +0.25), b
+  moves 0.50 to 1.00 (credit +0.50). Shapley gives each +0.375, because a and b play the same role. One order,
+  unequal credit.
+- **Careful in the viva:** ADR 0009 says the method "can favour features split near the root". In the toy
+  example the **lower** split got more credit. The safe statement is: "credit depends on the order of the splits,
+  so the method is not consistent; we state this weakness." Read Lundberg, Erion and Lee (2018), "Consistent
+  individualized feature attribution for tree ensembles", before the viva, and raise the ADR wording with
+  Huzaifa.
+- Why we still chose path contributions (ADR 0009): **no new dependency** (`shap` pulls in `numba` and
+  `llvmlite`, compiled parts that add supply-chain surface, `pip-audit` work and wheel risk on Python 3.12);
+  **exact additivity** that a test can check; about **fifty lines** over scikit-learn's public tree arrays; easy to
+  explain ("follow each tree, credit each split"). Depth-4 trees over eight features limit how much order can
+  matter, and the report names the method and its weakness. We do not claim SHAP's guarantees.
+
+**The output (schema planned by Huzaifa).** `method` = `path_contributions`, `probability`, `base_value`, exactly
+eight `contributions` sorted by absolute size then name, each rounded to 4 decimals so golden files are stable,
+and `reason`, built from a fixed template and the two largest contributions, with no config text in it. The
+schema checks base value + contributions = probability within 0.001 (room for the rounding).
+
+**How it is tested (M4 unit tests, planned).** Hypothesis generates random feature rows for a small forest
+trained on synthetic rows (never on labels): additivity within 1e-9 before rounding; the reason names the two
+largest contributions; two runs give the identical explanation.
+
+**What the UI must say.** "How the model weighed this case", not "why the failure happened". The root cause
+(ADR 0006) answers the second question. A contribution is about the model, not about the network.
+
+### h.3 Viva questions with answers
+
+1. **What exactly is the "no-gate" baseline?**
+   The existing `batfish_only` workflow: it takes Batfish's PASS or FAIL as it is and never says UNKNOWN. We did
+   not build a fourth workflow that means the same thing.
+
+2. **Isn't comparing against a baseline that can never say UNKNOWN unfair?**
+   Partly, and we say so. That is why we also show `any_warning`, which can say UNKNOWN, and report every
+   workflow's false-alarm rate. The point is to show what plain Batfish gives an engineer today, on the same
+   cases.
+
+3. **Why score only the target rule?**
+   Only the target rule has an expected verdict written before the run and confirmed by a named member. The
+   other rules' answers would be scored against nothing anyone checked.
+
+4. **What is the difference between the loose and the strict mutation score?**
+   Loose: the workflow did not say PASS on a fault case, so it raised some alarm. Strict: it gave exactly the
+   expected verdict. A FAIL answer on an incomplete-input case counts for loose but not for strict.
+
+5. **Why McNemar and not a chi-squared test on the two tables?**
+   The two workflows answer the same cases, so the samples are paired. McNemar uses only the cases where they
+   disagree. We use the exact binomial version because the counts are small.
+
+6. **Your gated workflow has 0 false PASS and the baseline has 5. Is that significant?**
+   With 5 disagreements all one way, the exact two-sided p is 0.0625, so not at the 0.05 level. We report the
+   counts and the p value as they are, and do not claim significance we do not have.
+
+7. **What would make the gate look bad in this evaluation, and do you report it?**
+   False alarms: safe changes called UNKNOWN or FAIL, especially the 10 with an unrelated warning. Yes, the
+   false-alarm rate is reported for every workflow next to the false PASS.
+
+8. **How does a per-tree path contribution work?**
+   Follow the case down each tree; every split changes the probability of the chosen class; credit that change
+   to the split's feature. Average over the 100 trees. Base value plus the contributions equals the forest's
+   probability exactly.
+
+9. **What is the base value?**
+   The mean over the 100 trees of each root's class share, which is close to the training share of that class.
+   It is where the explanation starts before any feature is considered.
+
+10. **Why not TreeSHAP?**
+    It needs the `shap` package with compiled dependencies, which adds supply-chain risk. Our method has no new
+    dependency, adds up exactly and is easy to test and explain. Its weakness is that it is not consistent:
+    credit depends on the order of the splits. We state that and do not claim SHAP's guarantees.
+
+11. **Can the explanation change a priority or a verdict?**
+    No. It is computed after the prediction, from the same hash-checked model, and nothing reads it back. The
+    verdict comes from Batfish and the gate; the priority from `predict`.
+
+12. **Does a large contribution mean that feature caused the failure?**
+    No. It says how the model weighed that feature for this case. What caused the failure is the root cause from
+    ADR 0006. The UI words it that way on purpose.
+
+13. **How do you stop the reason text from carrying attacker-controlled text?**
+    It is built only from fixed templates and the enum of the eight feature names, never from config text
+    (threat model C51). The web app shows it as plain text.
+
+14. **Why round contributions to four decimals, and does that break additivity?**
+    Golden files are compared exactly, and tiny floating-point differences would fail CI. Rounding can shift the
+    sum by a little, so the schema allows 0.001; the unit test checks 1e-9 before rounding.
