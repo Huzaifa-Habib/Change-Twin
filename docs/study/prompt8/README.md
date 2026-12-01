@@ -56,5 +56,6 @@ Then practise section (e) aloud until you can give it in about a minute.
 | #18 | Huzaifa (M5) | Data formats, schemas and loaders | [`PR-18.md`](PR-18.md) |
 | #21 | Huzaifa (M5) | Supervisor answer to Q1 and M5 study guide | [`PR-21.md`](PR-21.md) |
 | #24 | Huzaifa (M5) | ADRs 0006 to 0009 for the four approved enhancements | [`PR-24.md`](PR-24.md) |
+| #30 | Huzaifa (M5) | Prompt 8 study packs and knowledge-check gate change | [`PR-30.md`](PR-30.md) |
 
 Packs for the other members' merged PRs (#4, #10, #19, #20, #22, #23) are written by their own agents.
