@@ -1,0 +1,187 @@
+/* Report page styles. Colour only supports the text and icon shapes; it is never the only signal. */
+:root {
+  --text: #1b1f24;
+  --muted: #4a525c;
+  --bg: #ffffff;
+  --panel: #f5f7fa;
+  --border: #c9d0d8;
+  --focus: #1d4ed8;
+  --pass-fg: #14532d;
+  --pass-bg: #dcfce7;
+  --fail-fg: #8a1116;
+  --fail-bg: #fde2e2;
+  --unknown-fg: #5c4100;
+  --unknown-bg: #fff1c2;
+  color-scheme: light;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+}
+
+main {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+code,
+.config-text,
+.digest {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: var(--focus);
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+button {
+  font: inherit;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--text);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.notice,
+.planned,
+.load-error {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  padding: 0.75rem 1rem;
+}
+
+.load-error {
+  border-color: var(--fail-fg);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.label {
+  font-weight: 600;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.facts dt {
+  font-weight: 600;
+}
+
+.facts dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.verdict--pass {
+  color: var(--pass-fg);
+  background: var(--pass-bg);
+}
+
+.verdict--fail {
+  color: var(--fail-fg);
+  background: var(--fail-bg);
+}
+
+.verdict--unknown {
+  color: var(--unknown-fg);
+  background: var(--unknown-bg);
+}
+
+.verdict-icon {
+  flex: none;
+}
+
+.counts,
+.rule-links {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+
+.rule {
+  border-top: 1px solid var(--border);
+  padding-top: 0.5rem;
+  margin-top: 1rem;
+}
+
+.checks {
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+}
+
+.checks caption {
+  text-align: left;
+  font-weight: 600;
+}
+
+.checks th,
+.checks td {
+  border: 1px solid var(--border);
+  padding: 0.25rem 0.75rem;
+  text-align: left;
+}
+
+.check--fail {
+  font-weight: 700;
+}
+
+.warnings ul {
+  padding-left: 1.25rem;
+}
+
+.warnings li {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0.5rem;
+}
+
+.config-text {
+  white-space: pre-wrap;
+  background: var(--panel);
+  padding: 0.1rem 0.3rem;
+}
+
+@media (max-width: 30rem) {
+  .facts {
+    grid-template-columns: 1fr;
+  }
+}

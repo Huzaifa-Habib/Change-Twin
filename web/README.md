@@ -2,9 +2,53 @@
 
 **Purpose.** The local user interface: choose a case or upload configs, run the check, read the report.
 
-**Status (Phase 0).** A minimal app with one accessible page: the heading "ChangeTwin" and a note that the
-app arrives in Phase 2 (decision D5). It exists so `nox -s web` and the CI `web` job test something real.
-The report UI is Phase 2 and Phase 3 work.
+**Status (Phase 1).** A report-page mock-up (Phase 1, task 8). The page loads the bundled example
+`public/examples/result.json`, checks it at runtime, and renders it. Choosing a case, uploading configs and
+running the check are Phase 2 and Phase 3 work. The example illustrates the format; it is not the output of a
+real run.
+
+## Report page (`src/report/`)
+
+| File               | Public names                                                    | What it does                                                                                                             |
+| ------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `result.ts`        | `Result` and the other types, `resultReader`, `parseResult`     | The `result.json` format (ADR 0004) as TypeScript types, and the runtime check of untrusted JSON                         |
+| `reader.ts`        | `string`, `integer`, `boolean`, `enumOf`, `arrayOf`, `objectOf` | Small readers that check one value each and describe what they accept                                                    |
+| `loadExample.ts`   | `fetchResultJson`, `exampleUrl`, `LoadError`                    | Fetches the bundled example (same origin, size limit) and parses the JSON                                                |
+| `ReportLoader.tsx` | `ReportLoader`, `describeLoadFailure`                           | Loading notice, error state (invalid JSON, wrong shape, HTTP error) with "Try again", or the report                      |
+| `Report.tsx`       | `Report`                                                        | Header (case, workflow, versions, commit, created_at), summary, one section per rule, placeholder for ADR 0006/0007/0009 |
+| `VerdictIcon.tsx`  | `VerdictIcon`, `VERDICT_ICON_NAMES`                             | Tick, cross or question mark with an accessible name; the verdict text is always shown next to it                        |
+| `testFixtures.ts`  | (tests only)                                                    | PASS, FAIL and hostile-warning variants of the example, for rendering tests. Not Batfish output.                         |
+
+Each rule section shows the verdict as text plus an icon whose shape differs per verdict (colour is never the
+only signal), the reason, the C1 to C3 coverage-gate outcomes in a table, the missing devices and links, the
+Batfish facts, the related and unrelated warnings as plain text, and the priority for a FAIL.
+
+**Why the types are written by hand.** The types in `result.ts` mirror `docs/schemas/result.schema.json`.
+We did not generate them with `json-schema-to-typescript`, because the page needs a runtime check anyway,
+and a generated type file plus a separate validator would be two copies to keep in line. Instead:
+
+- `objectOf<T>` takes exactly one reader per field of the interface `T` (a mapped type), so the compiler
+  checks that the readers and the types agree;
+- `result.schema.test.ts` compares every reader's description (fields, required, enums, patterns, lengths,
+  bounds, nullability) with the exported JSON Schema, so a change in `changetwin/schema.py` fails the test
+  until the web types are updated;
+- no new dependency, and no `eval` or `new Function` (a JSON Schema compiler such as Ajv generates code at run
+  time, which the planned CSP `default-src 'self'` blocks).
+
+`parseResult` also checks two cross-field rules the page relies on (R1 to R6 in order; a priority only on a
+`changetwin` FAIL). The other cross-field rules stay in the Pydantic models on the server.
+
+`public/examples/result.json` is a byte-for-byte copy of `docs/schemas/examples/result.json`;
+`loadExample.test.ts` fails if they differ. Prettier skips it (`.prettierignore`) so the copy stays exact.
+
+Example:
+
+```tsx
+import { fetchResultJson } from "./report/loadExample";
+import { ReportLoader } from "./report/ReportLoader";
+
+<ReportLoader load={fetchResultJson} />;
+```
 
 ## Tooling
 
@@ -14,7 +58,7 @@ The report UI is Phase 2 and Phase 3 work.
 | TypeScript 6.0                         | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` (`tsconfig.json`)             |
 | ESLint 9 (flat config)                 | typescript-eslint `strictTypeChecked` and `stylisticTypeChecked`, react-hooks, jsx-a11y `strict` |
 | Prettier                               | `.prettierrc.json`; checked as part of `npm run lint`                                            |
-| Vitest + React Testing Library + jsdom | `src/**/*.test.tsx`; axe-core checks accessibility                                               |
+| Vitest + React Testing Library + jsdom | `src/**/*.test.{ts,tsx}`; axe-core checks accessibility; user-event checks keyboard focus order  |
 
 ESLint forbids `any` (`@typescript-eslint/no-explicit-any`) and raw HTML injection
 (`dangerouslySetInnerHTML`, `innerHTML`/`outerHTML` assignment, `insertAdjacentHTML`). Config lines and

@@ -12,6 +12,14 @@ All notable changes to ChangeTwin are listed here. The format follows
   generalisation (ADR 0008 metrics, target ChangeTwin false PASS = 0) and per-stage time and memory. No labels
   and no ML on T4. The T4 tasks and checks in `docs/PHASES.md` (Phases 4 and 5), a "T4 stress network" section
   in `docs/study/enhancements.md`, and the Prompt 8 pack for this PR.
+- Report-page mock-up in `web/` (Phase 1, task 8): renders the bundled example `result.json` (a byte-for-byte
+  copy of `docs/schemas/examples/result.json`) after a runtime check against the ADR 0004 format. Every string
+  is rendered as plain text; each verdict is shown as text plus an icon whose shape differs per verdict. Vitest,
+  React Testing Library and axe tests, including PASS, FAIL, UNKNOWN and a `<script>` warning shown as text.
+  Dev dependency `@testing-library/user-event` for the keyboard-order test.
+- `docs/supervisor/phase-1-evidence.md` (a one-page template filled at the Phase 1 close; the meeting record is
+  left blank for the lead), `docs/slides/phase-1-outline.md` and `docs/slides/backup-video-storyboard.md`.
+- `docs/ai_usage.md` rows for #31 and #32, and the Prompt 8 pack for this PR (`docs/study/prompt8/PR-38.md`).
 
 ### Changed
 - `CLAUDE.md` scope lock: the in-scope list now names the "T4 evaluation-only stress network (ADR 0011)". The

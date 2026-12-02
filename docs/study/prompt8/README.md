@@ -59,6 +59,7 @@ Then practise section (e) aloud until you can give it in about a minute.
 | #28 | Huzaifa (M5) | Claude Code project guardrails (`.claude/settings.json`) | [`PR-28.md`](PR-28.md) |
 | #30 | Huzaifa (M5) | Prompt 8 study packs and knowledge-check gate change | [`PR-30.md`](PR-30.md) |
 | #34 | Huzaifa (M5) | ADR 0011, T4 evaluation-only stress network | [`PR-34.md`](PR-34.md) |
+| #38 | Huzaifa (M5) | Report-page mock-up and Phase 1 supervisor pack | [`PR-38.md`](PR-38.md) |
 
 Packs for the other members' merged PRs (#4, #10, #19, #20, #22, #23) are written by their own agents.
 
