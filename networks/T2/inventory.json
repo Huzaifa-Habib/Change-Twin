@@ -1,0 +1,25 @@
+{
+  "topology": "T2",
+  "devices": ["edge", "core1", "core2", "floor1", "floor2", "dc", "mgmt"],
+  "links": [
+    {"a": "edge", "a_if": "GigabitEthernet0/0", "b": "core1", "b_if": "GigabitEthernet0/0"},
+    {"a": "edge", "a_if": "GigabitEthernet0/1", "b": "core2", "b_if": "GigabitEthernet0/0"},
+    {"a": "core1", "a_if": "GigabitEthernet0/1", "b": "core2", "b_if": "GigabitEthernet0/1"},
+    {"a": "floor1", "a_if": "GigabitEthernet0/0", "b": "core1", "b_if": "GigabitEthernet0/2"},
+    {"a": "floor1", "a_if": "GigabitEthernet0/1", "b": "core2", "b_if": "GigabitEthernet0/2"},
+    {"a": "floor2", "a_if": "GigabitEthernet0/0", "b": "core1", "b_if": "GigabitEthernet0/3"},
+    {"a": "floor2", "a_if": "GigabitEthernet0/1", "b": "core2", "b_if": "GigabitEthernet0/3"},
+    {"a": "dc", "a_if": "GigabitEthernet0/0", "b": "core1", "b_if": "GigabitEthernet0/4"},
+    {"a": "dc", "a_if": "GigabitEthernet0/1", "b": "core2", "b_if": "GigabitEthernet0/4"},
+    {"a": "mgmt", "a_if": "GigabitEthernet0/0", "b": "core1", "b_if": "GigabitEthernet0/5"}
+  ],
+  "zones": [
+    {"name": "internet", "cidr": "203.0.113.0/30", "device": "edge", "interface": "GigabitEthernet0/2"},
+    {"name": "guest", "cidr": "10.2.10.0/24", "device": "floor1", "interface": "GigabitEthernet0/2"},
+    {"name": "printer", "cidr": "10.2.30.0/24", "device": "floor1", "interface": "GigabitEthernet0/3"},
+    {"name": "staff", "cidr": "10.2.20.0/24", "device": "floor2", "interface": "GigabitEthernet0/2"},
+    {"name": "payroll", "cidr": "10.2.200.0/24", "device": "dc", "interface": "GigabitEthernet0/2"},
+    {"name": "dns", "cidr": "10.2.201.0/24", "device": "dc", "interface": "GigabitEthernet0/3"},
+    {"name": "mgmt", "cidr": "10.2.99.0/24", "device": "mgmt", "interface": "GigabitEthernet0/1"}
+  ]
+}
