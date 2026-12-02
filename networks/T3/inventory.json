@@ -1,0 +1,22 @@
+{
+  "topology": "T3",
+  "devices": ["hq-edge", "hq-core", "hq-dc", "hq-mgmt", "wan-hq", "wan-br", "br-core", "br-acc"],
+  "links": [
+    {"a": "hq-edge", "a_if": "GigabitEthernet0/0", "b": "hq-core", "b_if": "GigabitEthernet0/0"},
+    {"a": "hq-core", "a_if": "GigabitEthernet0/1", "b": "hq-dc", "b_if": "GigabitEthernet0/0"},
+    {"a": "hq-core", "a_if": "GigabitEthernet0/2", "b": "hq-mgmt", "b_if": "GigabitEthernet0/0"},
+    {"a": "hq-core", "a_if": "GigabitEthernet0/3", "b": "wan-hq", "b_if": "GigabitEthernet0/0"},
+    {"a": "wan-hq", "a_if": "GigabitEthernet0/1", "b": "wan-br", "b_if": "GigabitEthernet0/1"},
+    {"a": "wan-br", "a_if": "GigabitEthernet0/0", "b": "br-core", "b_if": "GigabitEthernet0/0"},
+    {"a": "br-core", "a_if": "GigabitEthernet0/1", "b": "br-acc", "b_if": "GigabitEthernet0/0"}
+  ],
+  "zones": [
+    {"name": "internet", "cidr": "203.0.113.0/30", "device": "hq-edge", "interface": "GigabitEthernet0/4"},
+    {"name": "payroll", "cidr": "10.3.200.0/24", "device": "hq-dc", "interface": "GigabitEthernet0/1"},
+    {"name": "dns", "cidr": "10.3.201.0/24", "device": "hq-dc", "interface": "GigabitEthernet0/2"},
+    {"name": "mgmt", "cidr": "10.3.99.0/24", "device": "hq-mgmt", "interface": "GigabitEthernet0/1"},
+    {"name": "guest", "cidr": "10.3.10.0/24", "device": "br-acc", "interface": "GigabitEthernet0/1"},
+    {"name": "staff", "cidr": "10.3.20.0/24", "device": "br-acc", "interface": "GigabitEthernet0/2"},
+    {"name": "printer", "cidr": "10.3.30.0/24", "device": "br-acc", "interface": "GigabitEthernet0/3"}
+  ]
+}

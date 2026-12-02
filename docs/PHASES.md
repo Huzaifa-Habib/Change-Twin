@@ -119,6 +119,19 @@ labelling redone); fold scores saved; the model hash is checked when it loads.
 **Enhancement checks (ADRs 0008, 0009):** every case lists at least one known mutation name; all 150 cases
 have results in all three workflows; for every ranked FAIL, base value plus contributions equals the predicted
 probability (test), and the explanation is identical across two runs.
+
+**Added tasks (ADR 0011, T4 stress network, approved by the user on 1 Dec 2026):** the T4 topology spec and
+`tools/generate_topology.py`, writing only inside `networks/T4/`, with tests for determinism and path refusal
+(Owais) · the generated T4 configs, `inventory.json` and `rules.yaml` at about 10, 20 and 30 routers, and the
+T4 case spec built with `tools/mutations.py`, expected verdicts written first and confirmed by a member (Owais) ·
+T4 loaded in Batfish at each size, the R1–R6 baseline check, per-stage timing and memory hooks (snapshot load,
+the questions, the gate), and the memory findings in `batfish_notes.md` (Hasan) · schema support for `T4` and a
+separate T4 case-id pattern (Huzaifa).
+
+**T4 checks (ADR 0011):** at every size, every file is PASSED and `layer3Edges` equals the inventory; the
+baseline check passes R1–R6; generating twice from the same spec and seed gives byte-identical files; the
+generator refuses an output path outside `networks/T4/`; no T4 case or row appears in the labels, `train.py`
+or the fold scores (test).
 **Knowledge check (exit gate):** a Prompt 8 study pack exists in `docs/study/prompt8/` for every PR merged in
 the phase (written by the owner's agent); members study the packs and write their own learning-file rows before
 the viva or when the supervisor asks.
@@ -137,6 +150,16 @@ or missed; fresh-machine test passed; `v1.0` tagged with release notes.
 **Enhancement checks (ADRs 0006–0008):** `nox -s evaluate` recreates `results/gate_value.csv` and its charts;
 the ChangeTwin false-PASS count on all 150 cases (target 0) and the `batfish_only` false-PASS count are both
 reported, whatever they are; the fix-verification rate is reported.
+
+**Added tasks (ADR 0011, T4 stress network):** T4 case runs in all three workflows on the frozen engine, and the
+timing and memory runs at 10, 20 and 30 routers (Hasan) · the T4 gate-value metrics (ADR 0008 metrics, reported
+separately from the 150 cases), the performance table and chart in `results/` (Jahanzaib) · the report section
+on generalisation and scalability (Huzaifa).
+
+**T4 checks (ADR 0011):** a performance table with run time and peak memory per stage at each size is committed
+in `results/` and recreated by `nox -s evaluate`; the T4 ChangeTwin false-PASS count (target 0) and the T4
+`batfish_only` false-PASS count are both reported, whatever they are; if a size does not fit in memory, the
+largest size that does is reported as such.
 **Knowledge check (exit gate):** a Prompt 8 study pack exists in `docs/study/prompt8/` for every PR merged in
 the phase (written by the owner's agent); members study the packs and write their own learning-file rows before
 the viva or when the supervisor asks.
