@@ -32,7 +32,7 @@ works before the engine is written. By the end:
 
 ## Tasks, in order
 
-### 1. [ ] T1 rules and T2 network
+### 1. [x] T1 rules and T2 network (done by owais-m1, review: Owais; merged in #36)
 - **Owner:** Owais (`owais-m1`) · **Branch:** `m1/t2-network` · **Depends on:** nothing
 - **Files:**
   - `networks/T1/rules.yaml` (R1–R6 for T1).

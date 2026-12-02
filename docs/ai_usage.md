@@ -41,5 +41,6 @@ Whether, and how, the supervisor allows AI tools in the FYDP is tracked in
 | 2026-12-01 | #32 | huzaifa-m5 | Prompt 8 pack for #28, pack README row, learning-file header update (no learning rows written), `PROMPTS.md` and study-guide notes | Huzaifa |
 | 2026-12-01 | #33 | coordinator | Phase 1 plan `docs/phases/PHASE-1.md` (approved by the user, task 9 added on approval) and `docs/progress.md` | Huzaifa |
 | 2026-12-01 | #34 | huzaifa-m5 | ADR 0011 (T4 evaluation-only stress network, planned work), PHASES.md T4 tasks, CLAUDE.md scope line, `docs/study/enhancements.md` section, Prompt 8 pack | Huzaifa |
+| 2026-12-02 | #36 | owais-m1 | T1 `rules.yaml` and the T2 network: seven Cisco IOS configs, inventory.json, rules.yaml, README, unit and integration tests, Prompt 8 pack | Huzaifa |
 | 2026-12-02 | #37 | owais-m1 | T3 network: eight Cisco IOS configs, inventory.json, rules.yaml, README, unit and integration tests, Prompt 8 pack | Huzaifa |
 | 2026-12-02 | #38 | huzaifa-m5 | Report-page mock-up in `web/` with Vitest, RTL and axe tests; supervisor evidence template (meeting record blank), slide outline, video storyboard, AI-use rows for #31 and #32, Prompt 8 pack | Huzaifa |

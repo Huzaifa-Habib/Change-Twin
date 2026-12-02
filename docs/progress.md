@@ -1,7 +1,7 @@
 # ChangeTwin progress
 
 **Current phase:** 1 (Lab networks & proof), plan approved 1 Dec 2026, in progress
-**Active:** round 1: tasks 2 (T3 network, #37) and 8 (report mock-up, #38) merged; in review: task 1 Owais (owais-m1) · task 3 Hasan (hasan-m2-m3) · task 7 Jahanzaib (jahanzaib-m4) · task 9 Huzaifa (huzaifa-m5)
+**Active:** round 1: tasks 1 (T1 rules and T2 network, #36), 2 (T3 network, #37) and 8 (report mock-up, #38) merged; in review: task 3 Hasan (hasan-m2-m3, #42) · task 7 Jahanzaib (jahanzaib-m4, #39) · task 9 Huzaifa (huzaifa-m5, #35)
 **Last updated:** 2 Dec 2026
 
 | Phase | Status | Tag | Evidence |
