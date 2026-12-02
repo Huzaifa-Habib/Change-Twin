@@ -1,0 +1,205 @@
+{
+  "case_id": "T1-INC-DEV-01",
+  "workflow": "changetwin",
+  "git_commit": "a1b2c3d",
+  "created_at": "2027-04-12T10:20:00Z",
+  "change_type": "ACL",
+  "tool_versions": {
+    "batfish_image": "sha256:54cb0ed94fd9a3c1ca0985f73e5be479e955cee9b9f6a6799b66be3364fd8e5c",
+    "pybatfish": "2026.9.17.3748"
+  },
+  "rules": [
+    {
+      "rule": "R1",
+      "name": "Guest to Payroll",
+      "expect": "DENY",
+      "rule_priority": 3,
+      "protected": true,
+      "verdict": "UNKNOWN",
+      "reason": "C1: device file missing or unreadable (new): core",
+      "checks": {
+        "C1": "fail",
+        "C2": "skipped",
+        "C3": "skipped"
+      },
+      "missing_devices": [
+        "core"
+      ],
+      "missing_links": [],
+      "related_warnings": [],
+      "unrelated_warnings": [],
+      "batfish": {
+        "old_ok": false,
+        "new_ok": false,
+        "dispositions": [
+          "DENIED_IN",
+          "INSUFFICIENT_INFO"
+        ],
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "trace_hops": 0
+      },
+      "priority": null
+    },
+    {
+      "rule": "R2",
+      "name": "Guest to Internet",
+      "expect": "ALLOW",
+      "rule_priority": 1,
+      "protected": false,
+      "verdict": "UNKNOWN",
+      "reason": "C1: device file missing or unreadable (new): core",
+      "checks": {
+        "C1": "fail",
+        "C2": "skipped",
+        "C3": "skipped"
+      },
+      "missing_devices": [
+        "core"
+      ],
+      "missing_links": [],
+      "related_warnings": [],
+      "unrelated_warnings": [],
+      "batfish": {
+        "old_ok": true,
+        "new_ok": false,
+        "dispositions": [
+          "EXITS_NETWORK",
+          "INSUFFICIENT_INFO"
+        ],
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "trace_hops": 0
+      },
+      "priority": null
+    },
+    {
+      "rule": "R3",
+      "name": "Staff to DNS",
+      "expect": "ALLOW",
+      "rule_priority": 3,
+      "protected": true,
+      "verdict": "UNKNOWN",
+      "reason": "C1: device file missing or unreadable (new): core",
+      "checks": {
+        "C1": "fail",
+        "C2": "skipped",
+        "C3": "skipped"
+      },
+      "missing_devices": [
+        "core"
+      ],
+      "missing_links": [],
+      "related_warnings": [],
+      "unrelated_warnings": [],
+      "batfish": {
+        "old_ok": true,
+        "new_ok": false,
+        "dispositions": [
+          "DELIVERED_TO_SUBNET",
+          "INSUFFICIENT_INFO"
+        ],
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "trace_hops": 0
+      },
+      "priority": null
+    },
+    {
+      "rule": "R4",
+      "name": "Staff to Payroll",
+      "expect": "ALLOW",
+      "rule_priority": 2,
+      "protected": true,
+      "verdict": "UNKNOWN",
+      "reason": "C1: device file missing or unreadable (new): core",
+      "checks": {
+        "C1": "fail",
+        "C2": "skipped",
+        "C3": "skipped"
+      },
+      "missing_devices": [
+        "core"
+      ],
+      "missing_links": [],
+      "related_warnings": [],
+      "unrelated_warnings": [],
+      "batfish": {
+        "old_ok": true,
+        "new_ok": false,
+        "dispositions": [
+          "DELIVERED_TO_SUBNET",
+          "INSUFFICIENT_INFO"
+        ],
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "trace_hops": 0
+      },
+      "priority": null
+    },
+    {
+      "rule": "R5",
+      "name": "Printer to Staff",
+      "expect": "DENY",
+      "rule_priority": 2,
+      "protected": false,
+      "verdict": "UNKNOWN",
+      "reason": "C1: device file missing or unreadable (new): core",
+      "checks": {
+        "C1": "fail",
+        "C2": "skipped",
+        "C3": "skipped"
+      },
+      "missing_devices": [
+        "core"
+      ],
+      "missing_links": [],
+      "related_warnings": [],
+      "unrelated_warnings": [],
+      "batfish": {
+        "old_ok": false,
+        "new_ok": false,
+        "dispositions": [
+          "DENIED_IN",
+          "INSUFFICIENT_INFO"
+        ],
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "trace_hops": 0
+      },
+      "priority": null
+    },
+    {
+      "rule": "R6",
+      "name": "Management to routers",
+      "expect": "ALLOW",
+      "rule_priority": 3,
+      "protected": true,
+      "verdict": "UNKNOWN",
+      "reason": "C1: device file missing or unreadable (new): core",
+      "checks": {
+        "C1": "fail",
+        "C2": "skipped",
+        "C3": "skipped"
+      },
+      "missing_devices": [
+        "core"
+      ],
+      "missing_links": [],
+      "related_warnings": [],
+      "unrelated_warnings": [],
+      "batfish": {
+        "old_ok": true,
+        "new_ok": false,
+        "dispositions": [
+          "ACCEPTED",
+          "INSUFFICIENT_INFO"
+        ],
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "trace_hops": 0
+      },
+      "priority": null
+    }
+  ]
+}
