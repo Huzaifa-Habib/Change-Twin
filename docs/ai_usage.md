@@ -37,3 +37,5 @@ Whether, and how, the supervisor allows AI tools in the FYDP is tracked in
 | 2026-12-01 | #27 | owais-m1 | Prompt 8 packs for #20 and #23; enhancements section in `docs/study/owais.md` | Huzaifa |
 | 2026-12-01 | #28 | none (written by Huzaifa) | `.claude/settings.json` guardrails; coordinator opened the PR and checked the SHA-256 | Huzaifa |
 | 2026-12-01 | #30 | huzaifa-m5 | Prompt 8 packs for Huzaifa's PRs, pack README and template, knowledge-check gate change in PHASES.md and CLAUDE.md | Huzaifa |
+| 2026-12-01 | #31 | coordinator | Phase 0 close: verification evidence in `docs/phases/PHASE-0.md`, `CHANGELOG.md`, `docs/progress.md`, AI-use rows | Huzaifa |
+| 2026-12-01 | #32 | huzaifa-m5 | Prompt 8 pack for #28, pack README row, learning-file header update (no learning rows written), `PROMPTS.md` and study-guide notes | Huzaifa |
