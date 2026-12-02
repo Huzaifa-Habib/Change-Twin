@@ -17,8 +17,8 @@
 - `synthetic.py`: `generate_rows(seed, rows_per_topology)`, clearly synthetic rows for the Phase 1 dry run
   (topologies `SYN-A`, `SYN-B`, `SYN-C`, classes from random weights). They are never written to disk and are
   not labels.
-- `errors.py`: `TrainingError`, `FeatureRowError`, `LeakageError`, `ModelIntegrityError` (all subclasses of
-  `changetwin.errors.ChangeTwinError`).
+- Errors: `TrainingError`, `FeatureRowError`, `LeakageError` and `ModelIntegrityError` live in
+  `changetwin/errors.py` (all subclasses of `ChangeTwinError`), as CLAUDE.md requires.
 
 **Rules**
 - Severity labels are made only by two team members labelling independently; no tool or AI fills or

@@ -17,8 +17,8 @@ import re
 from dataclasses import dataclass
 from typing import Final
 
+from changetwin.errors import FeatureRowError
 from changetwin.schema import Priority
-from ml.errors import FeatureRowError
 
 FEATURE_NAMES: Final[tuple[str, ...]] = (
     "rule_priority",

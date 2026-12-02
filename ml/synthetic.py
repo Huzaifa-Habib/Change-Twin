@@ -21,8 +21,8 @@ from typing import Final
 
 import numpy as np
 
+from changetwin.errors import TrainingError
 from changetwin.schema import Priority
-from ml.errors import TrainingError
 from ml.rows import FEATURE_NAMES, FeatureRow
 
 SYNTHETIC_TOPOLOGIES: Final[tuple[str, ...]] = ("SYN-A", "SYN-B", "SYN-C")

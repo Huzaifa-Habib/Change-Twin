@@ -17,10 +17,15 @@ from hypothesis import strategies as st
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import f1_score
 
-from changetwin.errors import ChangeTwinError
+from changetwin.errors import (
+    ChangeTwinError,
+    FeatureRowError,
+    LeakageError,
+    ModelIntegrityError,
+    TrainingError,
+)
 from changetwin.schema import Priority
 from ml import train
-from ml.errors import FeatureRowError, LeakageError, ModelIntegrityError, TrainingError
 from ml.rows import FEATURE_NAMES, LEVELS, FeatureRow
 from ml.synthetic import SYNTHETIC_TOPOLOGIES, generate_rows
 
