@@ -18,6 +18,27 @@ entry, an update to `progress.md`, a git tag, and the user's confirmation.
 | 5 Evaluation & hardening | 1 May – 15 Jun 2027 (engine freeze 31 May) | Objective 4 | `v1.0` |
 | 6 Report & defence | 15 – 30 Jun 2027 (adjust to the department's dates) | 8th semester | `v1.0.x` |
 
+## Quality upgrades (within approved scope)
+Requested by the user on 2 Dec 2026 and recorded in ADR 0012 (the user asked for ADR 0005, which is an
+unrelated accepted decision, so the next free number was used). These are planned tasks. None of them starts
+before its phase, and none changes the scope lock: "publishing" the benchmark means documenting it in this
+repository, not hosting it anywhere.
+
+| # | Upgrade | Phase | Owners | Builds on |
+|---|---|---|---|---|
+| 1 | Ablation study: rerun the evaluation with each gate check (C1, C2, C3) turned off in turn; report false PASS per variant | 5 | Hasan, Jahanzaib | ADR 0008 (whole-workflow comparison) |
+| 2 | Root-cause line for every FAIL (the changed config line the Batfish trace matched), in `result.json` (`rules[*].root_cause`) and the report | 2–3 | Hasan, Huzaifa | ADR 0006 (already planned; ADR 0012 adds the gate check) |
+| 3 | Fix hint for every UNKNOWN (missing device, missing link, or the unparsed line), in `result.json` (`rules[*].fix_hint`) and the report | 3 | Hasan, Owais | new; ADR 0006 covers FAILs only |
+| 4 | The 150 cases documented as a benchmark, plus a catalogue of IOS commands Batfish flags, each with evidence | 4–5 | Owais | Phase 1 task 3 (candidate hunt) |
+| 5 | Timing per case, and CLI exit codes (0 = all PASS, non-zero = any FAIL or UNKNOWN) | 5 | to be named (proposed: Hasan) | ADR 0011 (per-stage timing on T4) |
+
+**Schema note.** `root_cause` and `fix_hint` change the `result.json` format. The schema change is Phase 2–3
+work (`root_cause` in Phase 2, `fix_hint` in Phase 3) and is not made now: `changetwin/schema.py` and
+`docs/schemas/` stay as they are until then. The Phase 0 formats were approved by all four members
+(`docs/approvals/phase-0-formats.md`), so each schema change needs the same four-member review.
+
+The tasks and checks below are marked "(ADR 0012)" in the phase they belong to.
+
 ## Phase 0: Setup & foundations
 **Tasks**
 - [ ] (Huzaifa) Repository scaffold: folder tree from PROJECT_SPEC, `pyproject.toml` (uv), `uv.lock`, ruff, mypy, pytest, coverage config, `noxfile.py`
@@ -66,6 +87,10 @@ ADR 0006) · the bounded `differentialReachability` impact query (zone subnets o
 `FixSuggestion`, `UnintendedImpact` and their validators, golden files updated with the user's approval
 (Huzaifa, ADRs 0006 and 0007).
 
+**Added tasks (ADR 0012, quality upgrade 2):** the responsible config line of every FAIL from the trace, as
+in ADR 0006 (Hasan) · a schema rule that a `changetwin` FAIL must have `rules[*].root_cause`, reviewed by all
+four members like the Phase 0 formats (Huzaifa).
+
 **Exit gate:** the CLI gives the spec's verdicts for all five demo cases under all three workflows; golden
 regression green; coverage thresholds met.
 **Enhancement checks (ADRs 0006–0008):** under `nox -s integration`, an ACL FAIL fixture and a route FAIL
@@ -74,6 +99,9 @@ fixture each give the right responsible line and a `verified` fix, and a fix tha
 lists a side-effect flow outside R1–R6 on its fixture; the R1–R6 verdicts of all five demo cases are identical
 with root cause and impact on and off; a forced tiny time limit gives `not_verified` / `timed_out` and leaves
 every verdict unchanged.
+**Quality check (ADR 0012):** every `changetwin` FAIL in the golden files and the integration fixtures has a
+`root_cause` whose `responsible` line is set (any "not found" is listed for the user, who decides whether it
+blocks the phase); a schema test rejects a `changetwin` FAIL without `root_cause`.
 **Knowledge check (exit gate):** a Prompt 8 study pack exists in `docs/study/prompt8/` for every PR merged in
 the phase (written by the owner's agent); members study the packs and write their own learning-file rows before
 the viva or when the supervisor asks.
@@ -90,6 +118,12 @@ hop list, a drop marker that is not colour-only, and keyboard access (Huzaifa, A
 a member reads the root cause and fix and records "agree" or "disagree, because ..." in `cases/pilot/LOG.md`
 (Hasan + Owais).
 
+**Added tasks (ADR 0012, quality upgrades 2 and 3):** the root-cause line shown next to each FAIL in the report
+and the web app (Huzaifa) · `fix_hint` for every `changetwin` UNKNOWN, built from the gate's findings: the
+missing device and its file, the missing link's two ends, or the unparsed line's file, line, block and text
+(Hasan) · the device-file, inventory-link and block facts the hint uses (Owais) · the `fix_hint` schema field,
+reviewed by all four members, and its report and web display (Huzaifa).
+
 **Exit gate:** 20 of 20 pilot cases correct, with every expected verdict confirmed by a named member; `docker compose up` works on a clean machine; upload abuse tests
 pass (oversize, zip slip, symlink, wrong extension); Trivy shows no high or critical issues.
 **Enhancement checks (ADRs 0006, 0007, 0009):** web tests show hostile names and config text (`<script>`,
@@ -97,6 +131,10 @@ pass (oversize, zip slip, symlink, wrong extension); Trivy shows no high or crit
 view; the topology view works under the production CSP in the compose stack; jsx-a11y lint passes; a
 `timed_out` or `incomplete_input` impact status is never shown as "no impact"; there is no API endpoint or UI
 action that applies a fix; every pilot FAIL has a member's root-cause note in `cases/pilot/LOG.md`.
+**Quality checks (ADR 0012):** every pilot FAIL has a `root_cause` with its responsible line in `result.json`
+and in the report; every pilot UNKNOWN has a `fix_hint` in `result.json` and in the report; a schema test
+rejects a `changetwin` UNKNOWN without `fix_hint` and a `fix_hint` on any other entry; unit tests build one
+hint for each of C1, C2 and C3; hostile hint text renders as text in the web app.
 **Knowledge check (exit gate):** a Prompt 8 study pack exists in `docs/study/prompt8/` for every PR merged in
 the phase (written by the owner's agent); members study the packs and write their own learning-file rows before
 the viva or when the supervisor asks.
@@ -114,11 +152,18 @@ reasons in `changetwin/ranking.py` (Jahanzaib, ADR 0009) · schema fields `CaseS
 `PriorityExplanation` (Huzaifa) · contribution chart and reason next to each priority in the web app (Huzaifa,
 ADR 0009).
 
+**Added tasks (ADR 0012, quality upgrade 4):** a draft benchmark description of the 150 cases (categories,
+counts per network, generation, how expected verdicts were confirmed, how to rerun them, known limits) and a
+draft catalogue of real IOS commands the pinned Batfish image flags, starting from the Phase 1 task 3
+candidates, each entry with its Cisco documentation and saved Batfish output (Owais).
+
 **Exit gate:** counts exact; all old snapshots clean; kappa reported (at least 0.60, or the rubric revised and
 labelling redone); fold scores saved; the model hash is checked when it loads.
 **Enhancement checks (ADRs 0008, 0009):** every case lists at least one known mutation name; all 150 cases
 have results in all three workflows; for every ranked FAIL, base value plus contributions equals the predicted
 probability (test), and the explanation is identical across two runs.
+**Quality checks (ADR 0012):** the benchmark counts match the generated cases (test); every catalogue entry
+links a saved Batfish output file that exists in the repository (test).
 
 **Added tasks (ADR 0011, T4 stress network, approved by the user on 1 Dec 2026):** the T4 topology spec and
 `tools/generate_topology.py`, writing only inside `networks/T4/`, with tests for determinism and path refusal
@@ -145,11 +190,22 @@ confusion-matrix and mutation-score charts, and the error analysis of every fals
 (Jahanzaib + Hasan) · fix-verification rate (verified fixes out of the FAIL cases) and unintended-impact counts
 reported (Hasan) · user manual sections on the root cause, the fix advice and the impact section (Huzaifa).
 
+**Added tasks (ADR 0012, quality upgrades 1, 4 and 5):** a pipeline option, for evaluation only, that turns
+off one gate check (C1, C2 or C3) and the three variant runs on the frozen engine (Hasan) · false PASS per
+variant and per case category, in a table in `results/` (Jahanzaib) · the final benchmark description and
+catalogue on the frozen engine and image (Owais) · per-case timing (total and per stage) and the CLI exit codes
+(owner to be named by the user) · user manual sections on the fix hint and the exit codes (Huzaifa).
+
 **Exit gate:** `nox -s generate run_all train evaluate` recreates every number; all targets reported, whether met
 or missed; fresh-machine test passed; `v1.0` tagged with release notes.
 **Enhancement checks (ADRs 0006–0008):** `nox -s evaluate` recreates `results/gate_value.csv` and its charts;
 the ChangeTwin false-PASS count on all 150 cases (target 0) and the `batfish_only` false-PASS count are both
 reported, whatever they are; the fix-verification rate is reported.
+**Quality checks (ADR 0012):** `nox -s evaluate` recreates the ablation table, with the false-PASS count of
+each variant (`no_C1`, `no_C2`, `no_C3`) and of the full gate reported whatever they are; a test shows the API
+and the web app cannot turn a check off; the benchmark description and the catalogue match the frozen
+dataset and image; per-case timing is recorded for every run and kept out of the golden comparison (test);
+CLI tests cover each exit code, and an all-PASS run exits 0 while any FAIL or UNKNOWN exits non-zero.
 
 **Added tasks (ADR 0011, T4 stress network):** T4 case runs in all three workflows on the frozen engine, and the
 timing and memory runs at 10, 20 and 30 routers (Hasan) · the T4 gate-value metrics (ADR 0008 metrics, reported

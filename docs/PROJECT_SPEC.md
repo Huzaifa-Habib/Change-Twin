@@ -127,6 +127,18 @@ description: Permit Guest to Payroll in GUEST_IN; core.cfg left out
 ```
 Warning item: `{file, line, text, block, device}`. The values above illustrate the format only.
 
+**Planned fields (not yet in `changetwin/schema.py` or `docs/schemas/`).** Each `rules[*]` entry will gain two
+fields, each set only in the `changetwin` workflow and null everywhere else:
+- `root_cause` (FAIL only): the failing flow, its old and new path, and the changed config line that the
+  Batfish trace matched (`responsible`: device, file, block, old and new line number, line text), or the reason
+  no line was found; plus the advice-only fix of ADR 0006. Defined in ADR 0006; ADR 0012 makes it required on
+  every FAIL. Schema change in Phase 2.
+- `fix_hint` (UNKNOWN only): what input to supply, in words: the missing device and the file it needs (C1),
+  both ends of the missing link (C2), or the file, line, block and text of each unparsed related line (C3).
+  It is never a config edit and never changes the verdict. Defined in ADR 0012. Schema change in Phase 3.
+
+Both are changes to the format that all four members approved in Phase 0, so each needs the same review.
+
 ## 5. Modules
 | Module | Package files | Owner |
 |---|---|---|
