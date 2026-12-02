@@ -112,9 +112,19 @@ The pinned digest is the newest Batfish release: on 1 Dec 2026, Docker Hub's `la
 tags both point to this digest, and the only newer tags are `test-*` builds. There is no fixed release to
 bump to.
 
+**Newer test build (checked 2 Dec 2026).** The same gate (Trivy 0.76.2, same flags, run locally on Windows)
+was run on the newest Docker Hub build, `batfish/allinone:test-2026.12.02.3951`
+(index `sha256:a399e6dbb7cc91c020d0cd1dd0b04cb4e7fdb948643fd477b1fd95cfe67e159b`, pushed 2 Dec 2026). It
+exits with code 1 on **one** fixable finding: `CVE-2025-47273` (HIGH, `setuptools` 70.3.0, fixed in 78.1.1,
+Python layer). The 1,225 kernel-header findings and the JVM, OpenSSL, Jackson/Guava/lz4 and Go `pebble`
+findings above are not reported in that build. This is a `test-*` build, not a release. Moving to it is a
+change to the Batfish compose file and to the Batfish and pybatfish version pairing, which Hasan owns. It needs
+`nox -s integration` and a note in `docs/batfish_notes.md`. It has not been done in this PR.
+
 **Status: open, decision pending with the user.** No `.trivyignore` was added and the gate was not changed.
 One entry per CVE for 1,290 findings could not each be honestly reviewed, and the JVM and Jackson findings are
-in the running Batfish process, so "not reachable" cannot be claimed for them without analysis. The
+in the running Batfish process, so "not reachable" cannot be claimed for them without analysis. Any `.trivyignore` entry that is added later
+needs the lead's review before merge. The
 `image-scan` job therefore fails on this PR, as it should. The choices are listed in the PR and in the report
 to the coordinator; the one chosen will be recorded in a follow-up ADR (or an amendment to this section that
 the user approves).
