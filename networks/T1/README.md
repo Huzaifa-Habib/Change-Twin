@@ -4,11 +4,13 @@
 **static only**, which makes T1 the clean demo of a missing next hop: leave `core.cfg` out and edge's static
 routes point at an address no device in the snapshot owns. Owner: Owais (M1). Lab configs only, never real devices.
 
-**Status.** Phase 0 task 8 draft. It parses cleanly in Batfish. `rules.yaml` and the full rule checks are
-Phase 1 work.
+**Status.** Configs and inventory from Phase 0 task 8; it parses cleanly in Batfish. `rules.yaml` was added in
+Phase 1 task 1. The full rule check over every flow is Phase 1 task 4 (Hasan).
 
-**Files.** `configs/<hostname>.cfg` (each starts with `!RANCID-CONTENT-TYPE: cisco`) and `inventory.json`
-(validated by `changetwin.schema.Inventory`).
+**Files.** `configs/<hostname>.cfg` (each starts with `!RANCID-CONTENT-TYPE: cisco`), `inventory.json`
+(validated by `changetwin.schema.Inventory`) and `rules.yaml` (R1–R6 with 10.1.x addresses, validated by
+`changetwin.schema.RulesFile`; R2's destination is the zone `internet` with `dst_ips: [198.51.100.10]`).
+Its load and its match with the inventory are tested in `tests/unit/test_networks_t2.py`.
 
 ## Diagram
 
