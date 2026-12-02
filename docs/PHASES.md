@@ -29,7 +29,7 @@ repository, not hosting it anywhere.
 | 1 | Ablation study: rerun the evaluation with each gate check (C1, C2, C3) turned off in turn; report false PASS per variant | 5 | Hasan, Jahanzaib | ADR 0008 (whole-workflow comparison) |
 | 2 | Root-cause line for every FAIL (the changed config line the Batfish trace matched), in `result.json` (`rules[*].root_cause`) and the report | 2–3 | Hasan, Huzaifa | ADR 0006 (already planned; ADR 0012 adds the gate check) |
 | 3 | Fix hint for every UNKNOWN (missing device, missing link, or the unparsed line), in `result.json` (`rules[*].fix_hint`) and the report | 3 | Hasan, Owais | new; ADR 0006 covers FAILs only |
-| 4 | The 150 cases documented as a benchmark, plus a catalogue of IOS commands Batfish flags, each with evidence | 4–5 | Owais | Phase 1 task 3 (candidate hunt) |
+| 4 | The 150 cases documented as a benchmark, plus a catalogue of IOS commands Batfish flags, each with evidence | 4–5 | Owais | Phase 1 task 3 (PR #42: 25 cited lines flagged on the pinned image) |
 | 5 | Timing per case, and CLI exit codes (0 = all PASS, non-zero = any FAIL or UNKNOWN) | 5 | to be named (proposed: Hasan) | ADR 0011 (per-stage timing on T4) |
 
 **Schema note.** `root_cause` and `fix_hint` change the `result.json` format. The schema change is Phase 2–3
@@ -38,6 +38,8 @@ work (`root_cause` in Phase 2, `fix_hint` in Phase 3) and is not made now: `chan
 (`docs/approvals/phase-0-formats.md`), so each schema change needs the same four-member review.
 
 The tasks and checks below are marked "(ADR 0012)" in the phase they belong to.
+Open questions for the user are listed in ADR 0012: a C4 variant (not requested, so not planned), the owner of
+item 5, the exit-code numbers, and where variant and timing results are stored.
 
 ## Phase 0: Setup & foundations
 **Tasks**

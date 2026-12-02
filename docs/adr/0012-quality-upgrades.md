@@ -28,12 +28,25 @@ Several of these overlap with decisions that already exist. This ADR builds on t
 | 1 | ADR 0008 | Whole-workflow comparison of `batfish_only`, `any_warning` and `changetwin` on the 150 cases, with false PASS, confusion matrices and McNemar | Gate variants with one check (C1, C2 or C3) turned off at a time |
 | 2 | ADR 0006, ADR 0004 | `rules[*].root_cause` (`RootCause`, with `responsible: ResponsibleLine`) for every `changetwin` FAIL, built from the traces and `testFilters`; Phase 2 and 3 tasks | An explicit exit-gate check that every FAIL has a `root_cause`, and the line shown in the report |
 | 3 | ADR 0006 | Fix advice for FAILs only; ADR 0006 lists "fixes for UNKNOWN" as out of scope | `fix_hint` for UNKNOWN: what input to supply, never a config edit |
-| 4 | Phase 1 task 3 (open PR #42, `tools/experiments/exp1_candidates.py`) | A candidate hunt with 25 cited IOS commands checked against the pinned Batfish image | A maintained catalogue built on those results, and a written benchmark description of the 150 cases |
+| 4 | Phase 1 task 3 (merged PR #42, `tools/experiments/exp1_candidates.py`, `docs/batfish_notes.md` experiment 1) | A candidate hunt on the pinned image: 25 cited IOS lines flagged (21 `UNRECOGNIZED`, 4 `WARNING_ONLY`), with saved output | A maintained catalogue built on those results, and a written benchmark description of the 150 cases |
 | 5 | ADR 0011 | Per-stage timing and memory on T4 only (snapshot load, questions, gate) | Timing for every case run, and defined CLI exit codes |
 
 **Existing names.** ADR 0006 already names the result field `root_cause` (on each `rules[*]` entry), with the
-responsible config line in `root_cause.responsible`. The user's "root-cause line" is that field. No rename is
-needed. Neither `root_cause` nor `fix_hint` exists in `changetwin/schema.py` or `docs/schemas/` today.
+responsible config line in `root_cause.responsible` (a `ResponsibleLine` object: device, file, block, old and
+new line number, text). The user's "root-cause line" is that object, not a separate string field, so no new
+name is added and nothing is renamed. ADR 0004 and `changetwin/schema.py` do not use either name yet. Neither
+`root_cause` nor `fix_hint` exists in `changetwin/schema.py` or `docs/schemas/` today.
+
+**Evidence from Phase 1 (PR #42, `docs/batfish_notes.md`).**
+- Experiment 7: `testFilters` returns `Line_Content`, the exact ACL line that decides the packet, so the
+  responsible line can be read from Batfish. On an unrecognised line it names the wrong line (the line was
+  dropped), so the root cause may only be built after the gate has passed the rule.
+- Experiment 5: a missing device file is not a parse problem (`fileParseStatus` and `initIssues` say
+  nothing), and `INSUFFICIENT_INFO` does not always appear. A C1 hint must come from the inventory-against-files
+  check, not from dispositions alone.
+- Experiment 1: `PASSED` does not mean understood (a12, a13, a14, i03, o09 warn on a `PASSED` file); some
+  warnings name the next line, not the line itself (i01, i02); one control (c01, `reflect`) is mishandled with
+  no warning at all.
 
 **Exit codes.** PROJECT_SPEC does not define CLI exit codes. The only exit codes recorded so far are those of
 `tools/batfish_smoke.py` in `docs/batfish_notes.md` (0 all PASSED, 1 a file not PASSED, 2 a path outside the
@@ -83,7 +96,8 @@ result already holds:
 - **C2, missing link:** both ends of the link (`a`, `a_if`, `b`, `b_if`) from the inventory, saying it was
   expected but is not in `layer3Edges`.
 - **C3, unparsed line:** the file, line number, block and text of each related warning, and a pointer to the
-  catalogue entry of item 4 when the command is in it.
+  catalogue entry of item 4 when the command is in it. The hint quotes the line Batfish warned about and does
+  not claim that line is the culprit, because some warnings name the next line (experiment 1, i01 and i02).
 
 A fix hint is advice in words. It never contains a config edit, it is never run through Batfish, and it never
 changes the verdict. This keeps ADR 0006's rule that UNKNOWN gets no config fix ("the input is missing, so the
@@ -99,8 +113,10 @@ report copies only, like `ConfigWarning.text`.
 - **Catalogue.** We will keep a catalogue of real IOS commands that the pinned Batfish image flags. Each entry
   has the command, the Cisco IOS documentation that shows real IOS accepts it, and the saved Batfish output
   (`fileParseStatus`, `parseWarning` or `initIssues`) from a recorded run with the image digest and pybatfish
-  version. It starts from the cited candidates of Phase 1 task 3 (PR #42). An entry without saved Batfish
-  output is not listed. A typo is never an entry.
+  version. It starts from the 25 cited lines of Phase 1 task 3 (PR #42). An entry without saved Batfish
+  output is not listed. A typo is never an entry. Lines whose warning lands on another line (i01, i02) and
+  lines Batfish mishandles without any warning (c01) are listed separately as known C3 blind spots, not as
+  catalogue entries, because the gate cannot catch them from warnings.
 
 ### 5. Per-case timing and CLI exit codes (Phase 5)
 - **Timing.** Every case run records its wall-clock time, total and per stage (snapshot load, Batfish
@@ -118,6 +134,18 @@ report copies only, like `ConfigWarning.text`.
 Phase 0 (`docs/approvals/phase-0-formats.md`). We will make the changes in `changetwin/schema.py` and
 `docs/schemas/` only in their own phases (`root_cause` in Phase 2 with ADR 0006, `fix_hint` in Phase 3), and
 each change needs the same review by all four members. This ADR does not change the schema.
+
+## Open questions for the user
+1. **C4 variant.** The request names C1, C2 and C3 only, so C4 is left out. Should a C4 variant ("treat every
+   warning as related") be added anyway?
+2. **Item 5 owner.** No owner was named. Proposed: Hasan (owns `pipeline.py` and `cli.py`).
+3. **Exit code numbers.** Are the proposed codes 0 to 4 acceptable, or should every non-PASS outcome be 1?
+4. **Where variant and timing results live.** A field in `result.json` (needs the four-member schema review) or
+   separate files in `results/`. Decided in Phase 5; the default proposal is separate files, so `result.json`
+   does not change for these two items.
+5. **Where the benchmark and catalogue documents live.** Proposed: `docs/benchmark.md` and
+   `docs/ios_catalogue.md`, with the saved Batfish output under `tests/integration/fixtures/experiments/` or
+   `results/`.
 
 ## Owners and phases
 | Item | Part | Owner | Phase |
