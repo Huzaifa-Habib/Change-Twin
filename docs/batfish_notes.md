@@ -210,3 +210,552 @@ Why:
 Follow-up outside M2: `ml/features.md` (owner Jahanzaib, M4) should copy this definition into feature 6.
 The experiment configs were throw-away files in a scratch folder, not committed; the T1–T3 lab networks will
 show whether paths of different length occur in one rule.
+
+## Phase 1 experiments (task 3, 2 Dec 2026)
+
+Seven experiments that measure the Batfish behaviour Phases 2 to 4 depend on. All of them ran on
+2 Dec 2026 against image `batfish/allinone@sha256:54cb0ed94fd9a3c1ca0985f73e5be479e955cee9b9f6a6799b66be3364fd8e5c`
+(service `2026.08.27.3685`) with pybatfish `2026.09.17.3748`; every script prints these versions on its first
+line. The scripts are in `tools/experiments/`, and their fixtures are in
+`tests/integration/fixtures/experiments/`. Every fixture is a copy of lab network T1 plus a declared list of
+edits (`tools/experiments/common.py`), and `tests/unit/test_experiments.py` proves each committed fixture
+equals "T1 plus exactly those edits". To rebuild the fixtures after a T1 change, run
+`uv run python -m tools.experiments.common --write-fixtures`.
+
+Each experiment is run with `uv run --group integration python -m tools.experiments.<script>` while
+`docker compose up -d` is running. Each output block below is the script's output exactly as printed, with
+nothing edited. `tests/integration/test_experiments.py` re-runs experiments 2 and 3 in `nox -s integration`,
+so a different image or pybatfish fails CI instead of quietly making these notes wrong.
+
+### Experiment 1: real IOS commands that Batfish flags (`exp1_candidates.py`)
+
+**Method.** Each line is placed in its own copy of T1 `edge.cfg`, renamed to the candidate id (fixture
+`hunt/`, one device per candidate), so one unrecognised line cannot disturb another. The script records
+`fileParseStatus` and `parseWarning` for each file and classifies the line:
+- `UNRECOGNIZED`: the file is `PARTIALLY_UNRECOGNIZED` and a warning is on the line.
+- `WARNING_ONLY`: a warning is on the line, but the file still `PASSED`.
+- `WARNING_ELSEWHERE`: there are warnings, but none on the line.
+- `NOT_FLAGGED`: there are no warnings.
+
+ACL lines go at the top of `GUEST_IN`, and the script asks `testFilters` what happens to the R1 packet
+(10.1.10.10 to 10.1.200.10, tcp/443). Interface lines go on edge Gi0/1, and the script asks
+`interfaceProperties` whether the interface is still active and still has `GUEST_IN`. OSPF lines are used with a
+`router ospf 1` block added to the file. Lines `c01` to `c10` are **controls**: real lines included only to show
+what Batfish accepts without any warning. They are not candidates.
+
+**Cisco references (never typos).** Every line used as a candidate is documented on a Cisco IOS command
+reference page. We checked the pages on 2 Dec 2026:
+
+| Ids | Keyword | Cisco page and entry |
+|---|---|---|
+| a01, a03 to a06, a09 to a12, a14 | `log` with a user-defined cookie, `time-range`, `match-any`/`match-all` with TCP flags, `precedence`, `tos`, `ttl`, `fragments` | *Cisco IOS Security Command Reference: Commands M to R*, "pac key through port-misuse", entry **permit (IP)**, TCP form: `[ established { match-any \| match-all } { + \| - } flag-name \| precedence precedence \| tos tos \| ttl operator value \| log \| time-range time-range-name \| fragments \| log \| [user-defined-cookie] ]` (<https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/security/m1/sec-m1-cr-book/sec-cr-p1.html>) |
+| a07, a08 | `option option-name` | same page and entry, **generic protocol form** `permit protocol source source-wildcard destination destination-wildcard [ option option-name ]`. The TCP form does not list `option`, so these two candidates are written as `permit ip`. |
+| a02, a13 | `log-input [word]` | *Cisco IOS Security Command Reference: Commands A to C*, "aaa max-sessions through algorithm", entry **access-list (IP extended)**, TCP form lists `log-input [ word]` (<https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/security/a1/sec-a1-cr-book/sec-cr-a2.html>) |
+| g03 | `access-list compiled` | same A to C page, entry **access-list compiled** |
+| i01 | `ip inspect inspection-name {in \| out}` | *Commands D to L*, "ip inspect through ip security strip", entry **ip inspect** (<https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/security/d1/sec-d1-cr-book/sec-cr-i2.html>) |
+| i02 | `ip admission` | *Commands D to L*, "icmp idle-timeout through ip http ezvpn", entry **ip admission** (<https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/security/d1/sec-d1-cr-book/sec-cr-i1.html>) |
+| i03, g01, g02 | `ip policy route-map`, `ip route static bfd`, `ip route profile` | *Cisco IOS IP Routing: Protocol-Independent Command Reference*, "A through R", entries of the same names (<https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/iproute_pi/command/iri-cr-book/iri-cr-a1.html>) |
+| o03 | `ip ospf database-filter all out` | *Cisco IOS IP Routing: OSPF Command Reference*, "A through ip ospf demand-circuit", entry of the same name (<https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/iproute_ospf/command/iro-cr-book/m_ospf-a1.html>) |
+| o01, o02, o04 to o07 | `ip ospf flood-reduction`, `ip ospf ttl-security`, `ip ospf prefix-suppression`, `ip ospf resync-timeout`, `ip ospf lls`, `prefix-suppression` | *OSPF Command Reference*, "ip ospf fast-reroute per-prefix through R", entries of the same names (<https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/iproute_ospf/command/iro-cr-book/m_ospf-i1.html>) |
+| o08, o09 | `ttl-security all-interfaces`, `maximum-paths` | **Not confirmed.** Neither has its own entry on the OSPF "ip ospf fast-reroute per-prefix through R" page (`ttl-security all-interfaces` is named there only as a related command). They are recorded but **never used as candidates** (a unit test enforces this). |
+
+Run note: the first run on 2 Dec wrote a07 and a08 as `permit tcp ... eq 443 option ...`. Checking the
+reference showed that `option` is documented only in the generic form, so the two lines were changed to
+`permit ip ...` and experiment 1 was run again. Only the second run is quoted below. Its result for the other
+38 lines is identical to the first run.
+
+**Output** (`uv run --group integration python -m tools.experiments.exp1_candidates`, exit code 0):
+
+```
+versions: {'Batfish': '2026.08.27.3685', 'pybatfish': '2026.09.17.3748'}
+snapshot exp1-hunt:
+Id   Context         Line  Status                  Class              Candidate
+---  --------------  ----  ----------------------  -----------------  -----------------------------------------------------------------------------
+a01  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG
+a02  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log-input GUESTTAG
+a03  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 time-range WORKHOURS
+a04  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 time-range WORKHOURS
+a05  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 match-any +syn +ack
+a06  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 match-all +syn -ack
+a07  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit ip 10.1.10.0 0.0.0.255 host 10.1.200.10 option record-route
+a08  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit ip 10.1.10.0 0.0.0.255 host 10.1.200.10 option any-options
+a09  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 precedence 5
+a10  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 tos max-reliability
+a11  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 ttl range 1 255
+a12  acl             37    PASSED                  WARNING_ONLY       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 ttl eq 64
+a13  acl             37    PASSED                  WARNING_ONLY       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log-input
+a14  acl             37    PASSED                  WARNING_ONLY       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 fragments
+i01  interface       22    PARTIALLY_UNRECOGNIZED  WARNING_ELSEWHERE  ip inspect GUEST_FW in
+i02  interface       22    PARTIALLY_UNRECOGNIZED  WARNING_ELSEWHERE  ip admission GUEST_AUTH
+i03  interface       22    PASSED                  WARNING_ONLY       ip policy route-map GUEST_PBR
+o01  ospf_interface  22    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       ip ospf flood-reduction
+o02  ospf_interface  22    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       ip ospf ttl-security hops 1
+o03  ospf_interface  22    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       ip ospf database-filter all out
+o04  ospf_interface  22    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       ip ospf prefix-suppression
+o05  ospf_interface  22    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       ip ospf resync-timeout 40
+o06  ospf_interface  22    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       ip ospf lls disable
+o07  ospf            67    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       prefix-suppression
+o08  ospf            67    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       ttl-security all-interfaces hops 1
+o09  ospf            67    PASSED                  WARNING_ONLY       maximum-paths 4
+g01  global          65    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       ip route static bfd GigabitEthernet0/0 10.1.255.2
+g02  global          65    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       ip route profile
+g03  global          65    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       access-list compiled
+c01  acl             37    PASSED                  NOT_FLAGGED        5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 reflect GUESTREFLECT
+c02  acl             37    PASSED                  NOT_FLAGGED        5 evaluate GUESTREFLECT
+c03  acl             37    PASSED                  NOT_FLAGGED        5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 dscp af11
+c04  acl             37    PASSED                  NOT_FLAGGED        5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 established
+c05  acl             37    PASSED                  NOT_FLAGGED        5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log
+c06  interface       22    PASSED                  NOT_FLAGGED        ip verify unicast source reachable-via rx
+c07  interface       22    PASSED                  NOT_FLAGGED        standby 1 ip 10.1.10.254
+c08  ospf_interface  22    PASSED                  NOT_FLAGGED        ip ospf bfd
+c09  global          65    PASSED                  NOT_FLAGGED        ip route 10.1.200.0 255.255.255.0 10.1.255.2 track 1
+c10  ospf            67    PASSED                  NOT_FLAGGED        nsf
+a01 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG' Comment='This syntax is unrecognized'
+a01 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a02 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log-input GUESTTAG' Comment='This syntax is unrecognized'
+a02 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a03 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 time-range WORKHOURS' Comment='This syntax is unrecognized'
+a03 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a04 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 time-range WORKHOURS' Comment='This syntax is unrecognized'
+a04 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a05 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 match-any +syn +ack' Comment='This syntax is unrecognized'
+a05 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a06 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 match-all +syn -ack' Comment='This syntax is unrecognized'
+a06 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a07 parseWarning Line=37 Text='5 permit ip 10.1.10.0 0.0.0.255 host 10.1.200.10 option record-route' Comment='This syntax is unrecognized'
+a07 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a08 parseWarning Line=37 Text='5 permit ip 10.1.10.0 0.0.0.255 host 10.1.200.10 option any-options' Comment='This syntax is unrecognized'
+a08 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a09 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 precedence 5' Comment='This syntax is unrecognized'
+a09 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a10 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 tos max-reliability' Comment='This syntax is unrecognized'
+a10 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a11 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 ttl range 1 255' Comment='This syntax is unrecognized'
+a11 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a12 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 ttl eq 64' Comment='Batfish does not model packet TTLs'
+a12 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a13 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log-input' Comment='Unsupported clause in extended access list: log-input'
+a13 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a14 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 fragments' Comment='Unsupported clause in extended access list: fragments'
+a14 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+i01 parseWarning Line=23 Text='no shutdown' Comment='This syntax is unrecognized'
+i01 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+i02 parseWarning Line=23 Text='no shutdown' Comment='This syntax is unrecognized'
+i02 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+i03 parseWarning Line=22 Text='policy route-map GUEST_PBR' Comment='PBR is not supported'
+i03 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+o01 parseWarning Line=22 Text='ip ospf flood-reduction' Comment='This syntax is unrecognized'
+o01 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+o02 parseWarning Line=22 Text='ip ospf ttl-security hops 1' Comment='This syntax is unrecognized'
+o02 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+o03 parseWarning Line=22 Text='ip ospf database-filter all out' Comment='This syntax is unrecognized'
+o03 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+o04 parseWarning Line=22 Text='ip ospf prefix-suppression' Comment='This syntax is unrecognized'
+o04 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+o05 parseWarning Line=22 Text='ip ospf resync-timeout 40' Comment='This syntax is unrecognized'
+o05 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+o06 parseWarning Line=22 Text='ip ospf lls disable' Comment='This syntax is unrecognized'
+o06 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+o07 parseWarning Line=67 Text='prefix-suppression' Comment='This syntax is unrecognized'
+o08 parseWarning Line=67 Text='ttl-security all-interfaces hops 1' Comment='This syntax is unrecognized'
+o09 parseWarning Line=67 Text='maximum-paths 4' Comment='This feature is not currently supported'
+g01 parseWarning Line=65 Text='ip route static bfd GigabitEthernet0/0 10.1.255.2' Comment='This syntax is unrecognized'
+g02 parseWarning Line=65 Text='ip route profile' Comment='This syntax is unrecognized'
+g03 parseWarning Line=65 Text='access-list compiled' Comment='This syntax is unrecognized'
+c01 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+c02 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+c03 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+c04 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+c05 testFilters R1: PERMIT | 5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log
+c06 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+c07 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+c08 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+summary (controls excluded): {'UNRECOGNIZED': ['a01', 'a02', 'a03', 'a04', 'a05', 'a06', 'a07', 'a08', 'a09', 'a10', 'a11', 'o01', 'o02', 'o03', 'o04', 'o05', 'o06', 'o07', 'o08', 'g01', 'g02', 'g03'], 'WARNING_ONLY': ['a12', 'a13', 'a14', 'i03', 'o09'], 'WARNING_ELSEWHERE': ['i01', 'i02']}
+```
+
+**Conclusions.**
+1. **There are enough candidates, so no ADR is needed for the `incomplete_command` fallback.** 21 cited lines
+   are `UNRECOGNIZED` with the warning on their own line: a01 to a11, o01 to o07, and g01 to g03. A further 4
+   cited lines are `WARNING_ONLY`: a12, a13, a14 and i03. Demo cases 3 and 4 and the 10 `incomplete_command`
+   cases can all be drawn from these.
+2. **A flagged ACL line is dropped, not kept.** For every flagged permit (a01 to a14), `testFilters` matches the
+   R1 packet on `10 deny ...`, not on the line we added. Compare the control c05 (`... eq 443 log`), which is
+   recognised and gives `PERMIT | 5 permit ... log`. A flagged line therefore makes Batfish analyse a network in
+   which the change is not there. This is exactly the false PASS the coverage gate exists to refuse (C3). The R1 packet
+   (a TCP SYN with no IP options, precedence 0 and no fragment) matches the added line as IOS defines it for
+   a01, a02, a05, a06 and a13, so for these five the DENY proves that the line was dropped. For a03 and a04 the
+   match depends on the time range. For a07 to a12 and a14 the packet would not match the line even if it were
+   understood, so their `testFilters` rows show only that the ACL still answers.
+3. **`PASSED` does not mean understood.** a12 (`ttl eq 64`: "Batfish does not model packet TTLs"), a13
+   (`log-input`: "Unsupported clause in extended access list: log-input"), a14 (`fragments`), i03 (`PBR is not
+   supported`) and o09 leave the file `PASSED`, but they do raise a `parseWarning`, and a13's permit is dropped
+   (conclusion 2). **C3 must use `parseWarning` (and `initIssues`), never only `fileParseStatus`.**
+4. **Some warnings point at the wrong line.** For `ip inspect GUEST_FW in` (i01) and `ip admission GUEST_AUTH`
+   (i02), the warning names the **next** line (`Line=23 Text='no shutdown'`), not the line itself (22).
+   Experiment 2 shows that when the next line is `!`, no warning appears at all. **i01 and i02 are therefore not
+   used as candidates.** M1's block mapping must not assume that the warned line is the culprit (see experiment 2).
+5. **A silently mishandled control.** c01 (`... eq 443 reflect GUESTREFLECT`) gives no warning, yet
+   `testFilters` matches the R1 packet on `10 deny`, not on the `reflect` permit. This is observed only. We have
+   not yet established whether Batfish leaves out reflexive entries on purpose. It does not affect any rule in
+   our lab, because no lab config uses `reflect`, but it is recorded as a known blind spot of C3 (no warning to
+   catch it). The other controls behave as IOS would: c03 (`dscp af11`) and c04 (`established`) do not match a
+   SYN packet with DSCP 0.
+6. The OSPF interface candidates (o01 to o06) were tested on edge Gi0/1, which is not an OSPF interface in T1.
+   Before a T2 or T3 case uses one, the case author re-checks it on a real OSPF interface. Placement can matter,
+   as the foreign-line result in experiment 2 shows.
+
+### Experiment 2: is `parseWarning.Line` the 1-based file line? (`exp2_line_numbers.py`)
+
+**Method.** Fixture `lines/` is T1 `edge.cfg` with a multi-line banner, a blank line and six flagged lines from
+experiment 1 placed at known points:
+- a global line (`access-list compiled`);
+- the last line of a block (`ip admission` at the end of Loopback0);
+- an interface line (`ip ospf lls disable`);
+- an ACL line (the log-cookie permit);
+- `ip inspect` (expected on the next line);
+- the last global line before `end` (`ip route profile`).
+
+The script loads the file twice, once as committed (LF) and once as a CRLF copy in a temporary folder. For each
+warning it compares `Text` with line number `Line` of the file, counted from 1. A second fixture,
+`acl_foreign_line/`, puts an interface command as the first line of `GUEST_IN`. This repeats a mistake in an
+early draft of the fixture, and the result is worth recording.
+
+**Output** (`uv run --group integration python -m tools.experiments.exp2_line_numbers`, exit code 0):
+
+```
+versions: {'Batfish': '2026.08.27.3685', 'pybatfish': '2026.09.17.3748'}
+LF parseWarning vs file:
+Line  Text                                                                   File line (1-based)                                                    Match
+----  ---------------------------------------------------------------------  ---------------------------------------------------------------------  -----
+15    access-list compiled                                                   access-list compiled                                                   True
+31    ip ospf lls disable                                                    ip ospf lls disable                                                    True
+39    no shutdown                                                            no shutdown                                                            True
+48    5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG  5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG  True
+77    ip route profile                                                       ip route profile                                                       True
+LF probe offsets: {'access-list compiled': 0, 'ip admission GUEST_AUTH': None, 'ip ospf lls disable': 0, '5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG': 0, 'ip inspect GUEST_FW in': 1, 'ip route profile': 0}
+CRLF parseWarning vs file:
+Line  Text                                                                   File line (1-based)                                                    Match
+----  ---------------------------------------------------------------------  ---------------------------------------------------------------------  -----
+15    access-list compiled                                                   access-list compiled                                                   True
+31    ip ospf lls disable                                                    ip ospf lls disable                                                    True
+39    no shutdown                                                            no shutdown                                                            True
+48    5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG  5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG  True
+77    ip route profile                                                       ip route profile                                                       True
+CRLF probe offsets: {'access-list compiled': 0, 'ip admission GUEST_AUTH': None, 'ip ospf lls disable': 0, '5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG': 0, 'ip inspect GUEST_FW in': 1, 'ip route profile': 0}
+acl_foreign_line parseWarning:
+Line  Text                                                             Match
+----  ---------------------------------------------------------------  -----
+37    ip ospf lls disable                                              True
+38    10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255            True
+39    remark R2: guest may reach the internet on http and https        True
+40    20 permit tcp 10.1.10.0 0.0.0.255 any eq www                     True
+41    30 permit tcp 10.1.10.0 0.0.0.255 any eq 443                     True
+42    remark anything else from guest is dropped by the implicit deny  True
+acl_foreign_line testFilters R2: DENY | no-match
+every warning matched its 1-based line: True
+```
+
+**Conclusions.**
+1. **Yes. `parseWarning.Line` is the 1-based line number in the file, for both LF and CRLF.** Every warning's
+   `Text` equals line number `Line` (counted from 1), and the banner and blank line do not shift the numbers.
+   M1's block parser and C3 can share line numbers directly.
+2. **But the line that is warned about is not always the one at fault.** `ip inspect` is reported on the next
+   line (offset 1, `no shutdown`). `ip admission` as the last line of a block before `!` gives **no warning at
+   all** (offset `None`), although experiment 1 shows it is flagged when another line follows it in the same
+   block. For C3 this means two rules. First, a warning maps to the block that contains its `Line`. Second, a
+   warning on the first line after a block also counts against the block before it, or more simply, such
+   commands are never used as test candidates. The silent case cannot be caught from warnings. This is why
+   experiment 1 excludes i01 and i02.
+3. **One foreign line can disable the rest of an ACL.** In `acl_foreign_line`, the interface command placed
+   inside `GUEST_IN` makes Batfish reject **every following line of the ACL** (lines 37 to 42 are all warned
+   about), and the R2 packet then gets `DENY | no-match`, an empty ACL. Each of those lines lies inside the
+   `GUEST_IN` block, so C3 maps every warning to the right block and the result is UNKNOWN, not a false verdict.
+   This is checked by `test_non_acl_line_in_acl_rejects_the_rest_of_the_acl`.
+
+### Experiment 3: `undefinedReferences` and an ACL applied but never defined (`exp3_undefined_refs.py`)
+
+**Method.** Fixture `undefined_acl/` is T1 with ` ip access-group PAYROLL_GUARD out` on core Gi0/1 (towards dc,
+on the R1 and R4 paths). No `PAYROLL_GUARD` exists anywhere.
+
+**Output** (`uv run --group integration python -m tools.experiments.exp3_undefined_refs`, exit code 0):
+
+```
+versions: {'Batfish': '2026.08.27.3685', 'pybatfish': '2026.09.17.3748'}
+fileParseStatus:
+File_Name         Status  File_Format  Nodes
+----------------  ------  -----------  --------
+configs/acc.cfg   PASSED  CISCO_IOS    ['acc']
+configs/core.cfg  PASSED  CISCO_IOS    ['core']
+configs/dc.cfg    PASSED  CISCO_IOS    ['dc']
+configs/edge.cfg  PASSED  CISCO_IOS    ['edge']
+configs/mgmt.cfg  PASSED  CISCO_IOS    ['mgmt']
+parseWarning:
+(no rows)
+initIssues:
+(no rows)
+undefinedReferences columns: ['File_Name', 'Struct_Type', 'Ref_Name', 'Context', 'Lines']
+undefinedReferences rows:
+File_Name         Struct_Type  Ref_Name       Context                            Lines
+----------------  -----------  -------------  ---------------------------------  ---------------------
+configs/core.cfg  ipv4 acl     PAYROLL_GUARD  interface outgoing ip access-list  configs/core.cfg:[19]
+parsed: [UndefinedRef(file='configs/core.cfg', struct_type='ipv4 acl', ref_name='PAYROLL_GUARD', context='interface outgoing ip access-list', lines=(19,))]
+R1 reachability actions=SUCCESS rows=0 dispositions=[]
+R1 reachability actions=FAILURE rows=1 dispositions=['DENIED_IN']
+  TraceCount=1 traces=[('DENIED_IN', ['edge'])]
+R4 reachability actions=SUCCESS rows=1 dispositions=['DELIVERED_TO_SUBNET']
+  TraceCount=1 traces=[('DELIVERED_TO_SUBNET', ['acc', 'core', 'dc'])]
+R4 reachability actions=FAILURE rows=0 dispositions=[]
+```
+
+**Conclusions.**
+1. **Columns:** `File_Name, Struct_Type, Ref_Name, Context, Lines`. `Lines` is a `FileLines` object
+   (printed `configs/core.cfg:[19]`) whose line numbers are 1-based. Line 19 is the `ip access-group` line
+   (checked in the integration test). PROJECT_SPEC section 6 asked for these columns to be confirmed.
+2. **An undefined ACL is invisible to every parse check.** All files are `PASSED`, and there is no
+   `parseWarning` and no `initIssues` row. Only `undefinedReferences` reports it. **C3 must read
+   `undefinedReferences`.**
+3. **Batfish lets traffic through an undefined ACL.** R4 is still `DELIVERED_TO_SUBNET` through core, with
+   no FAILURE row. (We have not checked this against a Cisco reference; the point here is only what Batfish
+   does.) The trace looks completely normal, so without C3
+   this would be a confident PASS on an unchecked input. This makes it a valid fallback for demo case 4.
+
+### Experiment 4: `reachability` with SUCCESS and FAILURE on T1 (`exp4_reachability.py`)
+
+**Method.** R1 to R6 for T1 (flows in `common.T1_FLOWS`, from PROJECT_SPEC section 3 and
+`networks/T1/README.md`), each run with `actions=SUCCESS` and with `actions=FAILURE`, on T1 as committed and on
+the `permit` fixture (the demo permit at the top of `GUEST_IN`).
+
+**Output** (`uv run --group integration python -m tools.experiments.exp4_reachability`, exit code 0):
+
+```
+versions: {'Batfish': '2026.08.27.3685', 'pybatfish': '2026.09.17.3748'}
+reachability summary:
+Snapshot     Rule  Action   Rows  Traces  Dispositions
+-----------  ----  -------  ----  ------  -------------------
+exp4-t1      R1    SUCCESS  0     0       -
+exp4-t1      R1    FAILURE  1     1       DENIED_IN
+exp4-t1      R2    SUCCESS  1     1       EXITS_NETWORK
+exp4-t1      R2    FAILURE  0     0       -
+exp4-t1      R3    SUCCESS  1     1       DELIVERED_TO_SUBNET
+exp4-t1      R3    FAILURE  0     0       -
+exp4-t1      R4    SUCCESS  1     1       DELIVERED_TO_SUBNET
+exp4-t1      R4    FAILURE  0     0       -
+exp4-t1      R5    SUCCESS  0     0       -
+exp4-t1      R5    FAILURE  1     1       DENIED_IN
+exp4-t1      R6    SUCCESS  1     1       ACCEPTED
+exp4-t1      R6    FAILURE  0     0       -
+exp4-permit  R1    SUCCESS  1     1       DELIVERED_TO_SUBNET
+exp4-permit  R1    FAILURE  0     0       -
+exp4-permit  R2    SUCCESS  1     1       EXITS_NETWORK
+exp4-permit  R2    FAILURE  0     0       -
+exp4-permit  R3    SUCCESS  1     1       DELIVERED_TO_SUBNET
+exp4-permit  R3    FAILURE  0     0       -
+exp4-permit  R4    SUCCESS  1     1       DELIVERED_TO_SUBNET
+exp4-permit  R4    FAILURE  0     0       -
+exp4-permit  R5    SUCCESS  0     0       -
+exp4-permit  R5    FAILURE  1     1       DENIED_IN
+exp4-permit  R6    SUCCESS  1     1       ACCEPTED
+exp4-permit  R6    FAILURE  0     0       -
+exp4-t1 R1 FAILURE TraceCount=1 flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->10.1.200.10:443 TCP (SYN)] traces=[('DENIED_IN', ['edge'])]
+exp4-t1 R2 SUCCESS TraceCount=1 flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->198.51.100.10:80 TCP (SYN)] traces=[('EXITS_NETWORK', ['edge'])]
+exp4-t1 R3 SUCCESS TraceCount=1 flow=start=acc interface=GigabitEthernet0/1 [10.1.20.0:49152->10.1.201.53:53 UDP] traces=[('DELIVERED_TO_SUBNET', ['acc', 'core', 'dc'])]
+exp4-t1 R4 SUCCESS TraceCount=1 flow=start=acc interface=GigabitEthernet0/1 [10.1.20.0:49152->10.1.200.10:443 TCP (SYN)] traces=[('DELIVERED_TO_SUBNET', ['acc', 'core', 'dc'])]
+exp4-t1 R5 FAILURE TraceCount=1 flow=start=edge interface=GigabitEthernet0/3 [10.1.30.0->10.1.20.0 ICMP (type=8, code=0)] traces=[('DENIED_IN', ['edge'])]
+exp4-t1 R6 SUCCESS TraceCount=1 flow=start=mgmt interface=GigabitEthernet0/1 [10.1.99.0:49152->10.1.250.1:22 TCP (SYN)] traces=[('ACCEPTED', ['mgmt', 'core', 'edge'])]
+exp4-permit R1 SUCCESS TraceCount=1 flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->10.1.200.10:443 TCP (SYN)] traces=[('DELIVERED_TO_SUBNET', ['edge', 'core', 'dc'])]
+exp4-permit R2 SUCCESS TraceCount=1 flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->198.51.100.10:80 TCP (SYN)] traces=[('EXITS_NETWORK', ['edge'])]
+exp4-permit R3 SUCCESS TraceCount=1 flow=start=acc interface=GigabitEthernet0/1 [10.1.20.0:49152->10.1.201.53:53 UDP] traces=[('DELIVERED_TO_SUBNET', ['acc', 'core', 'dc'])]
+exp4-permit R4 SUCCESS TraceCount=1 flow=start=acc interface=GigabitEthernet0/1 [10.1.20.0:49152->10.1.200.10:443 TCP (SYN)] traces=[('DELIVERED_TO_SUBNET', ['acc', 'core', 'dc'])]
+exp4-permit R5 FAILURE TraceCount=1 flow=start=edge interface=GigabitEthernet0/3 [10.1.30.0->10.1.20.0 ICMP (type=8, code=0)] traces=[('DENIED_IN', ['edge'])]
+exp4-permit R6 SUCCESS TraceCount=1 flow=start=mgmt interface=GigabitEthernet0/1 [10.1.99.0:49152->10.1.250.1:22 TCP (SYN)] traces=[('ACCEPTED', ['mgmt', 'core', 'edge'])]
+dispositions seen with actions=SUCCESS: ['ACCEPTED', 'DELIVERED_TO_SUBNET', 'EXITS_NETWORK']
+dispositions seen with actions=FAILURE: ['DENIED_IN']
+```
+
+**Conclusions.**
+1. **T1 satisfies all six rules.** The DENY rules (R1, R5) have no SUCCESS row, and the ALLOW rules (R2, R3,
+   R4, R6) have no FAILURE row. With the demo permit, R1 gains a SUCCESS row (`DELIVERED_TO_SUBNET` via
+   edge, core, dc), which is exactly the FAIL that demo case 1 needs.
+2. **Dispositions seen:** SUCCESS gave `ACCEPTED` (to a router's own address, R6), `DELIVERED_TO_SUBNET` and
+   `EXITS_NETWORK` (R2 to the internet host). FAILURE gave `DENIED_IN`. Experiment 5 adds `INSUFFICIENT_INFO`.
+3. **`reachability` returns example flows, not one row per destination.** R6 lists five loopbacks but returns
+   one SUCCESS row (to 10.1.250.1). So "every destination reachable" for an ALLOW rule must be tested as **no
+   FAILURE row**, not as one SUCCESS row per destination. This matches the spec's "ok" definition: any SUCCESS
+   for DENY, and no FAILURE for ALLOW.
+4. In every row the example flow uses the lowest address of the source subnet (for example `10.1.10.0`); the
+   TCP and UDP flows use source port 49152, and the TCP flows are a SYN.
+
+### Experiment 5: which disposition does a missing `core.cfg` give? (`exp5_missing_device.py`)
+
+**Method.** Fixture `no_core/` is T1 without `core.cfg`. Fixture `permit_no_core/` is the demo case 1 shape:
+the demo permit and no `core.cfg`. All six rules are run with both actions.
+
+**Output** (`uv run --group integration python -m tools.experiments.exp5_missing_device`, exit code 0):
+
+```
+versions: {'Batfish': '2026.08.27.3685', 'pybatfish': '2026.09.17.3748'}
+exp5-no-core fileParseStatus:
+File_Name         Status  File_Format  Nodes
+----------------  ------  -----------  --------
+configs/acc.cfg   PASSED  CISCO_IOS    ['acc']
+configs/dc.cfg    PASSED  CISCO_IOS    ['dc']
+configs/edge.cfg  PASSED  CISCO_IOS    ['edge']
+configs/mgmt.cfg  PASSED  CISCO_IOS    ['mgmt']
+exp5-no-core initIssues:
+(no rows)
+exp5-permit-no-core fileParseStatus:
+File_Name         Status  File_Format  Nodes
+----------------  ------  -----------  --------
+configs/acc.cfg   PASSED  CISCO_IOS    ['acc']
+configs/dc.cfg    PASSED  CISCO_IOS    ['dc']
+configs/edge.cfg  PASSED  CISCO_IOS    ['edge']
+configs/mgmt.cfg  PASSED  CISCO_IOS    ['mgmt']
+exp5-permit-no-core initIssues:
+(no rows)
+reachability summary:
+Snapshot             Rule  Action   Rows  Traces  Dispositions
+-------------------  ----  -------  ----  ------  -----------------
+exp5-no-core         R1    SUCCESS  0     0       -
+exp5-no-core         R1    FAILURE  1     1       DENIED_IN
+exp5-no-core         R2    SUCCESS  1     1       EXITS_NETWORK
+exp5-no-core         R2    FAILURE  0     0       -
+exp5-no-core         R3    SUCCESS  0     0       -
+exp5-no-core         R3    FAILURE  1     1       INSUFFICIENT_INFO
+exp5-no-core         R4    SUCCESS  0     0       -
+exp5-no-core         R4    FAILURE  1     1       INSUFFICIENT_INFO
+exp5-no-core         R5    SUCCESS  0     0       -
+exp5-no-core         R5    FAILURE  1     1       DENIED_IN
+exp5-no-core         R6    SUCCESS  1     1       EXITS_NETWORK
+exp5-no-core         R6    FAILURE  1     1       INSUFFICIENT_INFO
+exp5-permit-no-core  R1    SUCCESS  0     0       -
+exp5-permit-no-core  R1    FAILURE  1     1       INSUFFICIENT_INFO
+exp5-permit-no-core  R2    SUCCESS  1     1       EXITS_NETWORK
+exp5-permit-no-core  R2    FAILURE  0     0       -
+exp5-permit-no-core  R3    SUCCESS  0     0       -
+exp5-permit-no-core  R3    FAILURE  1     1       INSUFFICIENT_INFO
+exp5-permit-no-core  R4    SUCCESS  0     0       -
+exp5-permit-no-core  R4    FAILURE  1     1       INSUFFICIENT_INFO
+exp5-permit-no-core  R5    SUCCESS  0     0       -
+exp5-permit-no-core  R5    FAILURE  1     1       DENIED_IN
+exp5-permit-no-core  R6    SUCCESS  1     1       EXITS_NETWORK
+exp5-permit-no-core  R6    FAILURE  1     1       INSUFFICIENT_INFO
+exp5-no-core R1 FAILURE TraceCount=1 flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->10.1.200.10:443 TCP (SYN)] traces=[('DENIED_IN', ['edge'])]
+exp5-no-core R2 SUCCESS TraceCount=1 flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->198.51.100.10:80 TCP (SYN)] traces=[('EXITS_NETWORK', ['edge'])]
+exp5-no-core R3 FAILURE TraceCount=1 flow=start=acc interface=GigabitEthernet0/1 [10.1.20.0:49152->10.1.201.53:53 UDP] traces=[('INSUFFICIENT_INFO', ['acc'])]
+exp5-no-core R4 FAILURE TraceCount=1 flow=start=acc interface=GigabitEthernet0/1 [10.1.20.0:49152->10.1.200.10:443 TCP (SYN)] traces=[('INSUFFICIENT_INFO', ['acc'])]
+exp5-no-core R5 FAILURE TraceCount=1 flow=start=edge interface=GigabitEthernet0/3 [10.1.30.0->10.1.20.0 ICMP (type=8, code=0)] traces=[('DENIED_IN', ['edge'])]
+exp5-no-core R6 SUCCESS TraceCount=1 flow=start=mgmt interface=GigabitEthernet0/1 [10.1.99.0:49152->10.1.250.2:22 TCP (SYN)] traces=[('EXITS_NETWORK', ['mgmt'])]
+exp5-no-core R6 FAILURE TraceCount=1 flow=start=mgmt interface=GigabitEthernet0/1 [10.1.99.0:49152->10.1.250.1:22 TCP (SYN)] traces=[('INSUFFICIENT_INFO', ['mgmt'])]
+exp5-permit-no-core R1 FAILURE TraceCount=1 flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->10.1.200.10:443 TCP (SYN)] traces=[('INSUFFICIENT_INFO', ['edge'])]
+exp5-permit-no-core R2 SUCCESS TraceCount=1 flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->198.51.100.10:80 TCP (SYN)] traces=[('EXITS_NETWORK', ['edge'])]
+exp5-permit-no-core R3 FAILURE TraceCount=1 flow=start=acc interface=GigabitEthernet0/1 [10.1.20.0:49152->10.1.201.53:53 UDP] traces=[('INSUFFICIENT_INFO', ['acc'])]
+exp5-permit-no-core R4 FAILURE TraceCount=1 flow=start=acc interface=GigabitEthernet0/1 [10.1.20.0:49152->10.1.200.10:443 TCP (SYN)] traces=[('INSUFFICIENT_INFO', ['acc'])]
+exp5-permit-no-core R5 FAILURE TraceCount=1 flow=start=edge interface=GigabitEthernet0/3 [10.1.30.0->10.1.20.0 ICMP (type=8, code=0)] traces=[('DENIED_IN', ['edge'])]
+exp5-permit-no-core R6 SUCCESS TraceCount=1 flow=start=mgmt interface=GigabitEthernet0/1 [10.1.99.0:49152->10.1.250.2:22 TCP (SYN)] traces=[('EXITS_NETWORK', ['mgmt'])]
+exp5-permit-no-core R6 FAILURE TraceCount=1 flow=start=mgmt interface=GigabitEthernet0/1 [10.1.99.0:49152->10.1.250.1:22 TCP (SYN)] traces=[('INSUFFICIENT_INFO', ['mgmt'])]
+dispositions seen with actions=SUCCESS: ['EXITS_NETWORK']
+dispositions seen with actions=FAILURE: ['DENIED_IN', 'INSUFFICIENT_INFO']
+```
+
+**Conclusions.**
+1. **Confirmed: with the demo permit and no core, R1 ends in `INSUFFICIENT_INFO`** at edge (FAILURE, one
+   trace). C1's "no traced flow ends in INSUFFICIENT_INFO" catches demo case 1 as designed.
+2. **A missing file is not a parse problem.** `fileParseStatus` lists only the four files that exist, and
+   `initIssues` is empty. C1 must compare the inventory's device list with the files, not look for a `FAILED`
+   status.
+3. **`INSUFFICIENT_INFO` is not always present.** Without the permit, R1 is `DENIED_IN` at edge before the
+   packet reaches the missing router, so no `INSUFFICIENT_INFO` appears. C1's device check (every dependency
+   device has a file) is what makes this UNKNOWN.
+4. **Traffic to a missing router's own address looks like success.** R6 to core's loopback 10.1.250.2 gives
+   `EXITS_NETWORK` in the **SUCCESS** set, because the address no longer belongs to any device in the snapshot.
+   This would look "ok" to an ALLOW rule if C1's device check were missing. The device check prevents it.
+
+### Experiment 6: `differentialReachability` on a T1 change (`exp6_differential.py`), input to ADR 0007
+
+**Method.** The reference is T1 and the snapshot is the `permit` fixture. Five ways of bounding the question are
+each run 3 times, and the client times `answer()`:
+- `unbounded`;
+- `guest_start` (the guest interface only);
+- `guest_payroll` (the guest interface and destination 10.1.200.10);
+- `zones` (every T1 zone interface, with sources and destinations limited to the zone subnets and the loopbacks:
+  the ADR 0007 bound);
+- `zones_max1` (`zones` with `maxTraces=1`).
+
+The time includes the client round trip on this laptop and is indicative only.
+
+**Output** (`uv run --group integration python -m tools.experiments.exp6_differential`, exit code 0):
+
+```
+versions: {'Batfish': '2026.08.27.3685', 'pybatfish': '2026.09.17.3748'}
+unbounded columns: ['Flow', 'Snapshot_Traces', 'Snapshot_TraceCount', 'Reference_Traces', 'Reference_TraceCount']
+unbounded flow=start=edge interface=GigabitEthernet0/1 [10.1.10.2:49152->10.1.200.10:443 TCP (SYN)] Snapshot_TraceCount=1 [('DELIVERED_TO_SUBNET', 3)] Reference_TraceCount=1 [('DENIED_IN', 1)]
+guest_start columns: ['Flow', 'Snapshot_Traces', 'Snapshot_TraceCount', 'Reference_Traces', 'Reference_TraceCount']
+guest_start flow=start=edge interface=GigabitEthernet0/1 [10.1.10.2:49152->10.1.200.10:443 TCP (SYN)] Snapshot_TraceCount=1 [('DELIVERED_TO_SUBNET', 3)] Reference_TraceCount=1 [('DENIED_IN', 1)]
+guest_payroll columns: ['Flow', 'Snapshot_Traces', 'Snapshot_TraceCount', 'Reference_Traces', 'Reference_TraceCount']
+guest_payroll flow=start=edge interface=GigabitEthernet0/1 [10.1.10.2:49152->10.1.200.10:443 TCP (SYN)] Snapshot_TraceCount=1 [('DELIVERED_TO_SUBNET', 3)] Reference_TraceCount=1 [('DENIED_IN', 1)]
+zones columns: ['Flow', 'Snapshot_Traces', 'Snapshot_TraceCount', 'Reference_Traces', 'Reference_TraceCount']
+zones flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->10.1.200.10:443 TCP (SYN)] Snapshot_TraceCount=1 [('DELIVERED_TO_SUBNET', 3)] Reference_TraceCount=1 [('DENIED_IN', 1)]
+zones_max1 columns: ['Flow', 'Snapshot_Traces', 'Snapshot_TraceCount', 'Reference_Traces', 'Reference_TraceCount']
+zones_max1 flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->10.1.200.10:443 TCP (SYN)] Snapshot_TraceCount=1 [('DELIVERED_TO_SUBNET', 3)] Reference_TraceCount=1 [('DENIED_IN', 1)]
+differentialReachability exp6-permit vs exp6-t1:
+Variant        Rows  min_s  max_s
+-------------  ----  -----  -----
+unbounded      1     1.123  2.683
+guest_start    1     0.261  0.946
+guest_payroll  1     0.328  0.623
+zones          1     0.437  1.102
+zones_max1     1     0.38   0.424
+```
+
+**Conclusions.**
+1. **Columns:** `Flow, Snapshot_Traces, Snapshot_TraceCount, Reference_Traces, Reference_TraceCount`.
+2. **One row per changed flow, even unbounded.** The demo permit changes one flow class, and every variant
+   returns exactly one row (`DELIVERED_TO_SUBNET`, 3 hops, against `DENIED_IN`, 1 hop). The representative
+   source depends on the bound: `10.1.10.2` unbounded, and `10.1.10.0` when the source is limited to the zone
+   subnets. So ADR 0007 must count changed flows by rows and must not compare flow addresses between bounds.
+3. **`maxTraces=1` made no visible difference here**, because each side already had one trace. Its effect on
+   equal-cost paths (T2) still has to be measured on T2.
+4. **Time on T1:** every bounded variant answered within about 0.26 to 1.1 s, and unbounded within about 1.1 to
+   2.7 s (best and worst of 3). On T1, bounding the question is not needed for speed.
+   ADR 0007 keeps the zone bound for clarity of the report, and the T4 sizes (ADR 0011) will show whether it is
+   needed for speed.
+
+### Experiment 7: `testFilters` / `searchFilters` and the matching ACL line (`exp7_filters.py`), input to ADR 0006
+
+**Method.** On three snapshots, T1, `permit` and `permit_log_cookie` (the permit with `log GUESTTAG`, which
+experiment 1 found unrecognised), the script runs:
+- `testFilters` on edge `GUEST_IN` with the R1 packet;
+- `searchFilters` for any permitted guest packet to 10.1.200.10.
+
+**Output** (`uv run --group integration python -m tools.experiments.exp7_filters`, exit code 0):
+
+```
+versions: {'Batfish': '2026.08.27.3685', 'pybatfish': '2026.09.17.3748'}
+exp7-t1 testFilters columns: ['Node', 'Filter_Name', 'Flow', 'Action', 'Line_Content', 'Trace']
+exp7-t1 testFilters R1 packet: [('DENY', '10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255')]
+exp7-t1 testFilters Flow: start=edge [10.1.10.10:49152->10.1.200.10:443 TCP (SYN)]
+exp7-t1 searchFilters columns: ['Node', 'Filter_Name', 'Flow', 'Action', 'Line_Content', 'Trace']
+exp7-t1 searchFilters permit guest->payroll: rows=0 []
+exp7-permit testFilters columns: ['Node', 'Filter_Name', 'Flow', 'Action', 'Line_Content', 'Trace']
+exp7-permit testFilters R1 packet: [('PERMIT', '5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443')]
+exp7-permit testFilters Flow: start=edge [10.1.10.10:49152->10.1.200.10:443 TCP (SYN)]
+exp7-permit searchFilters columns: ['Node', 'Filter_Name', 'Flow', 'Action', 'Line_Content', 'Trace']
+exp7-permit searchFilters permit guest->payroll: rows=1 [('PERMIT', '5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443')]
+exp7-permit searchFilters Flow: start=edge [10.1.10.0:49152->10.1.200.10:443 TCP (SYN)]
+exp7-permit-log-cookie testFilters columns: ['Node', 'Filter_Name', 'Flow', 'Action', 'Line_Content', 'Trace']
+exp7-permit-log-cookie testFilters R1 packet: [('DENY', '10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255')]
+exp7-permit-log-cookie testFilters Flow: start=edge [10.1.10.10:49152->10.1.200.10:443 TCP (SYN)]
+exp7-permit-log-cookie searchFilters columns: ['Node', 'Filter_Name', 'Flow', 'Action', 'Line_Content', 'Trace']
+exp7-permit-log-cookie searchFilters permit guest->payroll: rows=0 []
+```
+
+**Conclusions.**
+1. **Yes, both questions name the matching line.** Columns: `Node, Filter_Name, Flow, Action, Line_Content,
+   Trace`. On `permit`, `testFilters` gives `PERMIT | 5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443`,
+   the exact line responsible for the R1 FAIL. ADR 0006 can name the root-cause line from `Line_Content`.
+2. `searchFilters` with `action="permit"` returns no row when nothing is permitted (T1), and one example flow
+   with its line when something is (`permit`).
+3. **On an unrecognised line, the filter questions report the wrong root cause.** On `permit_log_cookie`,
+   `testFilters` names `10 deny ...`, and `searchFilters` finds nothing, because the line was dropped. A
+   root-cause or verified-fix step (ADR 0006) must therefore run **only after the gate has passed the rule**.
+   If it ran without the gate, it would "explain" a network that does not contain the change.
