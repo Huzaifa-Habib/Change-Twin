@@ -49,7 +49,7 @@ works before the engine is written. By the end:
   - Integration: every file PASSED; `layer3Edges` equals the inventory links in both directions; `initIssues`
     is empty (or every entry explained in the README).
 
-### 2. [ ] T3 network
+### 2. [x] T3 network (done by owais-m1, review: Owais; merged in #37)
 - **Owner:** Owais (`owais-m1`) · **Branch:** `m1/t3-network` · **Depends on:** nothing (runs in parallel with 1)
 - **Files:**
   - `networks/T3/configs/` for the 8 devices in PROJECT_SPEC §2, with separate OSPF per site.
@@ -129,7 +129,7 @@ works before the engine is written. By the end:
   training); the model hash is written and checked before loading; and an architecture test that `ml/` never
   reads `cases/` labels in Phase 1.
 
-### 8. [ ] Report-page mock-up and supervisor pack
+### 8. [x] Report-page mock-up and supervisor pack (done by huzaifa-m5, review: Huzaifa; merged in #38)
 - **Owner:** Huzaifa (`huzaifa-m5`) · **Branch:** `m5/report-mockup` · **Depends on:** nothing (uses
   `docs/schemas/examples/result.json`)
 - **Files:**

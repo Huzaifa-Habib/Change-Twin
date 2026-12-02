@@ -20,6 +20,15 @@ All notable changes to ChangeTwin are listed here. The format follows
 - `docs/supervisor/phase-1-evidence.md` (a one-page template filled at the Phase 1 close; the meeting record is
   left blank for the lead), `docs/slides/phase-1-outline.md` and `docs/slides/backup-video-storyboard.md`.
 - `docs/ai_usage.md` rows for #31 and #32, and the Prompt 8 pack for this PR (`docs/study/prompt8/PR-38.md`).
+- Lab network T3 (Phase 1, task 2, #37): eight Cisco IOS devices, a head office and a branch each running their
+  own OSPF, joined by one WAN /30 that carries only static routes, redistributed into OSPF on both WAN routers
+  (wan-br also uses `default-information originate`, found necessary in a Batfish run). `inventory.json`,
+  `rules.yaml`, a README with the diagram and the checks, unit tests and Batfish integration tests (every file
+  PASSED, `layer3Edges` equal to the inventory), and the Prompt 8 pack.
+- "Shared workspace rules" in every team agent definition (`.claude/agents/`) and in `CONTRIBUTING.md`: unique
+  log and scratch file names, WIP commits instead of `git stash`, `git merge origin/main` instead of rebase or
+  force-push, and a unique Batfish network name per run.
+- `docs/ai_usage.md` rows for #33, #34, #37 and #38.
 
 ### Changed
 - `CLAUDE.md` scope lock: the in-scope list now names the "T4 evaluation-only stress network (ADR 0011)". The
