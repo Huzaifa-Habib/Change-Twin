@@ -13,7 +13,8 @@ This ADR records **planned work**. Nothing in it is built yet, and no item start
 ## Context
 On 2 Dec 2026 the user asked for five quality upgrades, each placed in a later phase:
 
-1. An ablation study of the coverage gate (Phase 5).
+1. An ablation study of the coverage gate (Phase 5). On 3 Dec 2026 the lead extended it to C4 and to
+   the no-gate baseline, with unnecessary UNKNOWN and a McNemar test per variant.
 2. A root-cause line for every FAIL, in `result.json` and the report (Phases 2 and 3).
 3. A fix hint for every UNKNOWN (Phase 3).
 4. The 150 cases published as a documented benchmark, plus a catalogue of IOS commands that Batfish flags,
@@ -25,7 +26,7 @@ Several of these overlap with decisions that already exist. This ADR builds on t
 
 | Item | Existing decision | What is already planned | What this ADR adds |
 |---|---|---|---|
-| 1 | ADR 0008 | Whole-workflow comparison of `batfish_only`, `any_warning` and `changetwin` on the 150 cases, with false PASS, confusion matrices and McNemar | Gate variants with one check (C1, C2 or C3) turned off at a time |
+| 1 | ADR 0008 | Whole-workflow comparison of `batfish_only`, `any_warning` and `changetwin` on the 150 cases, with false PASS, confusion matrices and McNemar | Gate-only reruns with C1, C2 or C3 turned off; one table of six variants (B1 and B2 reused as "no gate" and "no C4"); unnecessary UNKNOWN and McNemar per variant |
 | 2 | ADR 0006, ADR 0004 | `rules[*].root_cause` (`RootCause`, with `responsible: ResponsibleLine`) for every `changetwin` FAIL, built from the traces and `testFilters`; Phase 2 and 3 tasks | An explicit exit-gate check that every FAIL has a `root_cause`, and the line shown in the report |
 | 3 | ADR 0006 | Fix advice for FAILs only; ADR 0006 lists "fixes for UNKNOWN" as out of scope | `fix_hint` for UNKNOWN: what input to supply, never a config edit |
 | 4 | Phase 1 task 3 (merged PR #42, `tools/experiments/exp1_candidates.py`, `docs/batfish_notes.md` experiment 1) | A candidate hunt on the pinned image: 25 cited IOS lines flagged (21 `UNRECOGNIZED`, 4 `WARNING_ONLY`), with saved output | A maintained catalogue built on those results, and a written benchmark description of the 150 cases |
@@ -62,20 +63,44 @@ service. So this ADR is not a scope extension, and the scope-lock line in CLAUDE
 ## Decision
 
 ### 1. Ablation of the coverage gate checks (Phase 5)
-We will rerun the 150-case evaluation on the frozen engine in three extra gate variants, each with one check
-turned off: `no_C1`, `no_C2` and `no_C3`. A turned-off check is treated as passed; the other checks and the
-Batfish verdict logic are unchanged. For each variant, and for the full `changetwin` gate as reference, we
-report the false-PASS count on the target rule (the ADR 0008 definition), broken down by case category. The
-numbers are reported whatever they are. There is no target for a variant.
+The variant list was decided by the lead (Huzaifa) on 3 Dec 2026: the request named C1, C2 and C3, and the
+open question "include C4?" was answered yes, together with two more measures per variant.
 
-- The variants reuse the same snapshots and Batfish answers as the `changetwin` run, so only the gate differs.
+We will report one ablation table on the 150 cases (target rule only, ADR 0008 definitions), run on the frozen
+engine, with six variants:
+
+| Variant | Meaning | How it is produced |
+|---|---|---|
+| Full gate | C1 to C4 (the `changetwin` workflow); the reference | existing run |
+| No C1 | C1 treated as passed; C2 to C4 unchanged | new gate-only rerun |
+| No C2 | C2 treated as passed; the rest unchanged | new gate-only rerun |
+| No C3 | C3 treated as passed; the rest unchanged | new gate-only rerun |
+| No C4 | every warning counts as related; this is the existing `any_warning` workflow (B2, ADR 0008) | existing run, no new run |
+| No gate | the Batfish verdict as it is; this is the existing `batfish_only` workflow (B1, ADR 0008) | existing run, no new run |
+
+For every variant we report:
+- **False PASS:** expected FAIL or UNKNOWN, answered PASS (ADR 0008).
+- **Unnecessary UNKNOWN:** answered UNKNOWN where the expected verdict is PASS or FAIL.
+- **Exact McNemar test against the full gate,** on false PASS and on unnecessary UNKNOWN, computed as ADR 0008
+  already does for workflows (`math.comb`, no new dependency).
+
+The numbers are reported whatever they are; there is no target for a variant, and each count is also broken
+down by case category.
+
+**Why these measures.** C1 to C3 are safety checks: their value shows as false PASS prevented. C4 is a scoping
+rule (it keeps unrelated warnings from blocking a verdict): its value shows as precision, that is, unnecessary
+UNKNOWN prevented. Together the table answers two examiner questions: "does each check earn its place?" and "is
+the tool just over-cautious?".
+
+- The gate-only reruns reuse the same snapshots and Batfish answers as the `changetwin` run, so only the gate
+  differs.
 - Turning a check off is an evaluation option of the pipeline only. It is not offered in the web app or the
   API, and a product run always uses the full gate.
-- **C4 is not a variant.** C4 only sorts warnings into "unrelated" and never changes a verdict (PROJECT_SPEC
-  section 6), so turning it off cannot change any false-PASS count. Its effect on false alarms is already
-  measured by the `any_warning` against `changetwin` comparison of ADR 0008. Whether to add a C4 variant
-  anyway (for example "treat every warning as related", reported as false UNKNOWN on the 10
-  `safe_unrelated_warning` cases) is an open question for the user.
+- **Caveat to check in Phase 5 (flagged, not decided here).** B2 is "UNKNOWN if any warning exists anywhere,
+  or any file is not PASSED" (PROJECT_SPEC section 6). It has no device check (C1) and no link check (C2). So
+  "no C4" equals B2 only on cases where C1 and C2 pass; on `incomplete_device` and `incomplete_link` cases B2
+  can answer PASS where "C1 to C3 with every warning related" answers UNKNOWN. The table must label the row
+  as B2 and say this, or the row must be computed as a gate-only rerun instead (open question 1 below).
 - How the variant results are stored is decided in Phase 5 with the schema review below. Today's validator
   requires all three checks to be `pass` for a `changetwin` PASS or FAIL (ADR 0004), so a variant result needs
   either its own field (for example `disabled_checks`) or its own output folder outside `result.json`.
@@ -136,8 +161,9 @@ Phase 0 (`docs/approvals/phase-0-formats.md`). We will make the changes in `chan
 each change needs the same review by all four members. This ADR does not change the schema.
 
 ## Open questions for the user
-1. **C4 variant.** The request names C1, C2 and C3 only, so C4 is left out. Should a C4 variant ("treat every
-   warning as related") be added anyway?
+1. **"No C4" row: reuse B2 or rerun?** The lead decided that "no C4" is the existing `any_warning` (B2) run.
+   B2 also lacks C1 and C2 (see the caveat in item 1). Keep B2 and label the difference, or compute the row as a
+   gate-only rerun (C1 to C3 on, every warning related), which needs no new Batfish run?
 2. **Item 5 owner.** No owner was named. Proposed: Hasan (owns `pipeline.py` and `cli.py`).
 3. **Exit code numbers.** Are the proposed codes 0 to 4 acceptable, or should every non-PASS outcome be 1?
 4. **Where variant and timing results live.** A field in `result.json` (needs the four-member schema review) or
@@ -151,7 +177,7 @@ each change needs the same review by all four members. This ADR does not change 
 | Item | Part | Owner | Phase |
 |---|---|---|---|
 | 1 | Pipeline option that turns one gate check off; variant runs on the frozen engine | Hasan (M3) | 5 |
-| 1 | False PASS per variant and per category, table in `results/`, recreated by `nox -s evaluate` | Jahanzaib (M4) | 5 |
+| 1 | False PASS, unnecessary UNKNOWN and McNemar per variant and per category, table in `results/`, recreated by `nox -s evaluate` | Jahanzaib (M4) | 5 |
 | 2 | Responsible line from the traces and `testFilters` (ADR 0006) | Hasan (M2) | 2 |
 | 2 | `root_cause` schema model (ADR 0006); the line in the report and web app | Huzaifa (M5) | 2 (schema), 3 (report and UI) |
 | 3 | Building `fix_hint` from the gate's findings | Hasan (M3) | 3 |
@@ -174,8 +200,9 @@ The user named owners for items 1 to 4. Item 5 has no named owner yet.
 - **Exit codes.** A refused input or an unreachable Batfish service never ends with 0.
 
 ## Acceptance tests (planned)
-- Item 1: a unit test shows each variant changes only its own check; `nox -s evaluate` recreates the ablation
-  table; a test shows the API cannot turn a check off.
+- Item 1: a unit test shows each gate-only variant changes only its own check; `nox -s evaluate` recreates the
+  six-variant table with false PASS, unnecessary UNKNOWN and the McNemar result per variant; a test shows the
+  API cannot turn a check off.
 - Item 2: a schema test rejects a `changetwin` FAIL without `root_cause` and rejects `root_cause` anywhere else
   (ADR 0006); the golden files for the demo and pilot FAILs hold the root cause.
 - Item 3: a schema test rejects a `changetwin` UNKNOWN without `fix_hint` and rejects `fix_hint` anywhere else;

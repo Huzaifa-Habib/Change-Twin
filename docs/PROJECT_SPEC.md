@@ -111,6 +111,13 @@ description: Permit Guest to Payroll in GUEST_IN; core.cfg left out
 **Case folder:** `old/configs/*.cfg`, `new/configs/*.cfg`, `inventory_old.json`, `inventory_new.json`,
 `rules.yaml`, `case.yaml`.
 
+**`change_type` of a user upload (issue #5, decided by the lead on 3 Dec 2026; built in Phase 2).** An upload
+has no `case.yaml`, so `change_type` is derived from the old/new diff by config block (section 6): a changed ACL
+block gives `ACL`, a changed routing block (`router …`, `ip route …`) gives `ROUTE`. An upload whose diff
+touches neither ACL nor routing blocks is out of scope and is **rejected at the input boundary** with a helpful
+error message; no new `change_type` value is added. Still open in issue #5: the value when one upload changes
+both ACL and routing blocks.
+
 **result.json** (one file per case per workflow)
 ```json
 {"case_id": "T1-INC-DEV-01", "workflow": "changetwin", "git_commit": "a1b2c3d",

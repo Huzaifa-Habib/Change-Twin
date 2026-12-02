@@ -26,7 +26,7 @@ repository, not hosting it anywhere.
 
 | # | Upgrade | Phase | Owners | Builds on |
 |---|---|---|---|---|
-| 1 | Ablation study: rerun the evaluation with each gate check (C1, C2, C3) turned off in turn; report false PASS per variant | 5 | Hasan, Jahanzaib | ADR 0008 (whole-workflow comparison) |
+| 1 | Ablation study, one table of six variants: full gate (C1–C4), no C1, no C2, no C3 (each turned off in turn), no C4 (= `any_warning`, B2) and no gate (= `batfish_only`, B1); false PASS, unnecessary UNKNOWN and an exact McNemar test against the full gate per variant (C4 and the two extra measures decided by the lead, 3 Dec 2026) | 5 | Hasan, Jahanzaib | ADR 0008 (whole-workflow comparison) |
 | 2 | Root-cause line for every FAIL (the changed config line the Batfish trace matched), in `result.json` (`rules[*].root_cause`) and the report | 2–3 | Hasan, Huzaifa | ADR 0006 (already planned; ADR 0012 adds the gate check) |
 | 3 | Fix hint for every UNKNOWN (missing device, missing link, or the unparsed line), in `result.json` (`rules[*].fix_hint`) and the report | 3 | Hasan, Owais | new; ADR 0006 covers FAILs only |
 | 4 | The 150 cases documented as a benchmark, plus a catalogue of IOS commands Batfish flags, each with evidence | 4–5 | Owais | Phase 1 task 3 (PR #42: 25 cited lines flagged on the pinned image) |
@@ -38,8 +38,9 @@ work (`root_cause` in Phase 2, `fix_hint` in Phase 3) and is not made now: `chan
 (`docs/approvals/phase-0-formats.md`), so each schema change needs the same four-member review.
 
 The tasks and checks below are marked "(ADR 0012)" in the phase they belong to.
-Open questions for the user are listed in ADR 0012: a C4 variant (not requested, so not planned), the owner of
-item 5, the exit-code numbers, and where variant and timing results are stored.
+Open questions for the user are listed in ADR 0012: whether the "no C4" row reuses B2 as it is (B2 also has no
+C1 or C2) or is a gate-only rerun, the owner of item 5, the exit-code numbers, and where variant and timing
+results are stored.
 
 ## Phase 0: Setup & foundations
 **Tasks**
@@ -93,6 +94,11 @@ ADR 0006) · the bounded `differentialReachability` impact query (zone subnets o
 in ADR 0006 (Hasan) · a schema rule that a `changetwin` FAIL must have `rules[*].root_cause`, reviewed by all
 four members like the Phase 0 formats (Huzaifa).
 
+**Added task (issue #5, decided by the lead on 3 Dec 2026):** for a user upload (no `case.yaml`), `change_type`
+is derived from the old/new diff by block: ACL blocks give `ACL`, routing blocks give `ROUTE` (Owais) · an
+upload whose diff touches neither ACL nor routing blocks is rejected at the input boundary as out of scope,
+with a helpful error message and no new `change_type` value (Owais for the check, Huzaifa for the API error).
+
 **Exit gate:** the CLI gives the spec's verdicts for all five demo cases under all three workflows; golden
 regression green; coverage thresholds met.
 **Enhancement checks (ADRs 0006–0008):** under `nox -s integration`, an ACL FAIL fixture and a route FAIL
@@ -104,6 +110,9 @@ every verdict unchanged.
 **Quality check (ADR 0012):** every `changetwin` FAIL in the golden files and the integration fixtures has a
 `root_cause` whose `responsible` line is set (any "not found" is listed for the user, who decides whether it
 blocks the phase); a schema test rejects a `changetwin` FAIL without `root_cause`.
+**Input check (issue #5):** a test shows an upload whose diff touches neither ACL nor routing blocks is
+rejected with a helpful message (CLI and API), and that an ACL-only and a routing-only diff get `ACL` and
+`ROUTE`.
 **Knowledge check (exit gate):** a Prompt 8 study pack exists in `docs/study/prompt8/` for every PR merged in
 the phase (written by the owner's agent); members study the packs and write their own learning-file rows before
 the viva or when the supervisor asks.
@@ -193,8 +202,10 @@ confusion-matrix and mutation-score charts, and the error analysis of every fals
 reported (Hasan) · user manual sections on the root cause, the fix advice and the impact section (Huzaifa).
 
 **Added tasks (ADR 0012, quality upgrades 1, 4 and 5):** a pipeline option, for evaluation only, that turns
-off one gate check (C1, C2 or C3) and the three variant runs on the frozen engine (Hasan) · false PASS per
-variant and per case category, in a table in `results/` (Jahanzaib) · the final benchmark description and
+off one gate check (C1, C2 or C3) and the three gate-only variant runs on the frozen engine (Hasan) · the
+six-variant ablation table (full gate, no C1, no C2, no C3, no C4 = B2, no gate = B1) with false PASS,
+unnecessary UNKNOWN and an exact McNemar test against the full gate, per variant and per case category, in
+`results/` (Jahanzaib) · the final benchmark description and
 catalogue on the frozen engine and image (Owais) · per-case timing (total and per stage) and the CLI exit codes
 (owner to be named by the user) · user manual sections on the fix hint and the exit codes (Huzaifa).
 
@@ -203,8 +214,8 @@ or missed; fresh-machine test passed; `v1.0` tagged with release notes.
 **Enhancement checks (ADRs 0006–0008):** `nox -s evaluate` recreates `results/gate_value.csv` and its charts;
 the ChangeTwin false-PASS count on all 150 cases (target 0) and the `batfish_only` false-PASS count are both
 reported, whatever they are; the fix-verification rate is reported.
-**Quality checks (ADR 0012):** `nox -s evaluate` recreates the ablation table, with the false-PASS count of
-each variant (`no_C1`, `no_C2`, `no_C3`) and of the full gate reported whatever they are; a test shows the API
+**Quality checks (ADR 0012):** `nox -s evaluate` recreates the six-variant ablation table, with the false-PASS
+count, the unnecessary-UNKNOWN count and the McNemar result of every variant reported whatever they are; a test shows the API
 and the web app cannot turn a check off; the benchmark description and the catalogue match the frozen
 dataset and image; per-case timing is recorded for every run and kept out of the golden comparison (test);
 CLI tests cover each exit code, and an all-PASS run exits 0 while any FAIL or UNKNOWN exits non-zero.
