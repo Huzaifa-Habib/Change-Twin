@@ -11,7 +11,7 @@ entry, an update to `progress.md`, a git tag, and the user's confirmation.
 | Phase | Dates | Proposal objective | Tag |
 |---|---|---|---|
 | 0 Setup & foundations | to 7 Dec 2026 | prepares all | `v0.0-foundation` |
-| 1 Lab networks & proof | 8 Dec 2026 – 31 Jan 2027 | Objective 1 | `v0.1-evidence` |
+| 1 Lab networks & proof | 8 Dec 2026 – 31 Jan 2027 | Objective 1 | `v0.1-labs` |
 | 2 Core engine M1–M3 | 1 Feb – 10 Mar 2027 | toward Objective 2 | `v0.3-engine` |
 | 3 Product & pilot | 1 – 31 Mar 2027 | Objective 2 | `v0.5-pilot` |
 | 4 150 cases & ML | 15 Mar – 30 Apr 2027 | Objective 3 | `v0.9-dataset` |
