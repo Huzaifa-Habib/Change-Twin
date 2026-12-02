@@ -33,7 +33,8 @@ All notable changes to ChangeTwin are listed here. The format follows
 - "Shared workspace rules" in every team agent definition (`.claude/agents/`) and in `CONTRIBUTING.md`: unique
   log and scratch file names, WIP commits instead of `git stash`, `git merge origin/main` instead of rebase or
   force-push, and a unique Batfish network name per run.
-- `docs/ai_usage.md` rows for #33, #34, #36, #37 and #38.
+- `docs/ai_usage.md` rows for #33, #34, #36, #37 and #38, and the Prompt 8 pack for #43
+  (`docs/study/prompt8/PR-43.md`).
 
 ### Changed
 - `CLAUDE.md` scope lock: the in-scope list now names the "T4 evaluation-only stress network (ADR 0011)". The
