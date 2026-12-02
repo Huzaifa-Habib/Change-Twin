@@ -59,7 +59,7 @@ works before the engine is written. By the end:
   - `inventory.json`, `rules.yaml`, `README.md`, and unit and integration tests as in task 1.
 - **Tests:** as task 1, plus a check that R1, R3 and R4 traffic crosses the WAN link.
 
-### 3. [ ] Batfish experiments (the "candidate hunt")
+### 3. [x] Batfish experiments (the "candidate hunt") (done by hasan-m2-m3, review: Hasan; merged in #42)
 - **Owner:** Hasan (`hasan-m2-m3`) · **Branch:** `m2/batfish-experiments` · **Depends on:** nothing (uses T1)
 - **Files:** `docs/batfish_notes.md` (new sections), `tools/experiments/` (small scripts, typed, kept for
   reproducibility) and the fixtures they use.

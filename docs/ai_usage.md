@@ -44,3 +44,4 @@ Whether, and how, the supervisor allows AI tools in the FYDP is tracked in
 | 2026-12-02 | #36 | owais-m1 | T1 `rules.yaml` and the T2 network: seven Cisco IOS configs, inventory.json, rules.yaml, README, unit and integration tests, Prompt 8 pack | Huzaifa |
 | 2026-12-02 | #37 | owais-m1 | T3 network: eight Cisco IOS configs, inventory.json, rules.yaml, README, unit and integration tests, Prompt 8 pack | Huzaifa |
 | 2026-12-02 | #38 | huzaifa-m5 | Report-page mock-up in `web/` with Vitest, RTL and axe tests; supervisor evidence template (meeting record blank), slide outline, video storyboard, AI-use rows for #31 and #32, Prompt 8 pack | Huzaifa |
+| 2026-12-02 | #42 | hasan-m2-m3 | Batfish experiments 1 to 7: scripts in `tools/experiments/`, fixtures, unit and integration tests, results and conclusions in `docs/batfish_notes.md`, Prompt 8 pack | Huzaifa |

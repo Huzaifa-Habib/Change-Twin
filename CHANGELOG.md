@@ -30,10 +30,12 @@ All notable changes to ChangeTwin are listed here. The format follows
   (wan-br also uses `default-information originate`, found necessary in a Batfish run). `inventory.json`,
   `rules.yaml`, a README with the diagram and the checks, unit tests and Batfish integration tests (every file
   PASSED, `layer3Edges` equal to the inventory), and the Prompt 8 pack.
+- Phase 1 Batfish experiments 1 to 7 (`tools/experiments/`, `docs/batfish_notes.md`) (Phase 1, task 3, #42), with
+  fixtures, unit and integration tests, and the Prompt 8 pack.
 - "Shared workspace rules" in every team agent definition (`.claude/agents/`) and in `CONTRIBUTING.md`: unique
   log and scratch file names, WIP commits instead of `git stash`, `git merge origin/main` instead of rebase or
   force-push, and a unique Batfish network name per run.
-- `docs/ai_usage.md` rows for #33, #34, #36, #37 and #38, and the Prompt 8 pack for #43
+- `docs/ai_usage.md` rows for #33, #34, #36, #37, #38 and #42, and the Prompt 8 pack for #43
   (`docs/study/prompt8/PR-43.md`).
 
 ### Changed
