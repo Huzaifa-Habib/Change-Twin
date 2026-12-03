@@ -6,8 +6,13 @@ is exactly "T1 plus the declared edits", so a fixture cannot drift from its desc
 
 from __future__ import annotations
 
+import argparse
+import re
+import sys
+import types
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, ClassVar
 
 import pytest
 from hypothesis import given
@@ -22,6 +27,7 @@ from tools.experiments import (
     exp7_filters,
 )
 from tools.experiments.common import (
+    DEFAULT_NETWORK_PREFIX,
     FIXTURES_DIR,
     Edit,
     ExperimentError,
@@ -33,9 +39,13 @@ from tools.experiments.common import (
     line_number_of,
     read_t1_configs,
     render_fixture,
+    run_main,
     summarise_trace,
     write_fixture,
 )
+
+EXIT_BAD_PREFIX = 2
+EXIT_SERVICE_ERROR = 3
 
 BASE = {"r1.cfg": "hostname r1\n!\ninterface Gi0/0\n ip address 192.0.2.1 255.255.255.0\n!\nend\n"}
 
@@ -322,3 +332,87 @@ def test_timing_summary() -> None:
 def test_matched_lines() -> None:
     rows: list[dict[str, object]] = [{"Action": "DENY", "Line_Content": "10 deny ip any any"}, {}]
     assert exp7_filters.matched_lines(rows) == [("DENY", "10 deny ip any any"), ("", "")]
+
+
+# ------------------------------------------------------------------ run_main network (issue #41)
+
+
+class _FakeError(Exception):
+    """Stands in for ``pybatfish.exception.BatfishException``."""
+
+
+class _FakeSession:
+    """A fake pybatfish ``Session`` that records the network calls."""
+
+    sessions: ClassVar[list[_FakeSession]] = []
+
+    def __init__(self, host: str, port: int) -> None:
+        self.calls: list[tuple[str, str]] = []
+        _FakeSession.sessions.append(self)
+
+    def set_network(self, name: str) -> str:
+        self.calls.append(("set", name))
+        return name
+
+    def delete_network(self, name: str) -> None:
+        self.calls.append(("delete", name))
+
+    def get_component_versions(self) -> dict[str, str]:
+        return {"Batfish": "fake"}
+
+
+@pytest.fixture
+def fake_pybatfish(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Replace the pybatfish modules that ``run_main`` imports with stand-ins."""
+    root = types.ModuleType("pybatfish")
+    root.__version__ = "fake"  # type: ignore[attr-defined]
+    exception = types.ModuleType("pybatfish.exception")
+    exception.BatfishException = _FakeError  # type: ignore[attr-defined]
+    session_module = types.ModuleType("pybatfish.client.session")
+    session_module.Session = _FakeSession  # type: ignore[attr-defined]
+    for name, module in (
+        ("pybatfish", root),
+        ("pybatfish.exception", exception),
+        ("pybatfish.client", types.ModuleType("pybatfish.client")),
+        ("pybatfish.client.session", session_module),
+    ):
+        monkeypatch.setitem(sys.modules, name, module)
+    monkeypatch.setattr(_FakeSession, "sessions", [])
+
+
+@pytest.mark.usefixtures("fake_pybatfish")
+def test_run_main_uses_a_unique_network_and_deletes_it() -> None:
+    seen: list[str] = []
+
+    def body(session: Any, args: argparse.Namespace) -> int:
+        seen.append(session.calls[-1][1])
+        return 0
+
+    assert run_main("test", body, []) == 0
+    assert run_main("test", body, []) == 0
+    first, second = seen
+    assert first != second
+    assert re.fullmatch(rf"{DEFAULT_NETWORK_PREFIX}-[0-9a-f]{{12}}", first)
+    for session, name in zip(_FakeSession.sessions, seen, strict=True):
+        assert session.calls == [("set", name), ("delete", name)]
+
+
+@pytest.mark.usefixtures("fake_pybatfish")
+def test_run_main_deletes_the_network_when_batfish_fails() -> None:
+    def body(session: Any, args: argparse.Namespace) -> int:
+        raise _FakeError("Status is UNINITIALIZED")
+
+    assert run_main("test", body, ["--network-prefix", "exp-it"]) == EXIT_SERVICE_ERROR
+    (session,) = _FakeSession.sessions
+    assert [call[0] for call in session.calls] == ["set", "delete"]
+    assert session.calls[0][1].startswith("exp-it-")
+
+
+@pytest.mark.usefixtures("fake_pybatfish")
+def test_run_main_rejects_a_bad_network_prefix() -> None:
+    def body(session: Any, args: argparse.Namespace) -> int:  # pragma: no cover - not reached
+        return 0
+
+    assert run_main("test", body, ["--network-prefix", "../x"]) == EXIT_BAD_PREFIX
+    (session,) = _FakeSession.sessions
+    assert session.calls == []
