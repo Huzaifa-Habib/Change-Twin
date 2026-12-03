@@ -1,0 +1,5 @@
+# Model files are never committed in Phase 1 (PHASE-1.md task 7). The real ml/model.joblib
+# and its SHA-256 arrive in Phase 4, in a reviewed pull request that changes this file.
+models/
+*.joblib
+*.joblib.sha256

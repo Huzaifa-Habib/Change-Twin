@@ -22,8 +22,8 @@ nox.options.sessions = ["verify"]
 
 ROOT = Path(__file__).parent
 PYTHON = "3.12"
-PYTHON_TARGETS = ("changetwin", "api")
-COVERAGE_GATES = (("changetwin", 90), ("api", 80))
+PYTHON_TARGETS = ("changetwin", "api", "ml")
+COVERAGE_GATES = (("changetwin", 90), ("ml", 90), ("api", 80))
 WEB_DIR = ROOT / "web"
 GOLDEN_DIR = "tests/golden"
 GOLDEN_CHANGE_LOG = "docs/golden-changes.md"
@@ -62,7 +62,7 @@ def lint(session: nox.Session) -> None:
 
 @nox.session(python=PYTHON)
 def typecheck(session: nox.Session) -> None:
-    """Run mypy in strict mode on ``changetwin/`` and ``api/``.
+    """Run mypy in strict mode on ``changetwin/``, ``api/`` and ``ml/``.
 
     Args:
         session: The running nox session.
@@ -75,7 +75,7 @@ def typecheck(session: nox.Session) -> None:
 def tests(session: nox.Session) -> None:
     """Run unit tests with branch coverage, then enforce one coverage threshold per package.
 
-    The thresholds are 90% for ``changetwin/`` and 80% for ``api/``. Each is a separate
+    The thresholds are 90% for ``changetwin/`` and ``ml/``, and 80% for ``api/``. Each is a separate
     ``coverage report --include`` call, so one package cannot hide the other. If a package has no
     measured data at all, ``coverage report`` exits with "No data to report" and the session fails.
 

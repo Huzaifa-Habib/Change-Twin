@@ -48,10 +48,10 @@ repos:
       # A mirrors-mypy hook would need its own copy of every dependency and could drift from the lock.
       - id: mypy
         name: mypy (strict, via uv)
-        entry: uv run --locked mypy changetwin api
+        entry: uv run --locked mypy changetwin api ml
         language: system
         types_or: [python, pyi]
-        files: '^(changetwin|api)/'
+        files: '^(changetwin|api|ml)/'
         pass_filenames: false
         require_serial: true
 

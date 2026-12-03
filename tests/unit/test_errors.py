@@ -3,9 +3,19 @@
 import pytest
 
 from changetwin import errors
-from changetwin.errors import ChangeTwinError, GoldenFileError, SchemaError, UploadRejectedError
+from changetwin.errors import (
+    ChangeTwinError,
+    FeatureRowError,
+    GoldenFileError,
+    LeakageError,
+    ModelIntegrityError,
+    SchemaError,
+    TrainingError,
+    UploadRejectedError,
+)
 
-SUBCLASSES = [SchemaError, GoldenFileError, UploadRejectedError]
+SUBCLASSES = [SchemaError, GoldenFileError, UploadRejectedError, TrainingError]
+TRAINING_SUBCLASSES = [FeatureRowError, LeakageError, ModelIntegrityError]
 
 
 @pytest.mark.parametrize("error_class", SUBCLASSES)
@@ -36,7 +46,35 @@ def test_subclasses_are_distinct() -> None:
 
 def test_public_names_match_all() -> None:
     assert sorted(errors.__all__) == sorted(
-        ["ChangeTwinError", "GoldenFileError", "SchemaError", "UploadRejectedError"]
+        [
+            "ChangeTwinError",
+            "FeatureRowError",
+            "GoldenFileError",
+            "LeakageError",
+            "ModelIntegrityError",
+            "SchemaError",
+            "TrainingError",
+            "UploadRejectedError",
+        ]
     )
     for name in errors.__all__:
         assert getattr(errors, name).__doc__
+
+
+@pytest.mark.parametrize("error_class", TRAINING_SUBCLASSES)
+def test_training_subclasses_derive_from_training_error(error_class: type[TrainingError]) -> None:
+    assert issubclass(error_class, TrainingError)
+    assert issubclass(error_class, ChangeTwinError)
+    with pytest.raises(TrainingError, match="held-out row SYN-A-3"):
+        raise error_class("held-out row SYN-A-3")
+
+
+def test_training_subclasses_are_distinct_and_not_other_errors() -> None:
+    assert len(set(TRAINING_SUBCLASSES)) == len(TRAINING_SUBCLASSES)
+    for first in TRAINING_SUBCLASSES:
+        for other in [SchemaError, GoldenFileError, UploadRejectedError]:
+            assert not issubclass(first, other)
+        for second in TRAINING_SUBCLASSES:
+            if first is not second:
+                assert not issubclass(first, second)
+    assert not issubclass(TrainingError, FeatureRowError)

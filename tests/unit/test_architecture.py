@@ -7,6 +7,10 @@ The rules are data, so later phases extend them by adding rows, not code:
   ``changetwin/batfish_client.py`` is the expected first entry for ``pybatfish``).
 - :data:`ALLOWED_IMPORTS_ONLY`: a file may import only the listed modules plus the standard library.
 - :data:`BANNED_CALLS`: calls that must never appear in the listed packages.
+- :data:`FORBIDDEN_PATH_SEGMENTS`: folder names a package must not name in a string literal (so
+  ``ml/`` cannot open ``cases/``, where case specs and, from Phase 4, label sheets live).
+- :data:`JOBLIB_LOAD_ALLOWED`: the only files that may call ``joblib.load`` (it unpickles); each
+  must check the model's SHA-256 first (CLAUDE.md, security rules).
 
 Each checker also runs on small bad snippets, so a broken checker cannot pass silently.
 """
@@ -14,6 +18,7 @@ Each checker also runs on small bad snippets, so a broken checker cannot pass si
 from __future__ import annotations
 
 import ast
+import re
 import sys
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -25,6 +30,7 @@ ROOT = Path(__file__).parents[2]
 
 IMPORT_BOUNDARIES: dict[str, frozenset[str]] = {
     "changetwin": frozenset({"api", "web", "tools", "pybatfish"}),
+    "ml": frozenset({"api", "web", "tools", "pybatfish"}),
 }
 """Package folder -> top-level modules it must not import."""
 
@@ -38,8 +44,18 @@ ALLOWED_IMPORTS_ONLY: dict[str, frozenset[str]] = {
 }
 """File -> the only non-standard-library modules it may import."""
 
-SCANNED_PACKAGES: tuple[str, ...] = ("changetwin", "api")
+SCANNED_PACKAGES: tuple[str, ...] = ("changetwin", "api", "ml")
 """Packages checked for banned calls."""
+
+FORBIDDEN_PATH_SEGMENTS: dict[str, frozenset[str]] = {
+    "ml": frozenset({"cases"}),
+}
+"""Package folder -> path segments its string literals must not contain (docstrings aside)."""
+
+JOBLIB_LOAD_ALLOWED: frozenset[str] = frozenset({"ml/train.py"})
+"""Files that may call ``joblib.load``; ``changetwin/ranking.py`` joins in Phase 4."""
+
+PATH_SEPARATORS = re.compile(r"[/\\]")
 
 
 @dataclass(frozen=True)
@@ -164,6 +180,53 @@ def banned_call_findings(source: str, file: str) -> list[Finding]:
     return findings
 
 
+def _docstring_ids(tree: ast.AST) -> set[int]:
+    """Return the ids of the docstring constants of the module, its classes and functions."""
+    ids: set[int] = set()
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef)
+            and node.body
+            and isinstance(node.body[0], ast.Expr)
+            and isinstance(node.body[0].value, ast.Constant)
+            and isinstance(node.body[0].value.value, str)
+        ):
+            ids.add(id(node.body[0].value))
+    return ids
+
+
+def forbidden_path_findings(source: str, file: str, segments: frozenset[str]) -> list[Finding]:
+    tree = ast.parse(source)
+    docstrings = _docstring_ids(tree)
+    findings = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if id(node) in docstrings:
+                continue
+            parts = {part.strip() for part in PATH_SEPARATORS.split(node.value)}
+            findings.extend(
+                Finding(file, node.lineno, f"names the '{segment}' folder")
+                for segment in sorted(parts & segments)
+            )
+    return findings
+
+
+def joblib_load_findings(source: str, file: str) -> list[Finding]:
+    if file in JOBLIB_LOAD_ALLOWED:
+        return []
+    findings = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call) and _dotted(node.func) == "joblib.load":
+            findings.append(Finding(file, node.lineno, "calls joblib.load outside allowed files"))
+        elif isinstance(node, ast.ImportFrom) and node.module == "joblib":
+            findings.extend(
+                Finding(file, node.lineno, "imports joblib.load outside the allowed files")
+                for alias in node.names
+                if alias.name in {"load", "*"}
+            )
+    return findings
+
+
 def python_files(package: str) -> list[Path]:
     return sorted((ROOT / package).rglob("*.py"))
 
@@ -208,10 +271,36 @@ def test_no_banned_calls(package: str) -> None:
     assert not findings, "\n".join(map(str, findings))
 
 
+@pytest.mark.parametrize("package", sorted(FORBIDDEN_PATH_SEGMENTS))
+def test_no_forbidden_paths(package: str) -> None:
+    files = python_files(package)
+    assert files, f"{package}/ has no Python files"
+    findings = [
+        finding
+        for path in files
+        for finding in forbidden_path_findings(
+            path.read_text(encoding="utf-8"), rel(path), FORBIDDEN_PATH_SEGMENTS[package]
+        )
+    ]
+    assert not findings, "\n".join(map(str, findings))
+
+
+@pytest.mark.parametrize("package", SCANNED_PACKAGES)
+def test_joblib_load_only_in_allowed_files(package: str) -> None:
+    findings = [
+        finding
+        for path in python_files(package)
+        for finding in joblib_load_findings(path.read_text(encoding="utf-8"), rel(path))
+    ]
+    assert not findings, "\n".join(map(str, findings))
+
+
 def test_exception_lists_name_real_files() -> None:
     for module, files in IMPORT_EXCEPTIONS.items():
         for file in files:
             assert (ROOT / file).is_file(), f"exception for {module} names a missing file: {file}"
+    for file in JOBLIB_LOAD_ALLOWED:
+        assert (ROOT / file).is_file(), f"JOBLIB_LOAD_ALLOWED names a missing file: {file}"
 
 
 # ---------------------------------------------------------------- the checkers themselves
@@ -231,6 +320,74 @@ def test_exception_lists_name_real_files() -> None:
 )
 def test_import_boundary_checker_catches(snippet: str) -> None:
     assert import_boundary_findings(snippet, "changetwin/x.py", "changetwin")
+
+
+@pytest.mark.parametrize(
+    "snippet",
+    [
+        "import api",
+        "from tools.export_schemas import main",
+        "import web",
+        "from pybatfish.client.session import Session",
+    ],
+)
+def test_import_boundary_checker_catches_ml(snippet: str) -> None:
+    assert import_boundary_findings(snippet, "ml/x.py", "ml")
+
+
+def test_import_boundary_checker_lets_ml_use_changetwin() -> None:
+    snippet = "from changetwin.schema import Priority\nimport sklearn"
+    assert not import_boundary_findings(snippet, "ml/x.py", "ml")
+
+
+@pytest.mark.parametrize(
+    "snippet",
+    [
+        "Path('cases')",
+        "ROOT / 'cases' / 'demo'",
+        "open('cases/demo/case1/case.yaml')",
+        r"Path('..\\cases\\T1')",
+        "x = f'{root}/cases/{group}'",
+        "def f():\n    '''Docstring.'''\n    return Path('cases/T1')",
+    ],
+)
+def test_forbidden_path_checker_catches(snippet: str) -> None:
+    assert forbidden_path_findings(snippet, "ml/x.py", frozenset({"cases"}))
+
+
+@pytest.mark.parametrize(
+    "snippet",
+    [
+        "'''Never reads cases/ (module docstring).'''",
+        "def f():\n    '''Never writes under cases/.'''",
+        "class C:\n    '''Rows are not cases/.'''",
+        "logger.info('test cases are fine as words')",
+        "Path('showcases/x')",
+        "Path('ml/models')",
+    ],
+)
+def test_forbidden_path_checker_allows(snippet: str) -> None:
+    assert not forbidden_path_findings(snippet, "ml/x.py", frozenset({"cases"}))
+
+
+@pytest.mark.parametrize(
+    "snippet",
+    ["joblib.load(path)", "from joblib import load", "from joblib import *"],
+)
+def test_joblib_load_checker_catches(snippet: str) -> None:
+    assert joblib_load_findings(snippet, "changetwin/x.py")
+
+
+@pytest.mark.parametrize(
+    ("snippet", "file"),
+    [
+        ("joblib.load(path)", "ml/train.py"),
+        ("joblib.dump(model, path)", "ml/x.py"),
+        ("from joblib import dump", "ml/x.py"),
+    ],
+)
+def test_joblib_load_checker_allows(snippet: str, file: str) -> None:
+    assert not joblib_load_findings(snippet, file)
 
 
 def test_import_boundary_checker_honours_exceptions(monkeypatch: pytest.MonkeyPatch) -> None:
