@@ -171,3 +171,19 @@ To run the tests exactly as CI does: `HYPOTHESIS_PROFILE=ci nox -s tests` (Power
   commit `.env` or any secret.
 - **AI use:** every merged pull request gets one line in `docs/ai_usage.md` (date, PR, what was generated,
   who reviewed it).
+
+## Shared workspace rules
+
+Several people and team agents work on one machine at the same time, each in their own git worktree, and they
+share one local Batfish. In Phase 1 round 1 the verify logs of three agents ended up mixed in one file, and a
+wrong study pack was committed from a shared scratch file. These rules prevent that:
+
+- **Unique log and scratch names.** Write logs and scratch files only under names that start with who you are
+  (member or agent) and the task, for example `E:/dev-cache/owais-m1-t3-network-verify.log`. Never use a shared
+  name such as `verify.log` or `scratch.md`.
+- **No bare `git stash`.** The stash stack is shared by every worktree of the repository, so `git stash pop`
+  can apply someone else's changes. Save unfinished work with a WIP commit on your own branch instead.
+- **No rebase of a pushed branch, no force-push.** The repository ruleset blocks force-push on every branch.
+  Bring a branch up to date with `git merge origin/main`.
+- **Unique Batfish network names.** When you use the shared local Batfish, give every run its own network name
+  (for example `<member>-<task>-<run>`), so two runs never overwrite each other's snapshots.
