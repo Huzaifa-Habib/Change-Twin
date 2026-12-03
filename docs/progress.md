@@ -1,8 +1,8 @@
 # ChangeTwin progress
 
 **Current phase:** 1 (Lab networks & proof), plan approved 1 Dec 2026, in progress
-**Active:** round 1: tasks 1 (T1 rules and T2 network, #36), 2 (T3 network, #37), 3 (Batfish experiments, #42) and 8 (report mock-up, #38) merged; in review: task 7 Jahanzaib (jahanzaib-m4, #39) · task 9 Huzaifa (huzaifa-m5, #35); in progress: Hasan (hasan-m2-m3) task 4 (baseline rule check) and issues #40 and #41
-**Last updated:** 3 Dec 2026
+**Active:** tasks 1, 2, 3, 7 and 8 merged (#36, #37, #42, #39, #38); in review: task 9 Huzaifa (huzaifa-m5, #35, waits for issue #40); in progress: Hasan (hasan-m2-m3) issues #41 and #40, then task 4 (baseline rule check). Master tracker: `docs/TRACKER.md`.
+**Last updated:** 4 Dec 2026
 
 | Phase | Status | Tag | Evidence |
 |---|---|---|---|
