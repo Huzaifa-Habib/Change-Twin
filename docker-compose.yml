@@ -2,9 +2,12 @@
 # Every setting below was tested on 30 Nov 2026; the results and errors are in docs/batfish_notes.md.
 services:
   batfish:
-    # batfish/allinone, multi-arch index digest taken from `docker buildx imagetools inspect`
-    # (Batfish 2026.08.27.3685, paired with pybatfish 2026.9.17.3748).
-    image: batfish/allinone@sha256:54cb0ed94fd9a3c1ca0985f73e5be479e955cee9b9f6a6799b66be3364fd8e5c
+    # batfish/allinone TEST build `test-2026.12.02.3951` (Batfish 2026.12.02.3951), multi-arch index
+    # digest checked with `docker buildx imagetools inspect` on 4 Dec 2026. Used instead of the last
+    # official release (2026.08.27.3685, sha256:54cb0ed9...) because that image fails the Trivy gate
+    # (PR #35, issue #40). Client: pybatfish 2026.9.17.3748 (newest on PyPI). Move back to the next
+    # official release when one is published. Details: docs/batfish_notes.md.
+    image: batfish/allinone@sha256:a399e6dbb7cc91c020d0cd1dd0b04cb4e7fdb948643fd477b1fd95cfe67e159b
     # The image's ENTRYPOINT is ./wrapper.sh (Cmd is null); it starts Batfish AND a Jupyter server.
     # We replace the entrypoint (a `command:` would only be passed to wrapper.sh as arguments) to
     # run only the Batfish service, with the same java line as wrapper.sh, without the bundled

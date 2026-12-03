@@ -759,3 +759,77 @@ exp7-permit-log-cookie searchFilters permit guest->payroll: rows=0 []
    `testFilters` names `10 deny ...`, and `searchFilters` finds nothing, because the line was dropped. A
    root-cause or verified-fix step (ADR 0006) must therefore run **only after the gate has passed the rule**.
    If it ran without the gate, it would "explain" a network that does not contain the change.
+
+## Batfish test build `test-2026.12.02.3951` (issue #40, 4 Dec 2026)
+
+**Why a test build.** The Trivy image-scan gate added in PR #35 (fixable HIGH and CRITICAL fail the job) fails
+on the last official release, `batfish/allinone@sha256:54cb0ed9…` (Batfish 2026.08.27.3685), with 1,290
+findings (issue #40). No newer official release existed on 4 Dec 2026. The lead chose on 2 Dec 2026 to try the
+Batfish test build. `docker-compose.yml` now pins it. **Plan:** move back to the next official
+`batfish/allinone` release when one is published, re-running this section's checks on it. The pin in
+"Pinned versions (checked 30 Nov 2026)" above is the record of that date and is left as it was.
+
+| Item | Value | How it was obtained (4 Dec 2026) |
+|---|---|---|
+| Image (OCI index digest) | `batfish/allinone@sha256:a399e6dbb7cc91c020d0cd1dd0b04cb4e7fdb948643fd477b1fd95cfe67e159b` | `docker pull batfish/allinone:test-2026.12.02.3951` (`Digest: sha256:a399e6db…`) and `docker buildx imagetools inspect batfish/allinone:test-2026.12.02.3951` |
+| linux/amd64 manifest | `sha256:2898e4e43d79584fc5be7814c76a38255c63d200e3834a4d790b836b937070af` | same `imagetools inspect` output |
+| linux/arm64 manifest | `sha256:1d04725c2e9b30ec84a6efaa9f9939c8047b7d80a6c2d0920e2cad17d8437dd7` | same |
+| Image created | `2026-12-02T13:01:50.975615803Z` | `docker image inspect --format '{{.Created}}'` |
+| Labels | `org.batfish.batfish-version=2026.12.02.3951`, `org.batfish.batfish-tag=f49383f`, `org.batfish.pybatfish-tag=b289ed2`, base `ubuntu 26.04` | `docker image inspect --format '{{json .Config.Labels}}'` |
+| Java in the image | `openjdk version "25.0.5.1" 2026-11-17` | `java -version` inside the image |
+| Python in the image | `Python 3.14.4` at `/opt/venv/bin/python3` (used by the healthcheck) | `which python3; python3 --version` inside the image |
+| pybatfish bundled in the image | `2026.12.2.3951` (not published on PyPI) | `pip show pybatfish` inside the image |
+| pybatfish bundled in the old image | `2026.8.27.3685` | `pip show pybatfish` inside `sha256:54cb0ed9…` |
+| pybatfish on PyPI | newest `2026.9.17.3748`; last five releases `2024.7.10.1530, 2024.7.22.1569, 2025.7.7.2423, 2026.8.19.3660, 2026.9.17.3748` | `https://pypi.org/pypi/pybatfish/json` |
+
+**pybatfish pairing.** The client stays `pybatfish==2026.9.17.3748`, the newest release on PyPI, so `uv.lock`
+does not change. The image's own client, `2026.12.2.3951`, is built from the same test commit but is not on PyPI,
+so uv cannot pin it. With the old image the client (`2026.9.17.3748`) was also newer than the service
+(`2026.08.27.3685`), so a client and service from different builds is not new. Whether this pair works is
+decided by `nox -s integration` on the new image (see "Not yet run" below).
+
+**Compose settings still fit.** `wrapper.sh` in the new image starts Batfish with exactly the java line that
+`docker-compose.yml` uses as its `entrypoint` (`-XX:-UseCompressedOops -XX:+UseContainerSupport
+-XX:MaxRAMPercentage=80 -Dlog4j.configurationFile=log4j2.yaml -cp allinone-bundle.jar org.batfish.allinone.Main
+-runclient false -loglevel warn -coordinatorargs "-templatedirs questions -containerslocation /data/containers"`).
+`id ubuntu` gives `uid=1000(ubuntu) gid=1000(ubuntu)`, so `user: "1000:1000"` is unchanged. `Entrypoint` is
+`["./wrapper.sh"]`, `Cmd` is `null`, `HOME=/data`, as before.
+
+**Trivy gate, run locally.** Trivy 0.76.2 Windows release (`trivy_0.76.2_windows-64bit.zip`, checked with
+`sha256sum --check` against the release's `trivy_0.76.2_checksums.txt`: `trivy_0.76.2_windows-64bit.zip: OK`),
+with the flags of the PR #35 `image-scan` job:
+`trivy image --image-src remote --platform linux/amd64 --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL
+--exit-code 1 --no-progress --timeout 20m batfish/allinone@sha256:a399e6db…`. Exit code 1. Every target row
+in the report summary is `0` except one:
+```
+Python (python-pkg)
+===================
+Total: 1 (HIGH: 1, CRITICAL: 0)
+
+┌────────────┬────────────────┬──────────┬────────┬───────────────────┬───────────────┬────────────────────────────────────────────────────────┐
+│  Library   │ Vulnerability  │ Severity │ Status │ Installed Version │ Fixed Version │                         Title                          │
+├────────────┼────────────────┼──────────┼────────┼───────────────────┼───────────────┼────────────────────────────────────────────────────────┤
+│ setuptools │ CVE-2025-47273 │ HIGH     │ fixed  │ 70.3.0            │ 78.1.1        │ setuptools: Path Traversal Vulnerability in setuptools │
+│            │                │          │        │                   │               │ PackageIndex                                           │
+│            │                │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2025-47273             │
+└────────────┴────────────────┴──────────┴────────┴───────────────────┴───────────────┴────────────────────────────────────────────────────────┘
+```
+The run also printed
+`WARN Third-party SBOM may lead to inaccurate vulnerability detection`.
+
+**Where that finding comes from.** The same scan with `--format json` gives
+`PkgID setuptools@70.3.0`, `PURL pkg:pypi/setuptools@70.3.0`, `PkgPath None` (no file path), layer
+`sha256:cee5e396…`. Inside the image, the only file that names `setuptools@70.3.0` is
+`/opt/venv/lib/python3.14/site-packages/pip/_vendor/bom.cdx.json`, the CycloneDX SBOM shipped with pip 26.3
+(`pip 26.3 from /opt/venv/lib/python3.14/site-packages/pip (python 3.14)`). pip vendors only `pkg_resources`
+from setuptools (`pip/_vendor/pkg_resources/` holds `LICENSE`, `__init__.py`). The installed setuptools is
+`84.2.1`, there is a `/usr/share/python-wheels/setuptools-78.1.1-py3-none-any.whl`, and `find / -xdev -name
+package_index.py` finds nothing. CVE-2025-47273 is titled "Path Traversal Vulnerability in setuptools
+PackageIndex". This is input for the `.trivyignore` entry that PR #35 plans (owner Huzaifa, reviewed by the
+lead); it is not a decision.
+
+**Not yet run (4 Dec 2026).** `nox -s integration` (T1, T2, T3, smoke, experiments) and the `tools/experiments`
+re-run on this image. The local Batfish on `127.0.0.1:9996` is shared by all agents and was still running the
+old image; replacing it needs the lead's approval, and a second Batfish on another port did not fit in memory
+(0.48 GB free on the host; the running Batfish used 2.145 GiB of the 3.772 GiB Docker VM). The results will be
+added here, quoted unedited, with any conclusion of "Phase 1 experiments" that changes.
