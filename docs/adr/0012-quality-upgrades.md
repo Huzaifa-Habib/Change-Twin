@@ -13,8 +13,9 @@ This ADR records **planned work**. Nothing in it is built yet, and no item start
 ## Context
 On 2 Dec 2026 the user asked for five quality upgrades, each placed in a later phase:
 
-1. An ablation study of the coverage gate (Phase 5). On 3 Dec 2026 the lead extended it to C4 and to
-   the no-gate baseline, with unnecessary UNKNOWN and a McNemar test per variant.
+1. An ablation study of the coverage gate (Phase 5). On 3 Dec 2026 the lead delegated the design to the
+   coordinator, which extended it to C4 and the no-gate baseline, with unnecessary UNKNOWN and a McNemar test
+   per variant.
 2. A root-cause line for every FAIL, in `result.json` and the report (Phases 2 and 3).
 3. A fix hint for every UNKNOWN (Phase 3).
 4. The 150 cases published as a documented benchmark, plus a catalogue of IOS commands that Batfish flags,
@@ -63,8 +64,9 @@ service. So this ADR is not a scope extension, and the scope-lock line in CLAUDE
 ## Decision
 
 ### 1. Ablation of the coverage gate checks (Phase 5)
-The variant list was decided by the lead (Huzaifa) on 3 Dec 2026: the request named C1, C2 and C3, and the
-open question "include C4?" was answered yes, together with two more measures per variant.
+The request named C1, C2 and C3. On 3 Dec 2026 the lead (Huzaifa) delegated the open question "include C4?"
+to the coordinator ("decision is on you, what is best for the project"); the coordinator chose to include C4
+and the no-gate baseline, together with two more measures per variant, for the reasons below.
 
 We will report one ablation table on the 150 cases (target rule only, ADR 0008 definitions), run on the frozen
 engine, with six variants:
