@@ -111,6 +111,13 @@ description: Permit Guest to Payroll in GUEST_IN; core.cfg left out
 **Case folder:** `old/configs/*.cfg`, `new/configs/*.cfg`, `inventory_old.json`, `inventory_new.json`,
 `rules.yaml`, `case.yaml`.
 
+**`change_type` of a user upload (issue #5, decided by the lead on 3 Dec 2026; built in Phase 2).** An upload
+has no `case.yaml`, so `change_type` is derived from the old/new diff by config block (section 6): a changed ACL
+block gives `ACL`, a changed routing block (`router …`, `ip route …`) gives `ROUTE`, and changes to both give
+`MIXED` (ADR 0004; ML maps `MIXED` to `change_acl` = 1, `ml/features.md`). An upload whose diff touches neither
+ACL nor routing blocks is out of scope and is **rejected at the input boundary** with a helpful error message; no
+new `change_type` value is added.
+
 **result.json** (one file per case per workflow)
 ```json
 {"case_id": "T1-INC-DEV-01", "workflow": "changetwin", "git_commit": "a1b2c3d",
@@ -126,6 +133,18 @@ description: Permit Guest to Payroll in GUEST_IN; core.cfg left out
    "priority": null}]}
 ```
 Warning item: `{file, line, text, block, device}`. The values above illustrate the format only.
+
+**Planned fields (not yet in `changetwin/schema.py` or `docs/schemas/`).** Each `rules[*]` entry will gain two
+fields, each set only in the `changetwin` workflow and null everywhere else:
+- `root_cause` (FAIL only): the failing flow, its old and new path, and the changed config line that the
+  Batfish trace matched (`responsible`: device, file, block, old and new line number, line text), or the reason
+  no line was found; plus the advice-only fix of ADR 0006. Defined in ADR 0006; ADR 0012 makes it required on
+  every FAIL. Schema change in Phase 2.
+- `fix_hint` (UNKNOWN only): what input to supply, in words: the missing device and the file it needs (C1),
+  both ends of the missing link (C2), or the file, line, block and text of each unparsed related line (C3).
+  It is never a config edit and never changes the verdict. Defined in ADR 0012. Schema change in Phase 3.
+
+Both are changes to the format that all four members approved in Phase 0, so each needs the same review.
 
 ## 5. Modules
 | Module | Package files | Owner |
