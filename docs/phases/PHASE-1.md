@@ -117,7 +117,7 @@ works before the engine is written. By the end:
 - **Tests:** unit tests for the masking (Hypothesis on random config text) and the hash manifest; an integration
   test regenerates case 1's evidence and compares it with the saved copy, ignoring volatile fields.
 
-### 7. [ ] Rubric examples and a training dry run
+### 7. [x] Rubric examples and a training dry run (done by jahanzaib-m4, review: Jahanzaib; merged in #39)
 - **Owner:** Jahanzaib (`jahanzaib-m4`) · **Branch:** `m4/train-dry-run` · **Depends on:** nothing
 - **Files:**
   - `ml/rubric.md`: abstract worked examples only, with **no labels for any case**.

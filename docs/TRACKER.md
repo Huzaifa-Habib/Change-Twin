@@ -13,25 +13,25 @@ decision or new item.
   rows and supervisor records are done by people.
 - Dates are real dates. "Days left" is counted from the "Last updated" date.
 
-**Last updated:** 3 Dec 2026 · **Current phase:** 1 (Lab networks & proof) · **Next tag:** `v0.1-labs`
+**Last updated:** 4 Dec 2026 · **Current phase:** 1 (Lab networks & proof) · **Next tag:** `v0.1-labs`
 
 ## 1. Countdown
 
 | Milestone | Date | Days left |
 |---|---|---|
-| Objective 1 (Phase 1 closed) | 31 Jan 2027 | 59 |
-| Objective 2 (pilot, Phase 3 closed) | 31 Mar 2027 | 118 |
-| Objective 3 (150 cases + ML, Phase 4 closed) | 30 Apr 2027 | 148 |
-| Engine freeze | 31 May 2027 | 179 |
-| **Production-ready release `v1.0` (Phase 5 closed)** | **15 Jun 2027** | **194** |
-| Report & defence (Phase 6) | 30 Jun 2027 (department dates may move it) | 209 |
+| Objective 1 (Phase 1 closed) | 31 Jan 2027 | 58 |
+| Objective 2 (pilot, Phase 3 closed) | 31 Mar 2027 | 117 |
+| Objective 3 (150 cases + ML, Phase 4 closed) | 30 Apr 2027 | 147 |
+| Engine freeze | 31 May 2027 | 178 |
+| **Production-ready release `v1.0` (Phase 5 closed)** | **15 Jun 2027** | **193** |
+| Report & defence (Phase 6) | 30 Jun 2027 (department dates may move it) | 208 |
 
 ## 2. Phases at a glance
 
 | Phase | Window | Tag | Status | Tasks done |
 |---|---|---|---|---|
 | 0 Setup & foundations | to 7 Dec 2026 | `v0.0-foundation` | ✅ closed 1 Dec 2026 (#31) | 9 / 9 |
-| 1 Lab networks & proof | to 31 Jan 2027 | `v0.1-labs` | 🔄 in progress (started 1 Dec, ahead of the 8 Dec window) | 4 / 9 |
+| 1 Lab networks & proof | to 31 Jan 2027 | `v0.1-labs` | 🔄 in progress (started 1 Dec, ahead of the 8 Dec window) | 5 / 9 |
 | 2 Core engine M1–M3 | 1 Feb – 10 Mar 2027 | `v0.3-engine` | ⏳ not started | 0 |
 | 3 Product & pilot | 1 – 31 Mar 2027 | `v0.5-pilot` | ⏳ not started | 0 |
 | 4 150 cases & ML | 15 Mar – 30 Apr 2027 | `v0.9-dataset` | ⏳ not started | 0 |
@@ -65,7 +65,7 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | 4 | Baseline rule check (T1–T3, R1–R6) | Hasan | 🔄 | `m2/baseline-check` | |
 | 5 | Demo cases 1–5 (expected verdicts confirmed by a member) | Owais builds, Hasan runs | ⏳ needs 3 ✅ and 4 | `m1/demo-cases` | |
 | 6 | Evidence tool and demo evidence | Hasan | ⏳ needs 5 | `m2/evidence` | |
-| 7 | Rubric examples and training dry run | Jahanzaib | 🔍 approved by the lead; errors move being finished | #39 | |
+| 7 | Rubric examples and training dry run | Jahanzaib | ✅ | #39 | 4 Dec 2026 |
 | 8 | Report-page mock-up and supervisor pack | Huzaifa | ✅ | #38 | 2 Dec 2026 |
 | 9 | Supply-chain checks (Trivy, SBOMs, Scorecard) | Huzaifa | ⛔ image scan waits for #40 | #35 | |
 
@@ -78,7 +78,7 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | Baseline check: all six rules hold in every network | ⏳ task 4 |
 | Demo cases 1, 2, 5 real saved outputs; 3, 4 recorded as they behaved | ⏳ tasks 5–6 |
 | 🔔 Supervisor has seen the evidence (recorded by the lead) | ⏳ human gate |
-| Prompt 8 pack for every merged PR | ✅ so far (#36, #37, #38, #42 have packs) |
+| Prompt 8 pack for every merged PR | ✅ so far (#36–#39, #42–#44 have packs; #45 is a records PR) |
 | `nox -s verify` + `nox -s integration` green; CI green on main | ⏳ at close |
 | CHANGELOG, progress, tag `v0.1-labs` proposed and confirmed | ⏳ at close |
 
@@ -86,21 +86,24 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 
 | Item | Owner | Status | Where |
 |---|---|---|---|
-| Records of merged PRs + agent workspace rules | Huzaifa | 🔍 | #43 |
-| Quality upgrades plan (ADR 0012) | Huzaifa | 🔄 | `m5/quality-upgrades` |
+| Records of merged PRs + agent workspace rules | Huzaifa | ✅ 4 Dec 2026 | #43 |
+| Quality upgrades plan (ADR 0012) | Huzaifa | ✅ 4 Dec 2026 | #44 |
+| This tracker | Huzaifa | ✅ 4 Dec 2026 | #45 |
+| Records for #39, #43, #44, #45 | Huzaifa | 🔍 | `m5/records-2` |
 | Unique Batfish network name per run | Hasan | 🔄 | issue #41, `m2/unique-batfish-network` |
 | Batfish test-build image (clears the Trivy gate) | Hasan | ⏳ after #41 | issue #40 |
-| This tracker | Huzaifa | 🔍 | `m5/master-tracker` |
+| Flaky axe test (5 s timeout under load, seen 3 Dec) | Huzaifa | ⏳ after Hasan's runs (memory) | `m5/axe-test-timeout` |
 
 ## 6. Open issues
 
 | Issue | What | Owner | Planned in |
 |---|---|---|---|
 | #5 | Derive `change_type` from the diff for uploads; reject uploads touching neither ACL nor routing (decided 3 Dec) | Owais | Phase 2 |
-| #11 | `ml/features.md` decisions from #5–#7 | Jahanzaib | closes with #39 |
-| #29 | ADR 0009 wording: (2) now; (1) the base value, confirmed by experiment once scikit-learn is in (#39) | Huzaifa | Phase 1, after #39 |
+| #29 | ADR 0009 wording: (2) now; (1) the base value, confirmed by experiment (scikit-learn is in since #39) | Huzaifa | Phase 1 (unblocked) |
 | #40 | Batfish test build `test-2026.12.02.3951` | Hasan | Phase 1 (now) |
 | #41 | Unique Batfish network names | Hasan | Phase 1 (now) |
+
+Closed: #6, #7 (Phase 0); #11 (closed by #39, 4 Dec 2026).
 
 Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by ADR 0005; revisit in Phase 2.
 
@@ -128,11 +131,14 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 | 1 Dec 2026 | T4 evaluation-only stress network | lead | ADR 0011, #34 |
 | 2 Dec 2026 | Trivy gate: try the Batfish test build, not a mass ignore list | lead | issue #40 |
 | 2 Dec 2026 | Fix every issue as it appears; never carry it forward | lead | this tracker |
-| 2 Dec 2026 | Quality upgrades 1–5 within approved scope, recorded in ADR 0012 (ADR 0005 is ESLint) | lead | `m5/quality-upgrades` |
+| 2 Dec 2026 | Quality upgrades 1–5 within approved scope, recorded in ADR 0012 (ADR 0005 is ESLint) | lead | #44 |
 | 2 Dec 2026 | No force-push anywhere (repository rule); branches are updated by merging main | repo rule | #43 |
 | 3 Dec 2026 | Uploads touching neither ACL nor routing are rejected | lead | issue #5 |
-| 3 Dec 2026 | Ablation: full gate, −C1, −C2, −C3, −C4 (= `any_warning`), no gate (= `batfish_only`); false PASS, unnecessary UNKNOWN and McNemar per variant | lead (delegated) | ADR 0012 |
-| 3 Dec 2026 | Master tracker kept in `docs/TRACKER.md`, updated with every change | lead | this file |
+| 3 Dec 2026 | Ablation: full gate, −C1, −C2, −C3, −C4 (= `any_warning`), no gate (= `batfish_only`); false PASS, unnecessary UNKNOWN and McNemar per variant | coordinator, delegated by the lead | ADR 0012 (#44) |
+| 4 Dec 2026 | An upload changing both ACL and routing blocks is `MIXED` (already ADR 0004; corrected in #44 where it was listed as open) | ADR 0004 | #44 |
+| 3 Dec 2026 | Master tracker kept in `docs/TRACKER.md`, updated with every change | lead | #45 |
+| 3 Dec 2026 | Merge #39 after the errors move (CLAUDE.md: exceptions in `changetwin/errors.py`) | lead | #39 |
+| 4 Dec 2026 | Merge the records PRs #43, #44, #45 | lead | this file |
 
 ## 9. Added scope (all within the approved proposal)
 
@@ -144,7 +150,7 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 | Path view and explained ranking | 2, 3, 4 | ADR 0009 |
 | Supply-chain checks | 1 | ADR 0010 |
 | T4 stress network (evaluation only) | 4, 5 | ADR 0011 |
-| Quality upgrades: ablation, root-cause line, fix hint for UNKNOWN, benchmark + command catalogue, timing + exit codes | 2–5 | ADR 0012 (in review) |
+| Quality upgrades: ablation, root-cause line, fix hint for UNKNOWN, benchmark + command catalogue, timing + exit codes | 2–5 | ADR 0012 (#44) |
 
 ## 10. Later phases: what remains
 
@@ -161,5 +167,7 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 | Batfish image carries fixable HIGH/CRITICAL CVEs | test build (#40); return to the next official release | 🔄 |
 | Parallel runs collide on one Batfish | unique network names (#41) | 🔄 |
 | Agents clashing on shared scratch files or the git stash | workspace rules in every agent file (#43) | 🔍 |
+| Flaky axe test under machine load | measured per-test timeout, no weakened assertion | ⏳ |
+| Low memory when several nox runs overlap | one heavy run at a time | ✅ in practice |
 | Drive or usage-limit interruptions | worktree state checked on resume; agents relaunched with exact state | ✅ in practice |
-| Phase 1 tag name differs between `PHASES.md` (`v0.1-evidence`) and `PHASE-1.md` (`v0.1-labs`) | aligned to `v0.1-labs` in the ADR 0012 PR | 🔄 |
+| Phase 1 tag name differs between `PHASES.md` (`v0.1-evidence`) and `PHASE-1.md` (`v0.1-labs`) | aligned to `v0.1-labs` | ✅ #44 |

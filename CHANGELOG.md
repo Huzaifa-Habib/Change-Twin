@@ -37,8 +37,19 @@ All notable changes to ChangeTwin are listed here. The format follows
   force-push, and a unique Batfish network name per run.
 - `docs/ai_usage.md` rows for #33, #34, #36, #37, #38 and #42, and the Prompt 8 pack for #43
   (`docs/study/prompt8/PR-43.md`).
+- Severity rubric worked examples (no levels for any case) and a `ml/train.py` dry run on seeded synthetic rows:
+  leave-one-topology-out folds, macro-F1 against the rule-based baseline, and the model's SHA-256 checked before
+  `joblib.load` (Phase 1, task 7, #39). The training errors live in `changetwin/errors.py`; `ml/features.md`
+  records the decisions from issues #5–#7 (closes #11).
+- ADR 0012, quality upgrades within approved scope (planned work, nothing built yet, #44): an ablation of the
+  coverage gate (full, −C1, −C2, −C3, −C4, no gate), a root-cause line for every FAIL, a fix hint for every
+  UNKNOWN, the 150 cases as a documented benchmark with a catalogue of IOS commands Batfish flags, per-case timing
+  and CLI exit codes. `docs/PHASES.md` and `docs/PROJECT_SPEC.md` updated, including the issue #5 upload rule.
+- `docs/TRACKER.md`, the master project tracker (#45).
+- `docs/ai_usage.md` rows for #39, #43, #44 and #45.
 
 ### Changed
+- `docs/PHASES.md`: the Phase 1 tag is `v0.1-labs`, matching the approved `docs/phases/PHASE-1.md` (#44).
 - `CLAUDE.md` scope lock: the in-scope list now names the "T4 evaluation-only stress network (ADR 0011)". The
   out-of-scope list is unchanged.
 
