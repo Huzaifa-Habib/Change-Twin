@@ -4,6 +4,8 @@
 - **Date:** 2026-12-01
 - **Approval:** Approved by the user (Huzaifa, team lead) on 2026-12-01 ("adopt all four top ideas and write
   the ADRs"). This ADR records a planned feature. Nothing in it is built yet.
+- **Amended:** 2026-12-04 (issue #29): two wording corrections to the explained-ranking part, the base
+  value and the method's known weakness. The decision itself is unchanged.
 
 ## Context
 Two parts of the report are hard to read today:
@@ -19,8 +21,8 @@ For the explanation we considered two methods:
    (`pip-audit`, lockfile size, wheel availability for Python 3.12 on every member's machine).
 2. **Per-tree path contributions** (the "Saabas" method). For each tree, follow the sample's path from root to
    leaf; each split moves the predicted class probability, and that change is credited to the split's
-   feature. Averaged over the 100 trees, the contributions plus the training-set base value add up exactly to
-   the forest's predicted probability. It needs only `scikit-learn`'s public tree arrays
+   feature. Averaged over the 100 trees, the contributions plus the base value (the mean over the trees of
+   each tree's root-node class share) add up exactly to the forest's predicted probability. It needs only `scikit-learn`'s public tree arrays
    (`estimators_[i].tree_`: `feature`, `threshold`, `children_left`, `children_right`, `value`), about fifty
    lines of code and no new dependency.
 
@@ -40,16 +42,37 @@ edges, zones as labelled stubs) and highlights the failing flow's path from ADR 
 
 **Explained ranking.** We will use **per-tree path contributions** (option 2). Reasons: no new dependency;
 exact additivity, which a test can check; and it is easy to explain in the viva ("follow each tree, credit
-each split"). Its known weakness, that it can favour features split near the root, is acceptable for a
-100-tree forest of depth 4 with eight features, and the report says which method is used. For each ranked
+each split"). Its known weakness is that the credit a feature gets depends on the order of the splits in
+each tree, so the method is not consistent: a change to the model that makes a feature matter more can
+still lower that feature's credit (Lundberg, Erion and Lee 2018). We accept this for a 100-tree forest of
+depth 4 with eight features, and the report says which method is used. For each ranked
 FAIL:
 - the contribution of each of the eight features to the predicted class's probability, sorted by size;
-- the base value (the training-set share of that class);
+- the base value: the mean, over the 100 trees, of each tree's root-node share of that class. It is not
+  the training-set share of the class. scikit-learn fits each tree on a bootstrap resample
+  (`bootstrap=True`, the default that `ml/train.py` keeps), so each root sees a slightly different class
+  mix, and only the mean of those root shares makes the sum exact (see "Evidence for the base value");
 - a plain-English reason built from a fixed template and the top two contributions, for example "Ranked
   High mainly because the rule is protected and priority 3; the number of changed flows added a little."
 
 The explanation never changes the priority, the verdict or the model. It is computed from the same loaded
 model whose SHA-256 was checked (threat model C19).
+
+### Evidence for the base value
+Checked by experiment, not by assertion: `ml/experiments/base_value.py` (tested in
+`tests/unit/test_base_value_experiment.py`). It fits the spec's forest (`n_estimators=100, max_depth=4,
+random_state=42`) on 90 clearly synthetic rows from `ml/synthetic.py` (seed 2026, classes from random
+weights, not labels), splits every prediction into per-tree path contributions, and compares both base
+values. Real output of `uv run python -m ml.experiments.base_value` on 2026-12-04 (scikit-learn 1.9.1):
+
+| Forest | Training-set share (High, Low, Medium) | Mean of root shares | Max error, root-share base | Max error, training-share base | Rows within 1e-9, training-share base |
+|---|---|---|---|---|---|
+| `bootstrap=True` | 0.333333, 0.333333, 0.333333 | 0.328000, 0.329000, 0.343000 | 5.551e-16 | 9.667e-03 | 0 of 90 |
+| `bootstrap=False` (control) | 0.333333, 0.333333, 0.333333 | 0.333333, 0.333333, 0.333333 | 7.772e-16 | 4.441e-16 | 90 of 90 |
+
+With bootstrap, only the mean of the root shares gives `base + sum(contributions) == predict_proba` to
+floating-point precision; the training-set share is off by up to 0.0097 on every row. Without bootstrap the
+two bases are the same number, which is why the earlier wording looked right.
 
 ## Scope
 **In scope:** a topology and path view for every FAIL with a root cause (ADR 0006); a hop list in text; per-
@@ -111,3 +134,8 @@ free-text explanations written by a language model.
 ## Consequences
 - The report shows where traffic goes and stops, and why the model ranked a failure as it did.
 - More web code and tests in Phases 3 and 4; no new dependencies.
+
+## References
+- Lundberg, S. M., Erion, G. G. and Lee, S.-I. (2018). *Consistent Individualized Feature Attribution for
+  Tree Ensembles*. arXiv:1802.03888. Shows that per-tree path contributions (the Saabas method) are not
+  consistent, because a feature's credit depends on the split order, and proposes TreeSHAP.
