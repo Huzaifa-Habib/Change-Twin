@@ -8,8 +8,9 @@ them.
 - `common.py` has two kinds of code:
   - Pure helpers: the fixture builder (`Edit`, `FixtureSpec`, `render_fixture`, `write_fixture`), the T1 rule
     flows (`T1_FLOWS`), `line_number_of`, `summarise_trace`, `dispositions` and `sorted_unique`.
-  - The Batfish edge: `open_session`, `load_snapshot`, `records`, `tool_versions`, `run_reachability` and
-    `run_main`.
+  - The Batfish edge: `open_session`, `experiment_session`, `load_snapshot`, `records`, `tool_versions`,
+    `run_reachability` and `run_main`. Each run works in its own network, `<prefix>-<12 hex digits>` (prefix
+    `changetwin-experiments`, or `--network-prefix`), deleted at the end (issue #41).
 
   `python -m tools.experiments.common --write-fixtures` rebuilds every fixture from `networks/T1`.
 - One experiment per script, `exp1_candidates.py` to `exp7_filters.py`. Each prints its output with the Batfish

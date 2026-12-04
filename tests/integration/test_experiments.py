@@ -23,23 +23,24 @@ from tools.experiments.common import (
     DEFAULT_PORT,
     T1_FLOWS,
     dispositions,
+    experiment_session,
     fixture_dir,
     line_number_of,
     load_snapshot,
-    open_session,
     records,
     run_reachability,
 )
 
 pytestmark = pytest.mark.integration
 
-NETWORK = "changetwin-experiments-it"
+NETWORK_PREFIX = "changetwin-experiments-it"
 
 
 @pytest.fixture(scope="module")
-def session() -> Any:
-    """A pybatfish session on the integration-test network."""
-    return open_session(DEFAULT_HOST, DEFAULT_PORT, NETWORK)
+def session() -> Iterator[Any]:
+    """A pybatfish session on a network of its own, deleted after the module (issue #41)."""
+    with experiment_session(DEFAULT_HOST, DEFAULT_PORT, NETWORK_PREFIX) as bf:
+        yield bf
 
 
 @pytest.fixture(scope="module")

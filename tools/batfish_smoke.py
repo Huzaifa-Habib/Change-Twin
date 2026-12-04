@@ -6,8 +6,14 @@ file has the status ``PASSED``. It never edits or filters what Batfish returns.
 
 The module has a pure part, which needs neither Batfish nor pybatfish and is unit-tested
 (:func:`validate_snapshot_dir`, :func:`judge_parse_status`, :func:`format_table`), and an I/O edge
-(:func:`fetch_parse_status`), which imports pybatfish only when it is called. pybatfish is in the
-``integration`` dependency group, so ``nox -s tests`` does not install it.
+(:func:`fetch_parse_status`, :func:`temporary_network`), which imports pybatfish only when it is
+called. pybatfish is in the ``integration`` dependency group, so ``nox -s tests`` does not install
+it.
+
+Every run uses its own Batfish network, named by :func:`unique_network_name` (a fixed prefix plus
+a random suffix), and deletes it when it ends, also on failure. Two runs that share one Batfish
+service (two worktrees, or a developer and CI) therefore never overwrite each other's snapshot
+(issue #41).
 
 Example:
     Start Batfish with ``docker compose up -d``, then run::
@@ -19,8 +25,11 @@ from __future__ import annotations
 
 import argparse
 import logging
+import re
 import sys
-from collections.abc import Mapping, Sequence
+import uuid
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -30,14 +39,20 @@ from changetwin.errors import ChangeTwinError
 __all__ = [
     "DEFAULT_HOST",
     "DEFAULT_PORT",
+    "NETWORK_PREFIX",
+    "NETWORK_PREFIX_PATTERN",
+    "NETWORK_SUFFIX_LENGTH",
     "PASSED",
     "REQUIRED_COLUMNS",
+    "NetworkNameError",
     "ParseJudgement",
     "SnapshotPathError",
     "fetch_parse_status",
     "format_table",
     "judge_parse_status",
     "main",
+    "temporary_network",
+    "unique_network_name",
     "validate_snapshot_dir",
 ]
 
@@ -51,7 +66,12 @@ PASSED = "PASSED"
 FILE_COLUMN = "File_Name"
 STATUS_COLUMN = "Status"
 REQUIRED_COLUMNS = (FILE_COLUMN, STATUS_COLUMN)
-NETWORK_NAME = "changetwin-smoke"
+NETWORK_PREFIX = "changetwin-smoke"
+"""Prefix of the per-run network name; the full name is ``changetwin-smoke-<12 hex digits>``."""
+NETWORK_PREFIX_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
+"""A prefix is 1 to 48 letters, digits, ``_`` or ``-`` and starts with a letter or digit."""
+NETWORK_SUFFIX_LENGTH = 12
+"""Hex digits of a random UUID4 appended to the prefix (48 random bits)."""
 SNAPSHOT_NAME = "smoke"
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -63,6 +83,10 @@ EXIT_SERVICE_ERROR = 3
 
 class SnapshotPathError(ChangeTwinError):
     """The snapshot path is missing, has no ``configs/`` folder, or lies outside the base folder."""
+
+
+class NetworkNameError(ChangeTwinError):
+    """A network-name prefix is empty, too long, or has characters outside ``[A-Za-z0-9_-]``."""
 
 
 @dataclass(frozen=True)
@@ -157,13 +181,88 @@ def format_table(rows: Sequence[Mapping[str, object]]) -> str:
     return "\n".join(lines)
 
 
-def fetch_parse_status(snapshot_dir: Path, host: str, port: int) -> list[dict[str, object]]:
+def unique_network_name(prefix: str) -> str:
+    """Return a Batfish network name that no other run will choose: ``<prefix>-<12 hex digits>``.
+
+    The suffix is the first 12 hex digits of a random UUID4, so two runs pick the same name only
+    with a probability of about 2**-48.
+
+    Args:
+        prefix: A fixed, readable part such as ``changetwin-smoke``.
+
+    Returns:
+        The network name, at most 61 characters, matching ``^[A-Za-z0-9][A-Za-z0-9_-]*$``.
+
+    Raises:
+        NetworkNameError: If the prefix does not match :data:`NETWORK_PREFIX_PATTERN`.
+    """
+    if not NETWORK_PREFIX_PATTERN.fullmatch(prefix):
+        raise NetworkNameError(
+            f"network prefix {prefix!r} must be 1-48 characters of [A-Za-z0-9_-], "
+            "starting with a letter or digit"
+        )
+    return f"{prefix}-{uuid.uuid4().hex[:NETWORK_SUFFIX_LENGTH]}"
+
+
+@contextmanager
+def temporary_network(session: Any, prefix: str) -> Iterator[str]:
+    """Point a pybatfish session at a new, uniquely named network and delete it afterwards.
+
+    The network is deleted when the ``with`` block ends, whether it ends normally or with an
+    exception. If the delete itself fails, the failure is logged as a warning and the block's own
+    outcome (its result or its exception) is kept.
+
+    Args:
+        session: A pybatfish ``Session`` (or any object with ``set_network`` and
+            ``delete_network``).
+        prefix: The network-name prefix, see :func:`unique_network_name`.
+
+    Yields:
+        The network name in use.
+
+    Raises:
+        NetworkNameError: If the prefix is invalid (nothing is created then).
+    """
+    name = unique_network_name(prefix)
+    session.set_network(name)
+    LOGGER.debug("using Batfish network %s", name)
+    try:
+        yield name
+    finally:
+        _delete_network(session, name)
+
+
+def _delete_network(session: Any, name: str) -> None:
+    """Delete a Batfish network; log a failure as a warning so it cannot hide the run's result.
+
+    Args:
+        session: A pybatfish ``Session``.
+        name: The network to delete.
+    """
+    from pybatfish.exception import BatfishException  # noqa: PLC0415
+
+    try:
+        session.delete_network(name)
+    except (OSError, BatfishException) as exc:
+        # requests' HTTPError and ConnectionError derive from OSError.
+        LOGGER.warning("could not delete Batfish network %s: %s", name, exc)
+    else:
+        LOGGER.debug("deleted Batfish network %s", name)
+
+
+def fetch_parse_status(
+    snapshot_dir: Path, host: str, port: int, *, network_prefix: str = NETWORK_PREFIX
+) -> list[dict[str, object]]:
     """Initialise the snapshot in Batfish and return the ``fileParseStatus`` table unchanged.
+
+    The snapshot goes into a network of its own (:func:`temporary_network`), which is deleted
+    before the function returns or raises.
 
     Args:
         snapshot_dir: A folder already checked by :func:`validate_snapshot_dir`.
         host: The Batfish service host.
         port: The Batfish service port.
+        network_prefix: The prefix of the per-run network name.
 
     Returns:
         One dict per row, with the column names Batfish used.
@@ -173,15 +272,16 @@ def fetch_parse_status(snapshot_dir: Path, host: str, port: int) -> list[dict[st
 
     LOGGER.info("connecting to Batfish at %s:%d", host, port)
     session = Session(host=host, port=port)
-    session.set_network(NETWORK_NAME)
-    session.init_snapshot(str(snapshot_dir), name=SNAPSHOT_NAME, overwrite=True)
-    # pybatfish creates question attributes at run time from templates, so mypy cannot see them.
-    questions: Any = session.q
-    frame = questions.fileParseStatus().answer().frame()
-    records: list[dict[str, object]] = [
-        {str(key): value for key, value in record.items()}
-        for record in frame.to_dict(orient="records")
-    ]
+    with temporary_network(session, network_prefix):
+        session.init_snapshot(str(snapshot_dir), name=SNAPSHOT_NAME, overwrite=True)
+        # pybatfish creates question attributes at run time from templates, so mypy cannot see
+        # them.
+        questions: Any = session.q
+        frame = questions.fileParseStatus().answer().frame()
+        records: list[dict[str, object]] = [
+            {str(key): value for key, value in record.items()}
+            for record in frame.to_dict(orient="records")
+        ]
     return records
 
 
