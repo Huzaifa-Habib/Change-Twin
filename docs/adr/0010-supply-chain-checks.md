@@ -84,11 +84,15 @@ comment together.
 1. **A new HIGH or CRITICAL finding with a fix fails the job.** First choice: bump the image digest (a
    Dependabot `docker-compose` PR or a manual bump by Hasan, who owns the Batfish compose file), re-run
    `nox -s integration`, and record the new version in `docs/batfish_notes.md`.
-2. **If no fixed image exists yet**, a finding may be accepted only in `.trivyignore`, one CVE per entry,
-   each with a comment giving: the package, why it is not reachable in our use (the container is bound to
-   `127.0.0.1`, runs as uid 1000 with `read_only`, `cap_drop: ALL` and `no-new-privileges`, receives only
-   our fictional lab configs, and its bundled Jupyter server is not started), who reviewed it, and an
-   `exp:` expiry date no more than 90 days away so the entry is looked at again.
+2. **If no fixed image exists yet**, a finding may be accepted only in `.trivyignore.yaml` (Trivy's YAML
+   ignore format, passed to the gate with `--ignorefile .trivyignore.yaml`), one entry per CVE. Each entry
+   has: `purls` naming the exact package and version (so the same CVE in any other package or version still
+   fails the gate; `paths` is added as well when Trivy reports a file path for the finding); a comment and a
+   `statement` giving why it is not exploitable in our use, with the evidence checked in the image itself;
+   the reviewer and the date added; and an `expired_at` date no more than 90 days after that, after which
+   Trivy stops applying the entry and the gate fails again. `tests/unit/test_trivyignore.py` enforces these
+   rules and checks that the CI command still carries the gate flags. A plain `.trivyignore` is not used,
+   because it cannot be scoped to a package.
 3. Never remove `--exit-code 1`, lower the severity, or drop `--ignore-unfixed` to make the job pass
    (CLAUDE.md: never weaken a check).
 
@@ -117,17 +121,32 @@ was run on the newest Docker Hub build, `batfish/allinone:test-2026.12.02.3951`
 (index `sha256:a399e6dbb7cc91c020d0cd1dd0b04cb4e7fdb948643fd477b1fd95cfe67e159b`, pushed 2 Dec 2026). It
 exits with code 1 on **one** fixable finding: `CVE-2025-47273` (HIGH, `setuptools` 70.3.0, fixed in 78.1.1,
 Python layer). The 1,225 kernel-header findings and the JVM, OpenSSL, Jackson/Guava/lz4 and Go `pebble`
-findings above are not reported in that build. This is a `test-*` build, not a release. Moving to it is a
-change to the Batfish compose file and to the Batfish and pybatfish version pairing, which Hasan owns. It needs
-`nox -s integration` and a note in `docs/batfish_notes.md`. It has not been done in this PR.
+findings above are not reported in that build. This is a `test-*` build, not a release.
 
-**Status: open, decision pending with the user.** No `.trivyignore` was added and the gate was not changed.
-One entry per CVE for 1,290 findings could not each be honestly reviewed, and the JVM and Jackson findings are
-in the running Batfish process, so "not reachable" cannot be claimed for them without analysis. Any `.trivyignore` entry that is added later
-needs the lead's review before merge. The
-`image-scan` job therefore fails on this PR, as it should. The choices are listed in the PR and in the report
-to the coordinator; the one chosen will be recorded in a follow-up ADR (or an amendment to this section that
-the user approves).
+**Image bump (PR #48, merged 4 Dec 2026).** Hasan moved `docker-compose.yml` to that test build
+(`batfish/allinone@sha256:a399e6db...`), with `nox -s integration` and the evidence in `docs/batfish_notes.md`
+("Batfish test build test-2026.12.02.3951"). This follows rule 1 above. The 1,290 findings of the release
+image are no longer in the scanned image.
+
+**The remaining finding: CVE-2025-47273 in `setuptools` 70.3.0 (one entry in `.trivyignore.yaml`).**
+Checked in the image on 4 Dec 2026 by `huzaifa-m5` (a throwaway `docker run --rm --network none --entrypoint
+sh` of the pinned digest; the running Batfish container was not touched), confirming hasan-m2-m3's notes:
+- The only file in the image that names `setuptools` 70.3.0 is pip 26.3's own SBOM,
+  `/opt/venv/lib/python3.14/site-packages/pip/_vendor/bom.cdx.json`. pip's `vendor.txt` lists
+  `setuptools==70.3.0` because pip vendors `pkg_resources` from it; that folder holds only `LICENSE` and
+  `__init__.py`.
+- The installed setuptools is **84.2.1** (`setuptools-84.2.1.dist-info`; `import setuptools` in
+  `/opt/venv/bin/python` prints 84.2.1), later than the fixed 78.1.1. Trivy lists it with no finding.
+- There is no `package_index.py` (the module the CVE is in) anywhere in the image.
+
+Trivy 0.76.2 reports the 70.3.0 package under its aggregated `Python` target with no file path (JSON run
+with `--list-all-pkgs`), so a `paths` scope cannot match it. The entry is scoped to the exact purl
+`pkg:pypi/setuptools@70.3.0` and expires on 2027-01-31; it is to be reviewed when the next official Batfish
+release is published, or on that date, whichever is first. With the entry, the unchanged gate exits 0 on
+the pinned image; with ignore loading disabled (`--ignorefile ""`) it still exits 1 on this one finding.
+
+**Status: exception pending review by the lead, Huzaifa.** The entry's reviewer field says so, and PR #35
+must not be merged until the lead has reviewed it. The gate flags are unchanged.
 
 ## Consequences
 - The scanner, the image digest and every action are fixed in the repository; a change to any of them is a
