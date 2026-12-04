@@ -119,6 +119,55 @@ Exit code 1. Other exit codes checked: a path that resolves outside the reposito
 Note: one unrecognised line makes the whole file `PARTIALLY_UNRECOGNIZED`, not `FAILED`. The gate (C1)
 treats only `FAILED` as a missing device; unrecognised lines are handled by C3 through `parseWarning`.
 
+## Per-run network names (issue #41, 3 Dec 2026)
+
+Image `batfish/allinone@sha256:54cb0ed9…` (service `2026.08.27.3685`), pybatfish `2026.09.17.3748`.
+
+**Problem.** The smoke tool used the fixed network `changetwin-smoke` and the experiments a fixed
+`changetwin-experiments(-it)`. Two runs on one Batfish service then share one network and one snapshot name.
+
+**What pybatfish does** (read from the installed `pybatfish/client/session.py`, version above):
+`Session.set_network(name)` first asks for the network (`GET`); only on `404` does it create it (`POST`). Two
+runs that start together can both see `404`, and the second `POST` fails.
+
+**Probe** (a scratch script, not committed): two threads, each with its own `Session`, released together by a
+barrier; both call `set_network("changetwin-collision-probe")`, then `init_snapshot(..., name="snap",
+overwrite=True)` with different folders (`fixtures/smoke`, 1 file; `fixtures/experiments/no_core`, 4 files),
+then `fileParseStatus`. Three rounds. Exception text is cut at 300 characters by the probe.
+
+First attempt (`set_network` outside the probe's `try`), the second thread's `set_network` raised:
+```
+requests.exceptions.HTTPError: 400 Client Error: Bad Request for url: http://127.0.0.1:9996/v2/networks?name=changetwin-collision-probe. Network 'changetwin-collision-probe' already exists!
+```
+Second attempt (everything inside the `try`):
+```
+round 0: smoke: HTTPError: 400 Client Error: Bad Request for url: http://127.0.0.1:9996/v2/networks/changetwin-collision-probe/snapshots/snap. Error uploading snapshot: java.io.UncheckedIOException: java.nio.file.NoSuchFileException: /data/containers/networks/93f7bfc7-3e67-462e-98bb-cdd7c8c00f8e/original/c25hcF8yMDI2LTEyLTAyV
+round 0: no_core: files=['configs/r1.cfg']
+round 1: smoke: files=['configs/r1.cfg']
+round 1: no_core: HTTPError: 404 Client Error: Not Found for url: http://127.0.0.1:9996/v2/networks/changetwin-collision-probe/snapshots/snap.
+round 2: smoke: files=['configs/r1.cfg']
+round 2: no_core: HTTPError: 404 Client Error: Not Found for url: http://127.0.0.1:9996/v2/networks/changetwin-collision-probe/snapshots/snap.
+```
+(The two `404` lines ended in `snap. ` with one trailing space, because the response body was empty; the
+repository's `trailing-whitespace` pre-commit hook removes that space. Nothing else was changed.)
+
+**Conclusions.**
+1. A shared network fails in three ways: the create race (`already exists!`), an upload error
+   (`NoSuchFileException`), and, worst, **a silent wrong answer**: in round 0 the `no_core` run (4 files) got
+   the other run's table (`configs/r1.cfg`) with no error at all. A verdict computed that way would be about
+   the wrong configs.
+2. Fix: every run now uses `unique_network_name(prefix)` = `<prefix>-<first 12 hex digits of a UUID4>` and
+   `temporary_network(session, prefix)`, which deletes the network when the block ends, also on failure
+   (`tools/batfish_smoke.py`; the experiments use it through `experiment_session`).
+3. `tests/integration/test_batfish_network.py` repeats the probe's shape with unique names: 3 rounds plus two
+   concurrent smoke runs, `4 passed in 13.77s` (3 Dec); re-run on 4 Dec, same image, `4 passed in 18.55s`.
+   Each run saw only its own files, and neither network was in `list_networks()` afterwards.
+4. Still open (4 Dec): `tests/integration/test_networks_t1.py`, `_t2.py` and `_t3.py` (owner Owais, M1) still
+   call `set_network("changetwin-t1"/"-t2"/"-t3")`. After the full `nox -s integration` run on 4 Dec,
+   `list_networks()` returned `['changetwin-experiments-it', 'changetwin-smoke', 'changetwin-t1',
+   'changetwin-t2', 'changetwin-t3']`: no `<prefix>-<hex>` network was left behind; the fixed names come from
+   earlier runs and from those three tests. Their owner can switch them to `temporary_network`.
+
 ## trace_length definition (issue #6)
 
 **Question.** `ml/features.md` feature 6 `trace_length` is copied from `result.json`

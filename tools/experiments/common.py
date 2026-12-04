@@ -6,8 +6,9 @@ The module has two halves:
   :class:`FixtureSpec`, :func:`render_fixture`), line-number search (:func:`line_number_of`),
   the T1 rule flows (:data:`T1_FLOWS`), trace summaries (:func:`summarise_trace`) and table
   formatting. These are unit-tested in ``tests/unit/test_experiments.py``.
-- **The Batfish I/O edge** (:func:`open_session`, :func:`load_snapshot`, :func:`records`,
-  :func:`tool_versions`), which imports pybatfish only when called.
+- **The Batfish I/O edge** (:func:`open_session`, :func:`experiment_session`,
+  :func:`load_snapshot`, :func:`records`, :func:`tool_versions`), which imports pybatfish only when
+  called. Every run works in its own uniquely named Batfish network, deleted at the end (issue #41).
 
 Every fixture under ``tests/integration/fixtures/experiments/`` is a modified copy of lab
 network T1. Each one is described here as data (the T1 files plus a list of edits) so a unit test
@@ -24,17 +25,25 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
 from changetwin.errors import ChangeTwinError
-from tools.batfish_smoke import DEFAULT_HOST, DEFAULT_PORT, format_table, validate_snapshot_dir
+from tools.batfish_smoke import (
+    DEFAULT_HOST,
+    DEFAULT_PORT,
+    NetworkNameError,
+    format_table,
+    temporary_network,
+    validate_snapshot_dir,
+)
 
 __all__ = [
     "DEFAULT_HOST",
-    "DEFAULT_NETWORK",
+    "DEFAULT_NETWORK_PREFIX",
     "DEFAULT_PORT",
     "DEMO_PERMIT",
     "FIXTURES",
@@ -52,6 +61,7 @@ __all__ = [
     "TraceSummary",
     "all_fixture_specs",
     "dispositions",
+    "experiment_session",
     "fixture_dir",
     "format_table",
     "line_number_of",
@@ -74,8 +84,8 @@ LOGGER = logging.getLogger("changetwin.tools.experiments")
 REPO_ROOT = Path(__file__).resolve().parents[2]
 T1_CONFIGS = REPO_ROOT / "networks" / "T1" / "configs"
 FIXTURES_DIR = REPO_ROOT / "tests" / "integration" / "fixtures" / "experiments"
-DEFAULT_NETWORK = "changetwin-experiments"
-"""Batfish network name used by the experiment scripts unless ``--network`` is given."""
+DEFAULT_NETWORK_PREFIX = "changetwin-experiments"
+"""Prefix of the per-run Batfish network (``--network-prefix``); a random suffix is added."""
 
 DEMO_PERMIT = " 5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443"
 """The demo-case permit (PROJECT_SPEC section 7): guest to the payroll server on https."""
@@ -433,13 +443,12 @@ def sorted_unique(values: Iterable[str]) -> tuple[str, ...]:
 # ------------------------------------------------------------------ Batfish I/O edge
 
 
-def open_session(host: str, port: int, network: str) -> Any:
-    """Open a pybatfish session on ``network``.
+def open_session(host: str, port: int) -> Any:
+    """Open a pybatfish session (no network chosen yet; see :func:`experiment_session`).
 
     Args:
         host: The Batfish host.
         port: The Batfish port.
-        network: The Batfish network name.
 
     Returns:
         The pybatfish ``Session``.
@@ -447,9 +456,29 @@ def open_session(host: str, port: int, network: str) -> Any:
     from pybatfish.client.session import Session  # noqa: PLC0415
 
     logging.getLogger("pybatfish").setLevel(logging.WARNING)
-    session = Session(host=host, port=port)
-    session.set_network(network)
-    return session
+    return Session(host=host, port=port)
+
+
+@contextmanager
+def experiment_session(host: str, port: int, prefix: str = DEFAULT_NETWORK_PREFIX) -> Iterator[Any]:
+    """Open a session on a new, uniquely named network and delete the network afterwards.
+
+    Args:
+        host: The Batfish host.
+        port: The Batfish port.
+        prefix: The network-name prefix; a random suffix is added
+            (:func:`tools.batfish_smoke.unique_network_name`).
+
+    Yields:
+        The pybatfish ``Session``, already set to the new network.
+
+    Raises:
+        NetworkNameError: If the prefix is invalid.
+    """
+    session = open_session(host, port)
+    with temporary_network(session, prefix) as name:
+        LOGGER.info("network: %s", name)
+        yield session
 
 
 def load_snapshot(session: Any, snapshot_dir: Path, name: str) -> str:
@@ -514,12 +543,18 @@ def run_main(
         configure: Optional hook to add experiment-specific options.
 
     Returns:
-        The exit code from ``body``, or 3 if Batfish failed.
+        The exit code from ``body``, 2 for an invalid ``--network-prefix``, or 3 if Batfish
+        failed.
     """
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--host", default=DEFAULT_HOST)
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
-    parser.add_argument("--network", default=DEFAULT_NETWORK)
+    parser.add_argument(
+        "--network-prefix",
+        default=DEFAULT_NETWORK_PREFIX,
+        help="prefix of the per-run Batfish network; a random suffix is added and the network "
+        "is deleted at the end",
+    )
     if configure is not None:
         configure(parser)
     args = parser.parse_args(argv)
@@ -527,9 +562,12 @@ def run_main(
     from pybatfish.exception import BatfishException  # noqa: PLC0415
 
     try:
-        session = open_session(args.host, args.port, args.network)
-        LOGGER.info("versions: %s", tool_versions(session))
-        return body(session, args)
+        with experiment_session(args.host, args.port, args.network_prefix) as session:
+            LOGGER.info("versions: %s", tool_versions(session))
+            return body(session, args)
+    except NetworkNameError as exc:
+        LOGGER.error("%s", exc)
+        return 2
     except (OSError, BatfishException) as exc:
         LOGGER.error("Batfish at %s:%d failed: %s", args.host, args.port, exc)
         return 3
