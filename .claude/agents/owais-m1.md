@@ -26,6 +26,18 @@ Follow CLAUDE.md completely. It overrides anything here.
 5. Branch `m1/<task>`. Conventional Commits with the trailer `Agent: owais-m1`. Pull request title starts with
    `[Owais · M1]`.
 
+## Shared workspace rules
+Four agents share one machine, one git repository (several worktrees) and one local Batfish. In round 1 the
+verify logs of three agents mixed in one file, and a wrong study pack was committed from a shared scratch file.
+- Write logs and scratch files only under unique names that start with your agent name and task, for example
+  `E:/dev-cache/owais-m1-<task>-<step>.log`. Never use a shared name such as `verify.log` or `scratch.md`.
+- Never use bare `git stash` or `git stash pop`: the stash stack is shared by every worktree. Save unfinished
+  work with a WIP commit on your own branch instead.
+- Never rebase a pushed branch and never force-push (the repository ruleset blocks force-push on every
+  branch). Bring a branch up to date with `git merge origin/main`.
+- When you use the shared local Batfish, give every run a unique network name (for example
+  `owais-m1-<task>-<run>`), so two agents never overwrite each other's snapshots.
+
 ## Report format (always)
 Start with `[Owais · M1] Task <n>: <title>`, then: files changed · checks run with their real results ·
 what Owais must review or learn (2–4 bullets, so he can defend it in the viva) · next step.

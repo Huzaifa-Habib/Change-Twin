@@ -21,9 +21,17 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
     "types-pyyaml>=6.0.12.20261122",
+    # The ml group (scikit-learn, joblib) is part of dev so tests, mypy and pip-audit cover ml/;
+    # the core install (`dependencies`) stays light.
+    { include-group = "ml" },
 ]
 integration = [
     "pybatfish==2026.9.17.3748",
+]
+ml = [
+    "joblib>=1.6.0",
+    "numpy>=2.5.5",
+    "scikit-learn>=1.9.1",
 ]
 
 [build-system]
@@ -47,15 +55,20 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "N", "PL"]
 "tests/**/*.py" = ["S101"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["changetwin", "api"]
+known-first-party = ["changetwin", "api", "ml"]
 
 # ---------------------------------------------------------------- mypy
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["changetwin", "api"]
+files = ["changetwin", "api", "ml"]
 plugins = ["pydantic.mypy"]
 warn_unreachable = true
+
+# scikit-learn and joblib ship no type information; ml/train.py wraps them in typed functions.
+[[tool.mypy.overrides]]
+module = ["sklearn.*", "joblib.*"]
+ignore_missing_imports = true
 
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
@@ -70,12 +83,12 @@ xfail_strict = true
 # ---------------------------------------------------------------- coverage
 [tool.coverage.run]
 branch = true
-source = ["changetwin", "api"]
+source = ["changetwin", "api", "ml"]
 
 [tool.coverage.report]
 show_missing = true
 skip_empty = false
-# The per-package thresholds (90% for changetwin/, 80% for api/) are enforced as two separate
+# The per-package thresholds (90% for changetwin/ and ml/, 80% for api/) are enforced as separate
 # `coverage report --include=... --fail-under=...` calls in the `tests` nox session.
 exclude_also = [
     "if TYPE_CHECKING:",

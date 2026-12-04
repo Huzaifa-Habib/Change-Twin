@@ -61,6 +61,12 @@ Then practise section (e) aloud until you can give it in about a minute.
 | #34 | Huzaifa (M5) | ADR 0011, T4 evaluation-only stress network | [`PR-34.md`](PR-34.md) |
 | #35 | Huzaifa (M5) | Trivy image scan, CycloneDX SBOMs and OpenSSF Scorecard | [`PR-35.md`](PR-35.md) |
 | #38 | Huzaifa (M5) | Report-page mock-up and Phase 1 supervisor pack | [`PR-38.md`](PR-38.md) |
+| #36 | Owais (M1) | T1 rules and the T2 two-floor OSPF network | [`PR-36.md`](PR-36.md) |
+| #37 | Owais (M1) | Lab network T3 (head office and branch over a WAN) | [`PR-37.md`](PR-37.md) |
+| #39 | Jahanzaib (M4) | Rubric examples and a training dry run | [`PR-39.md`](PR-39.md) |
+| #42 | Hasan (M2) | Batfish experiments (the "candidate hunt") | [`PR-42.md`](PR-42.md) |
+| #43 | Huzaifa (M5) | Phase 1 round 1 records and agent workspace rules | [`PR-43.md`](PR-43.md) |
+| #44 | Huzaifa (M5) | ADR 0012, quality upgrades within approved scope | [`PR-44.md`](PR-44.md) |
 
 Packs for the other members' merged PRs (#4, #10, #19, #20, #22, #23) are written by their own agents.
 

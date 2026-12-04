@@ -1,7 +1,8 @@
 # Severity rubric (draft)
 
-Status: draft for Phase 0, written with Claude Code (agent `jahanzaib-m4`). It must be reviewed by the two
-labellers and the decider before any labelling starts. It contains no labels for any case.
+Status: draft, written with Claude Code (agent `jahanzaib-m4`) in Phase 0; section 9 (worked examples
+without levels) added in Phase 1 task 7. It must be reviewed by the two labellers and the decider before any
+labelling starts. It contains no labels for any case.
 
 ## 1. What the severity label is for
 ChangeTwin answers PASS, FAIL or UNKNOWN for each of six rules (PROJECT_SPEC section 3). For a **confirmed
@@ -112,7 +113,62 @@ numbers must not be chosen by looking at the labelled cases.
   judgement.
 - Open question: the numbers behind "wide" and "narrow" (section 4).
 
-## 9. Examples
-Worked examples belong here only if the labellers write them, using made-up situations that are not among the
-150 cases. Claude Code does not write examples, because an example label for a real or realistic case would
-bias both labellers.
+## 9. Worked examples (properties only, no levels)
+These examples were added in Phase 1 task 7 by Claude Code (agent `jahanzaib-m4`). They show **how to read
+the properties** and walk through the decision questions of section 5. Each one is an abstract situation
+described only by its properties: no case, no case id, no network, no device or zone name.
+
+**None of them gives a level.** Each stops at question 6 with "Level: chosen by the labeller". This is on
+purpose: an example level written by a tool would bias both labellers in the same direction and make the
+kappa meaningless (section 7, step 8; CLAUDE.md "Human-only work"). If the labellers and the decider want
+examples with levels, they write them themselves, using made-up situations, before labelling starts.
+
+Where each property is found (since ADR 0004, `result.json` carries checked copies of the rule fields):
+`rules[*].rule_priority` and `rules[*].protected` (copies of `rules.yaml` `priority` and `protected`),
+`rules[*].expect`, `rules[*].verdict`, `rules[*].batfish.diff_flows`, `rules[*].batfish.diff_zones`, and the
+top-level `change_type`.
+
+### Example 1: properties that all point the same way
+- Properties: `expect` DENY; `protected` yes; `rule_priority` 3; `diff_flows` many (more than the agreed
+  "wide" number); `diff_zones` several; one other rule in the same result is also FAIL; `change_type` ACL.
+- Q1: FAIL in the `changetwin` workflow, C1 to C3 all `pass`: it is labelled.
+- Q2: protected. Q3: priority 3. Q4: DENY rule broken, so traffic that must be blocked now gets through;
+  write "DENY broken" in the note.
+- Q5: wide on every measure: many flows, several zones, and a second failing rule.
+- Q6: compare these answers with the definitions in section 4. **Level: chosen by the labeller.**
+- Q7: if sure, no tie note is needed.
+
+### Example 2: properties that all point the other way
+- Properties: `expect` ALLOW; `protected` no; `rule_priority` 1; `diff_flows` 1; `diff_zones` 1; no other
+  rule FAIL; `change_type` ROUTE.
+- Q1: labelled. Q2: not protected. Q3: priority 1. Q4: ALLOW rule broken, so traffic that must work is now
+  cut off; write "ALLOW broken" in the note.
+- Q5: narrow on every measure.
+- Q6: compare with section 4. **Level: chosen by the labeller.**
+
+### Example 3: properties that pull in different directions
+- Properties: `protected` yes; `rule_priority` 1; `diff_flows` many; `diff_zones` 1; no other rule FAIL.
+- Q2 and Q3 pull apart: the rule is protected, but its priority is the lowest.
+- Q5 is mixed: many flows, but in a single zone. The agreed meaning of "wide" (section 4 open question)
+  decides whether this counts as wide; that is why the number must be agreed **before** labelling.
+- Q6: the labeller chooses exactly one level. **Level: chosen by the labeller.**
+- Q7: if two levels seem equally right, section 6 applies: choose the higher of the two and write
+  "tie: `<level>` or `<level>`" in the note, with the two levels you hesitated between. Never leave the label
+  blank and never write two labels.
+
+### Example 4: a result that is not labelled
+- Properties: the target rule's verdict is UNKNOWN, because C3 failed (a related config warning).
+- Q1: not a confirmed FAIL, so the question list stops here. No label is written. Tell the case owner,
+  because every violation case is expected to be FAIL.
+
+### Example 5: a case that looks wrong
+- Properties: verdict FAIL with C1 to C3 `pass`, but the rule that fails has nothing to do with the lines
+  the diff changed, and the description names a different rule.
+- Do not label it. Report it to the case owner. The expected verdict is changed only through
+  `cases/<group>/LOG.md` with trace evidence, never by the labeller (section 6).
+
+### Example 6: more than one rule fails
+- Properties: two rule entries are FAIL in one result: one protected with priority 2, one not protected
+  with priority 3.
+- Which entry decides the label (or whether each entry gets its own label) is the open question in section 8.
+  It must be answered before labelling; until then this example has no single path through the questions.

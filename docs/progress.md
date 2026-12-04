@@ -1,8 +1,8 @@
 # ChangeTwin progress
 
 **Current phase:** 1 (Lab networks & proof), plan approved 1 Dec 2026, in progress
-**Active:** round 1: Owais (owais-m1) tasks 1–2 · Hasan (hasan-m2-m3) task 3 · Jahanzaib (jahanzaib-m4) task 7 · Huzaifa (huzaifa-m5) tasks 8–9
-**Last updated:** 1 Dec 2026
+**Active:** tasks 1, 2, 3, 7 and 8 merged (#36, #37, #42, #39, #38); in review: task 9 Huzaifa (huzaifa-m5, #35, waits for issue #40); in progress: Hasan (hasan-m2-m3) issues #41 and #40, then task 4 (baseline rule check). Master tracker: `docs/TRACKER.md`.
+**Last updated:** 4 Dec 2026
 
 | Phase | Status | Tag | Evidence |
 |---|---|---|---|
@@ -15,7 +15,7 @@
 | 6 Report & defence | not started | | |
 
 ## Next step
-Round 1 (tasks 1, 2, 3, 7, 8, 9), then task 4, then 5, then 6; then close Phase 1.
+Finish round 1 (tasks 7 and 9 in review) and task 4 with issues #40 and #41, then task 5, then 6; then close Phase 1.
 
 ## Open questions
 - Licence (D8): no licence file for now, so all rights are reserved. Revisit with the supervisor in Phase 6.

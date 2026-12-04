@@ -20,8 +20,36 @@ All notable changes to ChangeTwin are listed here. The format follows
 - `docs/supervisor/phase-1-evidence.md` (a one-page template filled at the Phase 1 close; the meeting record is
   left blank for the lead), `docs/slides/phase-1-outline.md` and `docs/slides/backup-video-storyboard.md`.
 - `docs/ai_usage.md` rows for #31 and #32, and the Prompt 8 pack for this PR (`docs/study/prompt8/PR-38.md`).
+- T1 rules and lab network T2 (Phase 1, task 1, #36): `networks/T1/rules.yaml` (R1 to R6), and T2, seven Cisco
+  IOS devices in OSPF area 0 with the edge router originating the ISP default and the GUEST_IN and PRINTER_IN
+  ACLs inbound on floor1. `inventory.json`, `rules.yaml`, a README with the diagram and real Batfish output, unit
+  tests and Batfish integration tests (every file PASSED, `layer3Edges` and OSPF sessions equal to the
+  inventory, one traceroute per rule), and the Prompt 8 pack.
+- Lab network T3 (Phase 1, task 2, #37): eight Cisco IOS devices, a head office and a branch each running their
+  own OSPF, joined by one WAN /30 that carries only static routes, redistributed into OSPF on both WAN routers
+  (wan-br also uses `default-information originate`, found necessary in a Batfish run). `inventory.json`,
+  `rules.yaml`, a README with the diagram and the checks, unit tests and Batfish integration tests (every file
+  PASSED, `layer3Edges` equal to the inventory), and the Prompt 8 pack.
+- Phase 1 Batfish experiments 1 to 7 (`tools/experiments/`, `docs/batfish_notes.md`) (Phase 1, task 3, #42), with
+  fixtures, unit and integration tests, and the Prompt 8 pack.
+- "Shared workspace rules" in every team agent definition (`.claude/agents/`) and in `CONTRIBUTING.md`: unique
+  log and scratch file names, WIP commits instead of `git stash`, `git merge origin/main` instead of rebase or
+  force-push, and a unique Batfish network name per run.
+- `docs/ai_usage.md` rows for #33, #34, #36, #37, #38 and #42, and the Prompt 8 pack for #43
+  (`docs/study/prompt8/PR-43.md`).
+- Severity rubric worked examples (no levels for any case) and a `ml/train.py` dry run on seeded synthetic rows:
+  leave-one-topology-out folds, macro-F1 against the rule-based baseline, and the model's SHA-256 checked before
+  `joblib.load` (Phase 1, task 7, #39). The training errors live in `changetwin/errors.py`; `ml/features.md`
+  records the decisions from issues #5–#7 (closes #11).
+- ADR 0012, quality upgrades within approved scope (planned work, nothing built yet, #44): an ablation of the
+  coverage gate (full, −C1, −C2, −C3, −C4, no gate), a root-cause line for every FAIL, a fix hint for every
+  UNKNOWN, the 150 cases as a documented benchmark with a catalogue of IOS commands Batfish flags, per-case timing
+  and CLI exit codes. `docs/PHASES.md` and `docs/PROJECT_SPEC.md` updated, including the issue #5 upload rule.
+- `docs/TRACKER.md`, the master project tracker (#45).
+- `docs/ai_usage.md` rows for #39, #43, #44 and #45.
 
 ### Changed
+- `docs/PHASES.md`: the Phase 1 tag is `v0.1-labs`, matching the approved `docs/phases/PHASE-1.md` (#44).
 - `CLAUDE.md` scope lock: the in-scope list now names the "T4 evaluation-only stress network (ADR 0011)". The
   out-of-scope list is unchanged.
 

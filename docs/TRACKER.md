@@ -1,0 +1,173 @@
+# ChangeTwin master tracker
+
+The single record of everything in the project: what is done, what is in progress, what is left, what was added,
+every decision, and the time left to the release. The coordinator updates it in the same change as every merge,
+decision or new item.
+
+**Rules**
+- **Done stays done.** A finished row keeps its PR and date and is never reopened. If a finished item later
+  breaks, a *new* row is added that links to the old one.
+- **Nothing is dropped silently.** An item leaves "open" only by being done (with a PR or a recorded decision),
+  moved to a named phase, or removed by a recorded decision.
+- **Human gates are tracked, never filled by AI.** Approvals, labels, expected-verdict confirmations, learning
+  rows and supervisor records are done by people.
+- Dates are real dates. "Days left" is counted from the "Last updated" date.
+
+**Last updated:** 4 Dec 2026 · **Current phase:** 1 (Lab networks & proof) · **Next tag:** `v0.1-labs`
+
+## 1. Countdown
+
+| Milestone | Date | Days left |
+|---|---|---|
+| Objective 1 (Phase 1 closed) | 31 Jan 2027 | 58 |
+| Objective 2 (pilot, Phase 3 closed) | 31 Mar 2027 | 117 |
+| Objective 3 (150 cases + ML, Phase 4 closed) | 30 Apr 2027 | 147 |
+| Engine freeze | 31 May 2027 | 178 |
+| **Production-ready release `v1.0` (Phase 5 closed)** | **15 Jun 2027** | **193** |
+| Report & defence (Phase 6) | 30 Jun 2027 (department dates may move it) | 208 |
+
+## 2. Phases at a glance
+
+| Phase | Window | Tag | Status | Tasks done |
+|---|---|---|---|---|
+| 0 Setup & foundations | to 7 Dec 2026 | `v0.0-foundation` | ✅ closed 1 Dec 2026 (#31) | 9 / 9 |
+| 1 Lab networks & proof | to 31 Jan 2027 | `v0.1-labs` | 🔄 in progress (started 1 Dec, ahead of the 8 Dec window) | 5 / 9 |
+| 2 Core engine M1–M3 | 1 Feb – 10 Mar 2027 | `v0.3-engine` | ⏳ not started | 0 |
+| 3 Product & pilot | 1 – 31 Mar 2027 | `v0.5-pilot` | ⏳ not started | 0 |
+| 4 150 cases & ML | 15 Mar – 30 Apr 2027 | `v0.9-dataset` | ⏳ not started | 0 |
+| 5 Evaluation & hardening | 1 May – 15 Jun 2027 | `v1.0` | ⏳ not started | 0 |
+| 6 Report & defence | 15 – 30 Jun 2027 | `v1.0.x` | ⏳ not started | 0 |
+
+Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ blocked · ⏳ not started.
+
+## 3. Phase 0: Setup & foundations ✅ closed
+
+| # | Task | Owner | Status | PR |
+|---|---|---|---|---|
+| 1 | Repository scaffold (uv, ruff, mypy, pytest, nox) | Huzaifa | ✅ | #8 |
+| 2 | ADRs 0000–0003 and threat model | Huzaifa | ✅ | #3 |
+| 3 | Pre-commit hooks and contributing guide | Huzaifa | ✅ | #9 |
+| 4 | CI, repository files, minimal web app | Huzaifa | ✅ | #12 |
+| 5 | AI-use log and supervisor question | Huzaifa | ✅ | #2, #21 |
+| 6 | Data formats, schemas and loaders (4 approvals) | Huzaifa | ✅ | #18 |
+| 7 | Local Batfish pinned, smoke test | Hasan | ✅ | #10 |
+| 8 | Draft T1 configs and inventory | Owais | ✅ | #23 |
+| 9 | ML rubric and feature drafts | Jahanzaib | ✅ | #4 |
+| – | Team agents and plan; approvals and learning files; study guides; ADRs 0006–0009; Prompt 8 packs; guardrails; phase close | Huzaifa + all | ✅ | #1, #16, #19–#22, #24–#28, #30–#32 |
+
+## 4. Phase 1: Lab networks & proof 🔄
+
+| # | Task | Owner | Status | PR / branch | Merged |
+|---|---|---|---|---|---|
+| 1 | T1 rules and T2 network | Owais | ✅ | #36 | 2 Dec 2026 |
+| 2 | T3 network | Owais | ✅ | #37 | 2 Dec 2026 |
+| 3 | Batfish experiments (candidate hunt) | Hasan | ✅ | #42 | 2 Dec 2026 |
+| 4 | Baseline rule check (T1–T3, R1–R6) | Hasan | 🔄 | `m2/baseline-check` | |
+| 5 | Demo cases 1–5 (expected verdicts confirmed by a member) | Owais builds, Hasan runs | ⏳ needs 3 ✅ and 4 | `m1/demo-cases` | |
+| 6 | Evidence tool and demo evidence | Hasan | ⏳ needs 5 | `m2/evidence` | |
+| 7 | Rubric examples and training dry run | Jahanzaib | ✅ | #39 | 4 Dec 2026 |
+| 8 | Report-page mock-up and supervisor pack | Huzaifa | ✅ | #38 | 2 Dec 2026 |
+| 9 | Supply-chain checks (Trivy, SBOMs, Scorecard) | Huzaifa | ⛔ image scan waits for #40 | #35 | |
+
+**Phase 1 exit criteria**
+
+| Criterion | Status |
+|---|---|
+| Every file of T1, T2, T3 PASSED | ✅ shown by the integration tests in #36, #37 (verified by the coordinator) |
+| `layer3Edges` equals each inventory | ✅ same tests |
+| Baseline check: all six rules hold in every network | ⏳ task 4 |
+| Demo cases 1, 2, 5 real saved outputs; 3, 4 recorded as they behaved | ⏳ tasks 5–6 |
+| 🔔 Supervisor has seen the evidence (recorded by the lead) | ⏳ human gate |
+| Prompt 8 pack for every merged PR | ✅ so far (#36–#39, #42–#44 have packs; #45 is a records PR) |
+| `nox -s verify` + `nox -s integration` green; CI green on main | ⏳ at close |
+| CHANGELOG, progress, tag `v0.1-labs` proposed and confirmed | ⏳ at close |
+
+## 5. Work in flight (outside the task list)
+
+| Item | Owner | Status | Where |
+|---|---|---|---|
+| Records of merged PRs + agent workspace rules | Huzaifa | ✅ 4 Dec 2026 | #43 |
+| Quality upgrades plan (ADR 0012) | Huzaifa | ✅ 4 Dec 2026 | #44 |
+| This tracker | Huzaifa | ✅ 4 Dec 2026 | #45 |
+| Records for #39, #43, #44, #45 | Huzaifa | 🔍 | `m5/records-2` |
+| Unique Batfish network name per run | Hasan | 🔄 | issue #41, `m2/unique-batfish-network` |
+| Batfish test-build image (clears the Trivy gate) | Hasan | ⏳ after #41 | issue #40 |
+| Flaky axe test (5 s timeout under load, seen 3 Dec) | Huzaifa | ⏳ after Hasan's runs (memory) | `m5/axe-test-timeout` |
+
+## 6. Open issues
+
+| Issue | What | Owner | Planned in |
+|---|---|---|---|
+| #5 | Derive `change_type` from the diff for uploads; reject uploads touching neither ACL nor routing (decided 3 Dec) | Owais | Phase 2 |
+| #29 | ADR 0009 wording: (2) now; (1) the base value, confirmed by experiment (scikit-learn is in since #39) | Huzaifa | Phase 1 (unblocked) |
+| #40 | Batfish test build `test-2026.12.02.3951` | Hasan | Phase 1 (now) |
+| #41 | Unique Batfish network names | Hasan | Phase 1 (now) |
+
+Closed: #6, #7 (Phase 0); #11 (closed by #39, 4 Dec 2026).
+
+Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by ADR 0005; revisit in Phase 2.
+
+## 7. Human gates (people only)
+
+| Gate | Who | Status |
+|---|---|---|
+| Review of PR #3 (ADRs, threat model) | Hasan | ⏳ carried from Phase 0 |
+| Review of PR #4 (rubric drafts) | Owais | ⏳ carried from Phase 0 |
+| Review of #42 conclusions (gate warning mapping, Cisco references, `reflect` blind spot) | Hasan | ⏳ |
+| Review of #39 rubric examples | labellers (Jahanzaib, Owais), decider Huzaifa | ⏳ |
+| Learning-file rows for every Prompt 8 pack (`docs/learning/*.md`, currently 0 rows each) | each member | ⏳ before the viva / Phase close |
+| Demo-case expected verdicts confirmed (`expected_confirmed_by`) | a member | ⏳ task 5 |
+| Supervisor sees Phase 1 evidence; meeting recorded in `docs/supervisor/phase-1-evidence.md` | Huzaifa | ⏳ |
+| `.trivyignore` entry for setuptools CVE-2025-47273 | Huzaifa | ⏳ after #40 |
+| Severity labels (90) | Jahanzaib (A), Owais (B), Huzaifa (decider) | ⏳ Phase 4 |
+
+## 8. Decisions log
+
+| Date | Decision | By | Record |
+|---|---|---|---|
+| 30 Nov 2026 | Phase 0 plan approved | lead | #1 |
+| 1 Dec 2026 | Enhancements ADRs 0006–0009 approved | lead | #24 |
+| 1 Dec 2026 | Phase 1 plan approved; supply-chain task 9 added (ADR 0010) | lead | #33, #35 |
+| 1 Dec 2026 | T4 evaluation-only stress network | lead | ADR 0011, #34 |
+| 2 Dec 2026 | Trivy gate: try the Batfish test build, not a mass ignore list | lead | issue #40 |
+| 2 Dec 2026 | Fix every issue as it appears; never carry it forward | lead | this tracker |
+| 2 Dec 2026 | Quality upgrades 1–5 within approved scope, recorded in ADR 0012 (ADR 0005 is ESLint) | lead | #44 |
+| 2 Dec 2026 | No force-push anywhere (repository rule); branches are updated by merging main | repo rule | #43 |
+| 3 Dec 2026 | Uploads touching neither ACL nor routing are rejected | lead | issue #5 |
+| 3 Dec 2026 | Ablation: full gate, −C1, −C2, −C3, −C4 (= `any_warning`), no gate (= `batfish_only`); false PASS, unnecessary UNKNOWN and McNemar per variant | coordinator, delegated by the lead | ADR 0012 (#44) |
+| 4 Dec 2026 | An upload changing both ACL and routing blocks is `MIXED` (already ADR 0004; corrected in #44 where it was listed as open) | ADR 0004 | #44 |
+| 3 Dec 2026 | Master tracker kept in `docs/TRACKER.md`, updated with every change | lead | #45 |
+| 3 Dec 2026 | Merge #39 after the errors move (CLAUDE.md: exceptions in `changetwin/errors.py`) | lead | #39 |
+| 4 Dec 2026 | Merge the records PRs #43, #44, #45 | lead | this file |
+
+## 9. Added scope (all within the approved proposal)
+
+| Addition | Phases | Record |
+|---|---|---|
+| Root cause + verified fix for FAILs | 2, 3, 5, 6 | ADR 0006 |
+| Differential impact report | 2, 3, 5 | ADR 0007 |
+| Coverage-gate value evaluation (3 workflows, McNemar) | 2, 4, 5, 6 | ADR 0008 |
+| Path view and explained ranking | 2, 3, 4 | ADR 0009 |
+| Supply-chain checks | 1 | ADR 0010 |
+| T4 stress network (evaluation only) | 4, 5 | ADR 0011 |
+| Quality upgrades: ablation, root-cause line, fix hint for UNKNOWN, benchmark + command catalogue, timing + exit codes | 2–5 | ADR 0012 (#44) |
+
+## 10. Later phases: what remains
+
+- **Phase 2 (core engine):** `ios_blocks`, `inventory`, `dependency`, `secrets` (Owais) · `batfish_client`, `verdict`, `gate`, `pipeline`, `cli` (Hasan) · `features`, `ml/baseline` (Jahanzaib) · FastAPI + React on mock data (Huzaifa) · golden regression for 5 demo cases · ADR 0006–0009 tasks · issue #5 code.
+- **Phase 3 (product & pilot):** 20 pilot cases + LOG (Hasan, Owais) · API wired, uploads with limits, Dockerfiles, nginx, compose (Huzaifa) · `run_eval.py` dry run (Jahanzaib) · report sections, topology view.
+- **Phase 4 (150 cases & ML):** mutations, generator, validator, `run_all` (Owais, Hasan) · hand labelling, kappa, training with held-out folds, model hash (Jahanzaib) · priority in the app (Huzaifa) · T4.
+- **Phase 5 (evaluation & hardening):** frozen-engine rerun, `summary.csv`, charts, error analysis, gate value, ablation · user manual, release checklist · `v1.0`.
+- **Phase 6 (report & defence):** report, poster, slides, demo video, handover, two rehearsals, supervisor sign-off.
+
+## 11. Risks being watched
+
+| Risk | Mitigation | Status |
+|---|---|---|
+| Batfish image carries fixable HIGH/CRITICAL CVEs | test build (#40); return to the next official release | 🔄 |
+| Parallel runs collide on one Batfish | unique network names (#41) | 🔄 |
+| Agents clashing on shared scratch files or the git stash | workspace rules in every agent file (#43) | 🔍 |
+| Flaky axe test under machine load | measured per-test timeout, no weakened assertion | ⏳ |
+| Low memory when several nox runs overlap | one heavy run at a time | ✅ in practice |
+| Drive or usage-limit interruptions | worktree state checked on resume; agents relaunched with exact state | ✅ in practice |
+| Phase 1 tag name differs between `PHASES.md` (`v0.1-evidence`) and `PHASE-1.md` (`v0.1-labs`) | aligned to `v0.1-labs` | ✅ #44 |

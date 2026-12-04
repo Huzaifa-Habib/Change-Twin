@@ -39,3 +39,13 @@ Whether, and how, the supervisor allows AI tools in the FYDP is tracked in
 | 2026-12-01 | #30 | huzaifa-m5 | Prompt 8 packs for Huzaifa's PRs, pack README and template, knowledge-check gate change in PHASES.md and CLAUDE.md | Huzaifa |
 | 2026-12-01 | #31 | coordinator | Phase 0 close: verification evidence in `docs/phases/PHASE-0.md`, `CHANGELOG.md`, `docs/progress.md`, AI-use rows | Huzaifa |
 | 2026-12-01 | #32 | huzaifa-m5 | Prompt 8 pack for #28, pack README row, learning-file header update (no learning rows written), `PROMPTS.md` and study-guide notes | Huzaifa |
+| 2026-12-01 | #33 | coordinator | Phase 1 plan `docs/phases/PHASE-1.md` (approved by the user, task 9 added on approval) and `docs/progress.md` | Huzaifa |
+| 2026-12-01 | #34 | huzaifa-m5 | ADR 0011 (T4 evaluation-only stress network, planned work), PHASES.md T4 tasks, CLAUDE.md scope line, `docs/study/enhancements.md` section, Prompt 8 pack | Huzaifa |
+| 2026-12-02 | #36 | owais-m1 | T1 `rules.yaml` and the T2 network: seven Cisco IOS configs, inventory.json, rules.yaml, README, unit and integration tests, Prompt 8 pack | Huzaifa |
+| 2026-12-02 | #37 | owais-m1 | T3 network: eight Cisco IOS configs, inventory.json, rules.yaml, README, unit and integration tests, Prompt 8 pack | Huzaifa |
+| 2026-12-02 | #38 | huzaifa-m5 | Report-page mock-up in `web/` with Vitest, RTL and axe tests; supervisor evidence template (meeting record blank), slide outline, video storyboard, AI-use rows for #31 and #32, Prompt 8 pack | Huzaifa |
+| 2026-12-02 | #42 | hasan-m2-m3 | Batfish experiments 1 to 7: scripts in `tools/experiments/`, fixtures, unit and integration tests, results and conclusions in `docs/batfish_notes.md`, Prompt 8 pack | Huzaifa |
+| 2026-12-04 | #39 | jahanzaib-m4 | `ml/train.py` dry run on seeded synthetic rows (leave-one-topology-out, macro-F1, baseline, SHA-256 model hash), `ml/rows.py`, `ml/synthetic.py`, rubric worked examples without levels, `ml/features.md` (closes #11), training errors in `changetwin/errors.py`, tests, Prompt 8 pack; merge of main by the coordinator | Huzaifa |
+| 2026-12-04 | #43 | huzaifa-m5 | AI-use rows and task ticks for merged PRs, CHANGELOG and progress, shared workspace rules in every agent file and `CONTRIBUTING.md`, Prompt 8 pack | Huzaifa |
+| 2026-12-04 | #44 | huzaifa-m5 | ADR 0012 quality upgrades (planned work), `docs/PHASES.md` section and exit gates, `docs/PROJECT_SPEC.md` `root_cause`/`fix_hint` and the issue #5 upload rule, Phase 1 tag aligned to `v0.1-labs`, Prompt 8 pack; two wording corrections by the coordinator | Huzaifa |
+| 2026-12-04 | #45 | coordinator | Master project tracker `docs/TRACKER.md` | Huzaifa |

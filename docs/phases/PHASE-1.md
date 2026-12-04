@@ -32,7 +32,7 @@ works before the engine is written. By the end:
 
 ## Tasks, in order
 
-### 1. [ ] T1 rules and T2 network
+### 1. [x] T1 rules and T2 network (done by owais-m1, review: Owais; merged in #36)
 - **Owner:** Owais (`owais-m1`) · **Branch:** `m1/t2-network` · **Depends on:** nothing
 - **Files:**
   - `networks/T1/rules.yaml` (R1–R6 for T1).
@@ -49,7 +49,7 @@ works before the engine is written. By the end:
   - Integration: every file PASSED; `layer3Edges` equals the inventory links in both directions; `initIssues`
     is empty (or every entry explained in the README).
 
-### 2. [ ] T3 network
+### 2. [x] T3 network (done by owais-m1, review: Owais; merged in #37)
 - **Owner:** Owais (`owais-m1`) · **Branch:** `m1/t3-network` · **Depends on:** nothing (runs in parallel with 1)
 - **Files:**
   - `networks/T3/configs/` for the 8 devices in PROJECT_SPEC §2, with separate OSPF per site.
@@ -59,7 +59,7 @@ works before the engine is written. By the end:
   - `inventory.json`, `rules.yaml`, `README.md`, and unit and integration tests as in task 1.
 - **Tests:** as task 1, plus a check that R1, R3 and R4 traffic crosses the WAN link.
 
-### 3. [ ] Batfish experiments (the "candidate hunt")
+### 3. [x] Batfish experiments (the "candidate hunt") (done by hasan-m2-m3, review: Hasan; merged in #42)
 - **Owner:** Hasan (`hasan-m2-m3`) · **Branch:** `m2/batfish-experiments` · **Depends on:** nothing (uses T1)
 - **Files:** `docs/batfish_notes.md` (new sections), `tools/experiments/` (small scripts, typed, kept for
   reproducibility) and the fixtures they use.
@@ -117,7 +117,7 @@ works before the engine is written. By the end:
 - **Tests:** unit tests for the masking (Hypothesis on random config text) and the hash manifest; an integration
   test regenerates case 1's evidence and compares it with the saved copy, ignoring volatile fields.
 
-### 7. [ ] Rubric examples and a training dry run
+### 7. [x] Rubric examples and a training dry run (done by jahanzaib-m4, review: Jahanzaib; merged in #39)
 - **Owner:** Jahanzaib (`jahanzaib-m4`) · **Branch:** `m4/train-dry-run` · **Depends on:** nothing
 - **Files:**
   - `ml/rubric.md`: abstract worked examples only, with **no labels for any case**.
@@ -129,7 +129,7 @@ works before the engine is written. By the end:
   training); the model hash is written and checked before loading; and an architecture test that `ml/` never
   reads `cases/` labels in Phase 1.
 
-### 8. [ ] Report-page mock-up and supervisor pack
+### 8. [x] Report-page mock-up and supervisor pack (done by huzaifa-m5, review: Huzaifa; merged in #38)
 - **Owner:** Huzaifa (`huzaifa-m5`) · **Branch:** `m5/report-mockup` · **Depends on:** nothing (uses
   `docs/schemas/examples/result.json`)
 - **Files:**

@@ -16,8 +16,12 @@ Example:
 
 __all__ = [
     "ChangeTwinError",
+    "FeatureRowError",
     "GoldenFileError",
+    "LeakageError",
+    "ModelIntegrityError",
     "SchemaError",
+    "TrainingError",
     "UploadRejectedError",
 ]
 
@@ -49,4 +53,27 @@ class UploadRejectedError(ChangeTwinError):
 
     Examples: a file over 20 MB, more than 200 zip entries, an absolute path, ``..``, a symlink,
     a duplicate name, or a path that resolves outside the extraction folder (zip slip).
+    """
+
+
+class TrainingError(ChangeTwinError):
+    """Severity-model training or evaluation (module M4) cannot go on.
+
+    Example: too few topologies for leave-one-topology-out folds. The subclasses below name the
+    failures a caller may need to tell apart.
+    """
+
+
+class FeatureRowError(TrainingError):
+    """A feature row has the wrong number of features, a bad value or a bad topology name."""
+
+
+class LeakageError(TrainingError):
+    """A row of the held-out topology was found in the training rows of the same fold."""
+
+
+class ModelIntegrityError(TrainingError):
+    """A model file is missing its SHA-256 record, or its SHA-256 does not match the record.
+
+    The model is never unpickled in this case: joblib files are pickles and can run code.
     """
