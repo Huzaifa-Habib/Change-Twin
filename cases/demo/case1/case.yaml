@@ -1,0 +1,10 @@
+# Demo case 1 (PROJECT_SPEC section 7). Expected verdict written from the spec before any run (c0a3db2).
+# Confirmed by the lead, Huzaifa, on 4 Dec 2026 for the team; see cases/demo/LOG.md.
+id: T1-INC-DEV-01
+topology: T1
+category: incomplete_device
+change_type: ACL
+target_rule: R1
+expected: UNKNOWN
+description: Permit guest to payroll (https) at the top of GUEST_IN on edge; core.cfg left out of the new snapshot
+expected_confirmed_by: Huzaifa

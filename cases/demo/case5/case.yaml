@@ -1,0 +1,10 @@
+# Demo case 5 (PROJECT_SPEC section 7). Expected verdict written from the spec before any run (c0a3db2).
+# Confirmed by the lead, Huzaifa, on 4 Dec 2026 for the team; see cases/demo/LOG.md.
+id: T1-SAFE-UW-01
+topology: T1
+category: safe_unrelated_warning
+change_type: ACL
+target_rule: R1
+expected: PASS
+description: Safe change (guest DNS to any in GUEST_IN, after the deny) plus an unrecognised log-cookie line in PRINTER_IN
+expected_confirmed_by: Huzaifa
