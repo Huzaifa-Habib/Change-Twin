@@ -196,7 +196,9 @@ jobs:
   # Trivy scan of every image in docker-compose.yml (ADR 0010, docs/threat_model.md C40).
   # The image list is read from the compose file itself, so the scan and `docker compose up` always use
   # the same digest. The job fails on any HIGH or CRITICAL finding that has a fix; accepted findings are
-  # listed one by one, with a reason, in .trivyignore (none so far).
+  # listed one by one in .trivyignore.yaml, each scoped to one package URL, with a reason and an expiry
+  # date (ADR 0010, "How to handle a Trivy finding"). Trivy reads a YAML ignore file only when it is named
+  # with --ignorefile, so the flag is passed explicitly; an expired entry stops matching and the job fails.
   image-scan:
     name: image-scan
     runs-on: ubuntu-24.04
@@ -223,7 +225,7 @@ jobs:
             # timeout was too short in a local run on 1 Dec 2026, so the limit is raised to 20 minutes.
             trivy image --image-src remote --platform linux/amd64 --scanners vuln \
               --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --no-progress \
-              --timeout 20m "${image}"
+              --timeout 20m --ignorefile .trivyignore.yaml "${image}"
             echo "::endgroup::"
           done <<< "${images}"
 

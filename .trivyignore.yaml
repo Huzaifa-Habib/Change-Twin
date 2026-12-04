@@ -1,0 +1,42 @@
+# Accepted Trivy findings for the CI image-scan gate (ADR 0010, "How to handle a Trivy finding").
+#
+# Read by `trivy image --ignorefile .trivyignore.yaml` in .github/workflows/ci.yml (job image-scan).
+# The gate itself is unchanged: any other fixable HIGH or CRITICAL finding still fails the job.
+# Rules, checked by tests/unit/test_trivyignore.py:
+#   - vulnerabilities only, one entry per id;
+#   - every entry is scoped to exact package URLs (purls), so the same id in any other package or version
+#     is still reported;
+#   - the statement names the reviewer and the date added; expired_at is at most 90 days later. After that
+#     date Trivy no longer applies the entry and the gate fails again until it is re-reviewed.
+#
+# CVE-2025-47273 (setuptools, path traversal in setuptools.package_index.PackageIndex; fixed in 78.1.1)
+#   Image:   batfish/allinone@sha256:a399e6dbb7cc91c020d0cd1dd0b04cb4e7fdb948643fd477b1fd95cfe67e159b
+#            (test-2026.12.02.3951, pinned in docker-compose.yml by PR #48)
+#   Applies to: pkg:pypi/setuptools@70.3.0 only. Trivy reports it under the aggregated "Python" target with
+#            no file path, because it reads it from pip 26.3's own SBOM,
+#            /opt/venv/lib/python3.14/site-packages/pip/_vendor/bom.cdx.json. A `paths` scope cannot match
+#            a finding with no path, so the scope is the exact purl.
+#   Why not exploitable here (checked in the image on 4 Dec 2026 with `docker run --rm --network none
+#   --entrypoint sh <digest>`; log E:/dev-cache/huzaifa-t9-image-facts.log, and by hasan-m2-m3 in
+#   docs/batfish_notes.md, "Batfish test build test-2026.12.02.3951"):
+#     1. The only file in the image naming setuptools 70.3.0 is that bom.cdx.json; pip's vendor.txt says
+#        `setuptools==70.3.0` because pip vendors pkg_resources (only LICENSE and __init__.py) from it.
+#     2. The installed setuptools is 84.2.1 (/opt/venv/.../setuptools-84.2.1.dist-info; `import setuptools`
+#        in /opt/venv/bin/python gives 84.2.1), later than the fixed 78.1.1, and Trivy reports no finding
+#        for it.
+#     3. There is no package_index.py (the vulnerable module) anywhere in the image.
+#   Also: our compose entrypoint starts only Batfish (never pip or easy_install), and the container is
+#   bound to 127.0.0.1 and runs as uid 1000 with read_only, cap_drop ALL and no-new-privileges.
+#   Review by: when the next official Batfish release is published (re-scan it and drop this entry if it is
+#   clean), or 2027-01-31, whichever is first.
+vulnerabilities:
+  - id: CVE-2025-47273
+    purls:
+      - "pkg:pypi/setuptools@70.3.0"
+    expired_at: 2027-01-31
+    statement: >-
+      Added: 2026-12-04. Reviewer: pending review by the lead, Huzaifa. False positive for this image:
+      setuptools 70.3.0 is only named in pip 26.3's vendored SBOM (pip/_vendor/bom.cdx.json; pip vendors
+      pkg_resources from it), the installed setuptools is 84.2.1 (fixed in 78.1.1), and no package_index.py
+      exists in the image. Review when the next official Batfish release is published or on 2027-01-31,
+      whichever is first.
