@@ -47,8 +47,23 @@ All notable changes to ChangeTwin are listed here. The format follows
   and CLI exit codes. `docs/PHASES.md` and `docs/PROJECT_SPEC.md` updated, including the issue #5 upload rule.
 - `docs/TRACKER.md`, the master project tracker (#45).
 - `docs/ai_usage.md` rows for #39, #43, #44 and #45.
+- Baseline rule check `tools/baseline_check.py`: all six rules hold in T1, T2 and T3 on the pinned Batfish
+  (Phase 1, task 4, #53).
+- `docs/ai_usage.md` rows for #46, #47, #48, #50, #51 and #53, and for #52, #54 and #56.
+
+### Fixed
+- Each Batfish run uses its own network (`<prefix>-<12 hex>`) and deletes it afterwards, so parallel runs no
+  longer overwrite each other (#47, closes #41); the T1/T2/T3 network tests use it too (#50, closes #49).
+- Web: the axe accessibility tests use a measured 30 s timeout so they no longer fail under machine load;
+  assertions unchanged (#51).
 
 ### Changed
+- ADR 0009 amended: the base value is the mean of the trees' root-node class shares (shown by the experiment
+  `ml/experiments/base_value.py`), and the weakness is reworded as split-order dependence (not consistent), with
+  citation (#52, closes #29).
+- Local Batfish pinned to the test build `test-2026.12.02.3951` (`sha256:a399e6db…`) to pass the Trivy image
+  gate; return to the next official release when published (#48, closes #40). All seven Phase 1 experiments
+  give the same answers on it.
 - `docs/PHASES.md`: the Phase 1 tag is `v0.1-labs`, matching the approved `docs/phases/PHASE-1.md` (#44).
 - `CLAUDE.md` scope lock: the in-scope list now names the "T4 evaluation-only stress network (ADR 0011)". The
   out-of-scope list is unchanged.

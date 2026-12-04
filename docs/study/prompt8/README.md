@@ -66,6 +66,13 @@ Then practise section (e) aloud until you can give it in about a minute.
 | #42 | Hasan (M2) | Batfish experiments (the "candidate hunt") | [`PR-42.md`](PR-42.md) |
 | #43 | Huzaifa (M5) | Phase 1 round 1 records and agent workspace rules | [`PR-43.md`](PR-43.md) |
 | #44 | Huzaifa (M5) | ADR 0012, quality upgrades within approved scope | [`PR-44.md`](PR-44.md) |
+| #47 | Hasan (M2) | Per-run Batfish network names (#41) | [`PR-47.md`](PR-47.md) |
+| #48 | Hasan (M2) | Batfish test build for the Trivy gate (#40) | [`PR-48.md`](PR-48.md) |
+| #50 | Owais (M1) | Per-run Batfish network names in the network tests (#49) | [`PR-50.md`](PR-50.md) |
+| #51 | Huzaifa (M5) | Stable axe accessibility tests under load | [`PR-51.md`](PR-51.md) |
+| #52 | Huzaifa (M5) | ADR 0009 base value and consistency wording (#29) | [`PR-52.md`](PR-52.md) |
+| #56 | Jahanzaib (M4) | `ml/experiments/` listed; ADR 0009 study notes resolved | [`PR-56.md`](PR-56.md) |
+| #53 | Hasan (M2) | Baseline rule check for T1, T2 and T3 | [`PR-53.md`](PR-53.md) |
 
 Packs for the other members' merged PRs (#4, #10, #19, #20, #22, #23) are written by their own agents.
 
