@@ -13,8 +13,11 @@ Each case is lab network T1 unchanged in ``old/`` and T1 plus one declared chang
 - the command lines used by cases 3, 4 and 5 are cited candidates from experiment 1
   (``tools/experiments/exp1_candidates.py``), never typos.
 
-The expected verdicts are drafts. Whether a member has confirmed them is not tested here: only a
-member may set ``expected_confirmed_by`` (CLAUDE.md, "Human-only work").
+The expected verdicts were drafted from the spec before any run and then confirmed by a member
+(CLAUDE.md, "Human-only work"). Only a member may set ``expected_confirmed_by``; these tests check
+that the recorded confirmation is consistent: every ``case.yaml`` names a :class:`Member`, the
+case README names the same member, and ``cases/demo/LOG.md`` has a confirmation entry for every
+case id.
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ import yaml
 from changetwin.schema import (
     CaseSpec,
     Category,
+    Member,
     Verdict,
     check_rules_against_inventory,
     load_case,
@@ -38,6 +42,7 @@ from tools.experiments.exp1_candidates import CANDIDATES, Candidate
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEMO_DIR = REPO_ROOT / "cases" / "demo"
+DEMO_LOG = DEMO_DIR / "LOG.md"
 T1_DIR = REPO_ROOT / "networks" / "T1"
 RANCID_HEADER = "!RANCID-CONTENT-TYPE: cisco"
 FORBIDDEN_WORDS = ("password", "secret", "community")
@@ -290,7 +295,10 @@ def test_readme_names_the_change_the_draft_and_the_gate(name: str) -> None:
     readme = (DEMO_DIR / name / "README.md").read_text(encoding="utf-8")
     assert design.case_id in readme
     assert f"`{design.expected}`" in readme
-    assert "expected_confirmed_by: null" in readme
+    case = load_case(DEMO_DIR / name / "case.yaml")
+    assert isinstance(case.expected_confirmed_by, Member)
+    assert f"`expected_confirmed_by: {case.expected_confirmed_by.value}`" in readme
+    assert "expected_confirmed_by: null" not in readme
     if design.candidate is not None:
         assert design.candidate in readme
         candidate = _candidate(design.candidate)
@@ -304,3 +312,22 @@ def test_apply_edits_rejects_an_anchor_that_is_not_unique() -> None:
         apply_edits({"a.cfg": b"x x"}, design)
     with pytest.raises(AssertionError, match="found 0 times"):
         apply_edits({"a.cfg": b"z"}, design)
+
+
+@pytest.mark.parametrize("name", CASE_NAMES)
+def test_expected_verdict_is_confirmed_by_a_member(name: str) -> None:
+    """A demo case may be run only after a member confirmed its expected verdict."""
+    case = load_case(DEMO_DIR / name / "case.yaml")
+    assert case.expected_confirmed_by is not None
+    assert isinstance(case.expected_confirmed_by, Member)
+
+
+@pytest.mark.parametrize("name", CASE_NAMES)
+def test_log_records_the_confirmation_of_every_case(name: str) -> None:
+    """``LOG.md`` has a table row: case id, folder, expected value and the confirming member."""
+    case = load_case(DEMO_DIR / name / "case.yaml")
+    assert case.expected_confirmed_by is not None
+    log = DEMO_LOG.read_text(encoding="utf-8")
+    row = f"| {case.id} | `{name}/` | `{case.expected}` | {case.expected_confirmed_by.value} |"
+    assert row in log.splitlines()
+    assert "confirmed" in log.lower()
