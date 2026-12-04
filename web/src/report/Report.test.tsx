@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { describe, expect, it } from "vitest";
 
+import { AXE_TEST_TIMEOUT_MS } from "../test/axe";
 import { Report } from "./Report";
 import type { Result } from "./result";
 import { exampleResult, FAIL_PATCH, hostileWarning, PASS_PATCH, withRule } from "./testFixtures";
@@ -183,19 +184,23 @@ describe("Report planned sections", () => {
 });
 
 describe("Report accessibility", () => {
-  it("has no axe violations for the example", async () => {
+  it("has no axe violations for the example", { timeout: AXE_TEST_TIMEOUT_MS }, async () => {
     const { container } = render(<Report result={exampleResult()} />);
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  it("has no axe violations with PASS, FAIL and hostile warnings", async () => {
-    const result = withRule(mixedResult(), 2, {
-      related_warnings: [hostileWarning("<script>alert(1)</script>", null)],
-      checks: { C1: "fail", C2: "skipped", C3: "fail" },
-    });
-    const { container } = render(<Report result={result} />);
-    expect(await axeViolations(container)).toEqual([]);
-  });
+  it(
+    "has no axe violations with PASS, FAIL and hostile warnings",
+    { timeout: AXE_TEST_TIMEOUT_MS },
+    async () => {
+      const result = withRule(mixedResult(), 2, {
+        related_warnings: [hostileWarning("<script>alert(1)</script>", null)],
+        checks: { C1: "fail", C2: "skipped", C3: "fail" },
+      });
+      const { container } = render(<Report result={result} />);
+      expect(await axeViolations(container)).toEqual([]);
+    },
+  );
 
   it("keeps a sensible keyboard order: the rule links R1 to R6, then nothing else", async () => {
     const user = userEvent.setup();
