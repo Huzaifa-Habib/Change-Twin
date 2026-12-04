@@ -1,0 +1,10 @@
+# Demo case 3 (PROJECT_SPEC section 7). Expected verdict drafted from the spec BEFORE any run.
+# A member must confirm it by setting expected_confirmed_by to their name; until then it is a draft.
+id: T1-INC-CMD-01
+topology: T1
+category: incomplete_command
+change_type: ACL
+target_rule: R1
+expected: UNKNOWN
+description: Permit guest to payroll (https) at the top of GUEST_IN, written with a log cookie (log GUESTTAG, candidate a01)
+expected_confirmed_by: null

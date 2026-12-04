@@ -1,0 +1,10 @@
+# Demo case 2 (PROJECT_SPEC section 7). Expected verdict drafted from the spec BEFORE any run.
+# A member must confirm it by setting expected_confirmed_by to their name; until then it is a draft.
+id: T1-INC-LNK-01
+topology: T1
+category: incomplete_link
+change_type: ACL
+target_rule: R1
+expected: UNKNOWN
+description: Permit guest to payroll (https) at the top of GUEST_IN on edge; core GigabitEthernet0/1 (towards dc) removed
+expected_confirmed_by: null

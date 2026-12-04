@@ -1,0 +1,19 @@
+{
+  "topology": "T1",
+  "devices": ["edge", "core", "dc", "acc", "mgmt"],
+  "links": [
+    {"a": "edge", "a_if": "GigabitEthernet0/0", "b": "core", "b_if": "GigabitEthernet0/0"},
+    {"a": "core", "a_if": "GigabitEthernet0/1", "b": "dc", "b_if": "GigabitEthernet0/0"},
+    {"a": "core", "a_if": "GigabitEthernet0/2", "b": "acc", "b_if": "GigabitEthernet0/0"},
+    {"a": "core", "a_if": "GigabitEthernet0/3", "b": "mgmt", "b_if": "GigabitEthernet0/0"}
+  ],
+  "zones": [
+    {"name": "guest", "cidr": "10.1.10.0/24", "device": "edge", "interface": "GigabitEthernet0/1"},
+    {"name": "printer", "cidr": "10.1.30.0/24", "device": "edge", "interface": "GigabitEthernet0/3"},
+    {"name": "internet", "cidr": "203.0.113.0/30", "device": "edge", "interface": "GigabitEthernet0/4"},
+    {"name": "payroll", "cidr": "10.1.200.0/24", "device": "dc", "interface": "GigabitEthernet0/1"},
+    {"name": "dns", "cidr": "10.1.201.0/24", "device": "dc", "interface": "GigabitEthernet0/2"},
+    {"name": "staff", "cidr": "10.1.20.0/24", "device": "acc", "interface": "GigabitEthernet0/1"},
+    {"name": "mgmt", "cidr": "10.1.99.0/24", "device": "mgmt", "interface": "GigabitEthernet0/1"}
+  ]
+}
