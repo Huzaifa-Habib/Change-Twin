@@ -57,3 +57,4 @@ Whether, and how, the supervisor allows AI tools in the FYDP is tracked in
 | 2026-12-04 | #53 | hasan-m2-m3 | `tools/baseline_check.py` (all six rules hold in T1, T2, T3), unit, negative, security and integration tests, notes section, Prompt 8 pack | Huzaifa (Hasan to review) |
 | 2026-12-04 | #52 | huzaifa-m5 | ADR 0009 amendment (base value = mean of the trees' root shares; split-order inconsistency with citation), base-value experiment `ml/experiments/base_value.py` with tests, study-guide corrections, Prompt 8 pack (closes #29) | Huzaifa (team approval reported by the lead, 4 Dec 2026) |
 | 2026-12-04 | #54 | coordinator | Records for #46 to #53 and the tracker update | Huzaifa |
+| 2026-12-04 | #56 | jahanzaib-m4 | `ml/experiments/` listed in `ml/README.md`; ADR 0009 study notes marked resolved by #52; Prompt 8 pack | Jahanzaib |

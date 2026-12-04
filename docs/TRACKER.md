@@ -97,7 +97,7 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | ADR 0009 base value and consistency wording | Huzaifa | ✅ 4 Dec 2026 | #52 (closes #29) |
 | Records for #46–#53 | Huzaifa | ✅ 4 Dec 2026 | #54 |
 | Records for #52, #54 and the team approvals | Huzaifa | 🔍 | `m5/records-4` |
-| `ml/experiments/` in `ml/README.md`; ADR 0009 study notes resolved | Jahanzaib | 🔄 | `m4/adr-0009-followup` |
+| `ml/experiments/` in `ml/README.md`; ADR 0009 study notes resolved | Jahanzaib | ✅ 4 Dec 2026 | #56 |
 
 ## 6. Open issues
 

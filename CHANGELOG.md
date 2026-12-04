@@ -49,7 +49,7 @@ All notable changes to ChangeTwin are listed here. The format follows
 - `docs/ai_usage.md` rows for #39, #43, #44 and #45.
 - Baseline rule check `tools/baseline_check.py`: all six rules hold in T1, T2 and T3 on the pinned Batfish
   (Phase 1, task 4, #53).
-- `docs/ai_usage.md` rows for #46, #47, #48, #50, #51 and #53, and for #52 and #54.
+- `docs/ai_usage.md` rows for #46, #47, #48, #50, #51 and #53, and for #52, #54 and #56.
 
 ### Fixed
 - Each Batfish run uses its own network (`<prefix>-<12 hex>`) and deletes it afterwards, so parallel runs no
