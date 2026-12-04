@@ -94,17 +94,18 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | Network tests on per-run names | Owais | ✅ 4 Dec 2026 | #50 (closes #49) |
 | Batfish test-build image (clears the Trivy gate) | Hasan | ✅ 4 Dec 2026 | #48 (closes #40) |
 | Flaky axe test (5 s timeout under load, seen 3 Dec) | Huzaifa | ✅ 4 Dec 2026 | #51 |
-| ADR 0009 base value and consistency wording | Huzaifa | 🔍 waits for the lead's review | #52 (closes #29) |
-| Records for #46–#53 | Huzaifa | 🔍 | `m5/records-3` |
+| ADR 0009 base value and consistency wording | Huzaifa | ✅ 4 Dec 2026 | #52 (closes #29) |
+| Records for #46–#53 | Huzaifa | ✅ 4 Dec 2026 | #54 |
+| Records for #52, #54 and the team approvals | Huzaifa | 🔍 | `m5/records-4` |
+| `ml/experiments/` in `ml/README.md`; ADR 0009 study notes resolved | Jahanzaib | ✅ 4 Dec 2026 | #56 |
 
 ## 6. Open issues
 
 | Issue | What | Owner | Planned in |
 |---|---|---|---|
 | #5 | Derive `change_type` from the diff for uploads; reject uploads touching neither ACL nor routing (decided 3 Dec) | Owais | Phase 2 |
-| #29 | ADR 0009 wording: (2) now; (1) the base value, confirmed by experiment (scikit-learn is in since #39) | Huzaifa | Phase 1 (unblocked) |
 
-Closed: #6, #7 (Phase 0); #11 (#39), #41 (#47), #49 (#50), #40 (#48), all 4 Dec 2026.
+Closed: #6, #7 (Phase 0); #11 (#39), #41 (#47), #49 (#50), #40 (#48), #29 (#52), all 4 Dec 2026.
 
 Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by ADR 0005; revisit in Phase 2.
 
@@ -114,15 +115,15 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 |---|---|---|
 | Review of PR #3 (ADRs, threat model) | Hasan | ⏳ carried from Phase 0 |
 | Review of PR #4 (rubric drafts) | Owais | ⏳ carried from Phase 0 |
-| Review of #42 conclusions (gate warning mapping, Cisco references, `reflect` blind spot) | Hasan | ⏳ |
-| Review of #39 rubric examples | labellers (Jahanzaib, Owais), decider Huzaifa | ⏳ |
+| Review of #42 conclusions (gate warning mapping, Cisco references, `reflect` blind spot) | Hasan | ✅ team approval reported by the lead, 4 Dec 2026 |
+| Review of #39 rubric examples | labellers (Jahanzaib, Owais), decider Huzaifa | ✅ team approval reported by the lead, 4 Dec 2026 |
 | Learning-file rows for every Prompt 8 pack (`docs/learning/*.md`, currently 0 rows each) | each member | ⏳ before the viva / Phase close |
 | Demo-case expected verdicts confirmed (`expected_confirmed_by`) | a member | ⏳ task 5 |
 | Supervisor sees Phase 1 evidence; meeting recorded in `docs/supervisor/phase-1-evidence.md` | Huzaifa | ⏳ |
 | `.trivyignore` entry for setuptools CVE-2025-47273 | Huzaifa | ⏳ in #35 |
-| Review of #52 (ADR 0009 amendment) and `ml/experiments/` placement | Huzaifa, Jahanzaib | ⏳ |
-| Review of #47, #48, #53 | Hasan | ⏳ |
-| Review of #50 | Owais | ⏳ |
+| Review of #52 (ADR 0009 amendment) and `ml/experiments/` placement | Huzaifa, Jahanzaib | ✅ 4 Dec 2026 |
+| Review of #47, #48, #53 | Hasan | ✅ team approval reported by the lead, 4 Dec 2026 |
+| Review of #50 | Owais | ✅ team approval reported by the lead, 4 Dec 2026 |
 | Severity labels (90) | Jahanzaib (A), Owais (B), Huzaifa (decider) | ⏳ Phase 4 |
 
 ## 8. Decisions log
@@ -144,6 +145,7 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 | 3 Dec 2026 | Merge #39 after the errors move (CLAUDE.md: exceptions in `changetwin/errors.py`) | lead | #39 |
 | 4 Dec 2026 | Merge the records PRs #43, #44, #45 | lead | this file |
 | 4 Dec 2026 | Swap the shared Batfish to the test build (agent's `docker stop` was blocked) | lead | #48 |
+| 4 Dec 2026 | All members approve the pending reviews (#39 rubric, #42, #47, #48, #50, #52, #53); not covering demo-case verdicts or the #35 exception, which come later | lead | this file |
 | 4 Dec 2026 | Run independent agents in parallel ("don't wait for memory"); only Batfish-dependent steps wait for the swap | lead | this file |
 
 ## 9. Added scope (all within the approved proposal)
