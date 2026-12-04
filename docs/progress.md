@@ -1,7 +1,7 @@
 # ChangeTwin progress
 
 **Current phase:** 1 (Lab networks & proof), plan approved 1 Dec 2026, in progress
-**Active:** tasks 1, 2, 3, 4, 7 and 8 merged (#36, #37, #42, #53, #39, #38); in progress: Owais (owais-m1) task 5 (demo cases) · Huzaifa (huzaifa-m5) task 9 (#35, final Trivy exception); in review: #52 (ADR 0009 wording, issue #29). Master tracker: `docs/TRACKER.md`.
+**Active:** Hasan (hasan-m2-m3) · Phase 1 · Task 6: evidence tool and demo evidence (`m2/evidence`). Tasks 1–5 and 7–9 merged (#36, #37, #42, #53, #57, #39, #38, #35). Then Phase 1 close. Master tracker: `docs/TRACKER.md`.
 **Last updated:** 4 Dec 2026
 
 | Phase | Status | Tag | Evidence |
