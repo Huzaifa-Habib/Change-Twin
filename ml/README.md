@@ -17,6 +17,13 @@
 - `synthetic.py`: `generate_rows(seed, rows_per_topology)`, clearly synthetic rows for the Phase 1 dry run
   (topologies `SYN-A`, `SYN-B`, `SYN-C`, classes from random weights). They are never written to disk and are
   not labels.
+- `experiments/`: small, reproducible experiments that back a statement in an ADR (see
+  `experiments/README.md`). `base_value.py` is the evidence for ADR 0009 ("Evidence for the base value"): it fits
+  the spec's forest on synthetic rows only from `synthetic.py`, splits each prediction into per-tree path
+  contributions and checks which base value makes them add up to `predict_proba`. It writes nothing to disk and
+  makes no labels. Run it with `uv run python -m ml.experiments.base_value` (`--seed` for another draw); it exits
+  0 when the mean of the trees' root-node class shares makes the sum exact within 1e-9 for every row. Tests:
+  `tests/unit/test_base_value_experiment.py`.
 - Errors: `TrainingError`, `FeatureRowError`, `LeakageError` and `ModelIntegrityError` live in
   `changetwin/errors.py` (all subclasses of `ChangeTwinError`), as CLAUDE.md requires.
 
