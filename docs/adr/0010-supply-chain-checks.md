@@ -145,8 +145,8 @@ with `--list-all-pkgs`), so a `paths` scope cannot match it. The entry is scoped
 release is published, or on that date, whichever is first. With the entry, the unchanged gate exits 0 on
 the pinned image; with ignore loading disabled (`--ignorefile ""`) it still exits 1 on this one finding.
 
-**Status: exception pending review by the lead, Huzaifa.** The entry's reviewer field says so, and PR #35
-must not be merged until the lead has reviewed it. The gate flags are unchanged.
+**Status: exception approved by the lead, Huzaifa, on 4 Dec 2026** (recorded in the entry's reviewer field before
+PR #35 was merged). The gate flags are unchanged.
 
 ## Consequences
 - The scanner, the image digest and every action are fixed in the repository; a change to any of them is a

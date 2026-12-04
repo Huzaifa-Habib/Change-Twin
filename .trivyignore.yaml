@@ -35,7 +35,7 @@ vulnerabilities:
       - "pkg:pypi/setuptools@70.3.0"
     expired_at: 2027-01-31
     statement: >-
-      Added: 2026-12-04. Reviewer: pending review by the lead, Huzaifa. False positive for this image:
+      Added: 2026-12-04. Reviewer: Huzaifa (lead), approved 2026-12-04. False positive for this image:
       setuptools 70.3.0 is only named in pip 26.3's vendored SBOM (pip/_vendor/bom.cdx.json; pip vendors
       pkg_resources from it), the installed setuptools is 84.2.1 (fixed in 78.1.1), and no package_index.py
       exists in the image. Review when the next official Batfish release is published or on 2027-01-31,
