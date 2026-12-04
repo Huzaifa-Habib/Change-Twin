@@ -3,6 +3,7 @@ import axe from "axe-core";
 import { describe, expect, it } from "vitest";
 
 import { App } from "./App";
+import { AXE_TEST_TIMEOUT_MS } from "./test/axe";
 import { exampleResult } from "./report/testFixtures";
 
 const loadExample = () => Promise.resolve(exampleResult() as unknown);
@@ -18,7 +19,7 @@ describe("App", () => {
     ).toBeInTheDocument();
   });
 
-  it("has no axe accessibility violations", async () => {
+  it("has no axe accessibility violations", { timeout: AXE_TEST_TIMEOUT_MS }, async () => {
     const { container } = render(<App load={loadExample} />);
     await screen.findByRole("article");
     const results = await axe.run(container);
