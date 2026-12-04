@@ -168,7 +168,7 @@ repository's `trailing-whitespace` pre-commit hook removes that space. Nothing e
    'changetwin-t2', 'changetwin-t3']`: no `<prefix>-<hex>` network was left behind; the fixed names come from
    earlier runs and from those three tests. Their owner can switch them to `temporary_network`.
 
-**Update (4 Dec 2026), point 4:** fixed by PR #50 (issue #49, owner Owais), pending merge. In that PR the
+**Update (4 Dec 2026), point 4:** fixed by PR #50 (issue #49, owner Owais), merged (PR #50, 4 Dec 2026). In that PR the
 `session` fixture of `test_networks_t1.py`, `_t2.py` and `_t3.py` replaces `bf.set_network("changetwin-t1")`
 (and `-t2`, `-t3`) with `with temporary_network(bf, NETWORK_PREFIX):` around `init_snapshot`, so each module
 gets its own network, deleted at module teardown (read from `gh pr diff 50`). The fixed-name networks already
