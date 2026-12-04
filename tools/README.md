@@ -12,6 +12,17 @@
   Batfish service cannot overwrite each other (issue #41). pybatfish is in the `integration` dependency
   group.
 
+- `baseline_check.py` (Phase 1 task 4, owner Hasan): checks that each lab network (default T1, T2, T3) is a
+  valid baseline. It validates the network name and folder (they must stay inside `networks/`), the inventory
+  and rules, and that every inventory device has exactly one `configs/<device>.cfg`. In Batfish it checks
+  that every file `PASSED`, that `layer3Edges` equals the inventory links, and that all six rules hold
+  (PROJECT_SPEC section 6 "ok": DENY = any SUCCESS row, ALLOW = no FAILURE row; no rows at all, or any
+  `INSUFFICIENT_INFO` trace, also fails). It prints one table per network. Exit codes: 0 all OK, 1 a check
+  failed, 2 an input was rejected (nothing sent to Batfish), 3 Batfish failed. Public functions:
+  `resolve_network_dir`, `load_network`, `rule_flow`, `traffic_ok`, `judge_rule`, `expected_edges`,
+  `compare_edges`, `device_file_problems`, `format_report` (pure, unit-tested), and `check_network` with
+  `BatfishBackend` (Batfish I/O, in a `temporary_network`).
+
 - `export_schemas.py` (Phase 0 task 6, owner Huzaifa): writes the JSON Schemas of the four data formats
   from `changetwin/schema.py` to `docs/schemas/` (sorted keys, LF, trailing newline). `--check` writes
   nothing and exits 1 if a committed schema is missing or out of date; `tests/unit/test_schema.py` runs the
@@ -23,6 +34,7 @@ uv run python -m tools.export_schemas          # regenerate docs/schemas/*.schem
 uv run python -m tools.export_schemas --check  # exit 1 if they are stale
 docker compose up -d
 uv run --group integration python tools/batfish_smoke.py tests/integration/fixtures/smoke
+uv run --group integration python -m tools.baseline_check          # T1, T2 and T3
 ```
 
 **Later.** `evidence.py` and the case generators.
