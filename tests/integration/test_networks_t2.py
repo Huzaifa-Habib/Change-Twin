@@ -11,6 +11,7 @@ Phase 1 task 4. The expected dispositions and paths below were written from the 
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from ipaddress import IPv4Network
 from pathlib import Path
 from typing import Any
@@ -26,11 +27,13 @@ from tools.batfish_smoke import (
     fetch_parse_status,
     judge_parse_status,
     main,
+    temporary_network,
     validate_snapshot_dir,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 T2_DIR = REPO_ROOT / "networks" / "T2"
+NETWORK_PREFIX = "changetwin-t2"
 DEVICES = ("edge", "core1", "core2", "floor1", "floor2", "dc", "mgmt")
 EXPECTED_FILES = sorted(f"configs/{device}.cfg" for device in DEVICES)
 HOST_OFFSET = 10
@@ -60,14 +63,18 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.fixture(scope="module")
-def session() -> Any:
-    """A pybatfish session with the T2 snapshot loaded."""
+def session() -> Iterator[Any]:
+    """A pybatfish session with the T2 snapshot loaded in a per-run network.
+
+    The network is named ``changetwin-t2-<12 hex>`` and is deleted when the module ends,
+    also on failure, so runs sharing one Batfish cannot overwrite each other (issue #49).
+    """
     from pybatfish.client.session import Session  # noqa: PLC0415
 
     bf = Session(host=DEFAULT_HOST, port=DEFAULT_PORT)
-    bf.set_network("changetwin-t2")
-    bf.init_snapshot(str(validate_snapshot_dir(T2_DIR, REPO_ROOT)), name="t2", overwrite=True)
-    return bf
+    with temporary_network(bf, NETWORK_PREFIX):
+        bf.init_snapshot(str(validate_snapshot_dir(T2_DIR, REPO_ROOT)), name="t2", overwrite=True)
+        yield bf
 
 
 @pytest.fixture(scope="module")
