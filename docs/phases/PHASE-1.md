@@ -75,7 +75,7 @@ works before the engine is written. By the end:
 - **Tests:** each experiment script has a unit test for its pure parsing part; an integration test re-runs
   experiments 2 and 3 so the notes cannot drift silently.
 
-### 4. [ ] Baseline rule check
+### 4. [x] Baseline rule check (done by hasan-m2-m3, review: Hasan; merged in #53)
 - **Owner:** Hasan (`hasan-m2-m3`) · **Branch:** `m2/baseline-check` · **Depends on:** 1, 2
 - **Files:** `tools/baseline_check.py`, `tests/unit/test_baseline_check.py`,
   `tests/integration/test_baseline.py`.

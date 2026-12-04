@@ -1265,3 +1265,63 @@ changed. The experiment fixtures that model the demo cases (the demo permit for 
 `core.cfg`, and the candidate lines for demo cases 3 and 4) give the same answers, so the demo cases planned
 from them are unaffected. The demo cases themselves and their golden files do not exist yet
 (`cases/demo/` holds only a README, `tests/golden/` only a README), so there is no golden result to compare.
+
+## Baseline rule check (Phase 1 task 4, 4 Dec 2026)
+
+**What it checks.** `tools/baseline_check.py` runs, for T1, T2 and T3: `fileParseStatus` (every file
+`PASSED`), `layer3Edges` (equal to the inventory links, both directions, nothing extra), and `reachability`
+for each rule with `actions=SUCCESS` and with `actions=FAILURE`. Following experiment 4, a DENY rule holds
+when there is no SUCCESS row and an ALLOW rule holds when there is no FAILURE row. Two baseline-only
+conditions also fail a rule: no rows for either action, and any trace ending in `INSUFFICIENT_INFO`
+(experiment 5). The flows are built from `rules.yaml` and `inventory.json`; a unit test proves that for T1
+they equal the hand-written `T1_FLOWS` of experiment 4.
+
+**Versions.** Image `batfish/allinone@sha256:a399e6dbb7cc91c020d0cd1dd0b04cb4e7fdb948643fd477b1fd95cfe67e159b`
+(local tag `batfish/allinone:test-2026.12.02.3951`, created `2026-12-02T13:01:50Z`, from
+`docker image inspect`; the test build of PR #48), service `2026.12.02.3951` (`GET /v2/version` returned
+`{"Batfish":"2026.12.02.3951","api_version":"0.0.0"}`), pybatfish `2026.09.17.3748`.
+
+**Output** (`uv run --group integration python -m tools.baseline_check`, exit code 0):
+
+```
+versions: Batfish 2026.12.02.3951, pybatfish 2026.09.17.3748; network: changetwin-baseline-b01074ab92f6
+baseline T1:
+Rule  Name                   Expect  SUCCESS_rows  FAILURE_rows  Dispositions         ok   Holds
+----  ---------------------  ------  ------------  ------------  -------------------  ---  -----
+R1    Guest to Payroll       DENY    0             1             DENIED_IN            no   yes
+R2    Guest to Internet      ALLOW   1             0             EXITS_NETWORK        yes  yes
+R3    Staff to DNS           ALLOW   1             0             DELIVERED_TO_SUBNET  yes  yes
+R4    Staff to Payroll       ALLOW   1             0             DELIVERED_TO_SUBNET  yes  yes
+R5    Printer to Staff       DENY    0             1             DENIED_IN            no   yes
+R6    Management to routers  ALLOW   1             0             ACCEPTED             yes  yes
+T1: OK
+baseline T2:
+Rule  Name                   Expect  SUCCESS_rows  FAILURE_rows  Dispositions         ok   Holds
+----  ---------------------  ------  ------------  ------------  -------------------  ---  -----
+R1    Guest to Payroll       DENY    0             1             DENIED_IN            no   yes
+R2    Guest to Internet      ALLOW   1             0             EXITS_NETWORK        yes  yes
+R3    Staff to DNS           ALLOW   1             0             DELIVERED_TO_SUBNET  yes  yes
+R4    Staff to Payroll       ALLOW   1             0             DELIVERED_TO_SUBNET  yes  yes
+R5    Printer to Staff       DENY    0             1             DENIED_IN            no   yes
+R6    Management to routers  ALLOW   1             0             ACCEPTED             yes  yes
+T2: OK
+baseline T3:
+Rule  Name                   Expect  SUCCESS_rows  FAILURE_rows  Dispositions         ok   Holds
+----  ---------------------  ------  ------------  ------------  -------------------  ---  -----
+R1    Guest to Payroll       DENY    0             1             DENIED_IN            no   yes
+R2    Guest to Internet      ALLOW   1             0             EXITS_NETWORK        yes  yes
+R3    Staff to DNS           ALLOW   1             0             DELIVERED_TO_SUBNET  yes  yes
+R4    Staff to Payroll       ALLOW   1             0             DELIVERED_TO_SUBNET  yes  yes
+R5    Printer to Staff       DENY    0             1             DENIED_IN            no   yes
+R6    Management to routers  ALLOW   1             0             ACCEPTED             yes  yes
+T3: OK
+baseline: OK, all rules hold in T1, T2, T3
+```
+
+**Conclusions.**
+1. All six rules hold in T1, T2 and T3, every file passed, and `layer3Edges` equals each inventory.
+2. Every rule returned exactly one example row per action in which it had traffic, in all three networks;
+   the dispositions are the same as in experiment 4 (`DENIED_IN` for R1 and R5, `EXITS_NETWORK` for R2,
+   `DELIVERED_TO_SUBNET` for R3 and R4, `ACCEPTED` for R6).
+3. Afterwards `Session.list_networks()` listed no network containing `baseline`, so the per-run network was
+   deleted.

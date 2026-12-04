@@ -775,6 +775,10 @@ the forest base value is the **mean of the 100 root shares**. That is close to t
 equal to it. Additivity holds only with the mean of the root shares. Confirm this with a small experiment when
 `ranking.py` is written; if confirmed, ask Huzaifa (the ADR's author) to correct the wording, since I do not edit
 that file.
+**Resolved by PR #52 (issue #29, 4 Dec 2026).** `ml/experiments/base_value.py` confirmed it on 90 synthetic rows:
+with `bootstrap=True` the mean of the root shares adds up to `predict_proba` within 5.6e-16, while the training-set
+share is off by up to 0.0097 on all 90 rows (with `bootstrap=False` both agree); ADR 0009 now says "mean of the
+trees' root-node class shares".
 
 **TreeSHAP, and why we did not use it.**
 - TreeSHAP computes Shapley values for trees: each feature's effect is averaged over **every order** in which the
@@ -792,6 +796,8 @@ that file.
   so the method is not consistent; we state this weakness." Read Lundberg, Erion and Lee (2018), "Consistent
   individualized feature attribution for tree ensembles", before the viva, and raise the ADR wording with
   Huzaifa.
+  **Resolved by PR #52 (issue #29, 4 Dec 2026):** ADR 0009 now says that a feature's credit depends on the order
+  of the splits, so the method is not consistent, and cites Lundberg, Erion and Lee (2018), arXiv:1802.03888.
 - Why we still chose path contributions (ADR 0009): **no new dependency** (`shap` pulls in `numba` and
   `llvmlite`, compiled parts that add supply-chain surface, `pip-audit` work and wheel risk on Python 3.12);
   **exact additivity** that a test can check; about **fifty lines** over scikit-learn's public tree arrays; easy to

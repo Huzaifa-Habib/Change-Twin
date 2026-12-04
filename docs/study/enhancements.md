@@ -150,8 +150,11 @@ and priority 3." (Invented numbers.)
 
 **Why per-tree path contributions and not TreeSHAP?** TreeSHAP needs the `shap` package, a big dependency with
 compiled parts. Path contributions need about fifty lines over scikit-learn's own tree arrays, add up exactly,
-and are easy to explain. The known weakness (they can favour features split near the root) is acceptable for
-shallow trees and is stated in the report.
+and are easy to explain. The base value they add up from is the mean of the trees' root-node class shares, not
+the training-set share, because each tree is grown on a bootstrap sample (checked by experiment in
+`ml/experiments/base_value.py`, issue #29). The known weakness: a feature's credit depends on the order of the
+splits, so the method is not consistent (Lundberg, Erion and Lee 2018). That is acceptable for shallow trees and
+is stated in the report.
 
 **Why this makes ChangeTwin more than a Batfish wrapper.** Batfish has no picture of your inventory and no
 ranking at all. ChangeTwin shows the path on the engineer's own topology and opens up its own model's

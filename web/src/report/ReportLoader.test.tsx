@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { describe, expect, it, vi } from "vitest";
 
+import { AXE_TEST_TIMEOUT_MS } from "../test/axe";
 import { LoadError } from "./loadExample";
 import { describeLoadFailure, ReportLoader } from "./ReportLoader";
 import { exampleResult } from "./testFixtures";
@@ -59,7 +60,7 @@ describe("ReportLoader", () => {
     expect(alert).not.toHaveTextContent("secret stack detail");
   });
 
-  it("has no axe violations in the error state", async () => {
+  it("has no axe violations in the error state", { timeout: AXE_TEST_TIMEOUT_MS }, async () => {
     const { container } = render(<ReportLoader load={() => Promise.resolve(null)} />);
     await screen.findByRole("alert");
     const results = await axe.run(container);
