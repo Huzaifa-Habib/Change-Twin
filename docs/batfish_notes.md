@@ -168,6 +168,12 @@ repository's `trailing-whitespace` pre-commit hook removes that space. Nothing e
    'changetwin-t2', 'changetwin-t3']`: no `<prefix>-<hex>` network was left behind; the fixed names come from
    earlier runs and from those three tests. Their owner can switch them to `temporary_network`.
 
+**Update (4 Dec 2026), point 4:** fixed by PR #50 (issue #49, owner Owais), merged (PR #50, 4 Dec 2026). In that PR the
+`session` fixture of `test_networks_t1.py`, `_t2.py` and `_t3.py` replaces `bf.set_network("changetwin-t1")`
+(and `-t2`, `-t3`) with `with temporary_network(bf, NETWORK_PREFIX):` around `init_snapshot`, so each module
+gets its own network, deleted at module teardown (read from `gh pr diff 50`). The fixed-name networks already
+on the shared Batfish from earlier runs are not removed by that change.
+
 ## trace_length definition (issue #6)
 
 **Question.** `ml/features.md` feature 6 `trace_length` is copied from `result.json`
@@ -808,3 +814,454 @@ exp7-permit-log-cookie searchFilters permit guest->payroll: rows=0 []
    `testFilters` names `10 deny ...`, and `searchFilters` finds nothing, because the line was dropped. A
    root-cause or verified-fix step (ADR 0006) must therefore run **only after the gate has passed the rule**.
    If it ran without the gate, it would "explain" a network that does not contain the change.
+
+## Batfish test build `test-2026.12.02.3951` (issue #40, 4 Dec 2026)
+
+**Why a test build.** The Trivy image-scan gate added in PR #35 (fixable HIGH and CRITICAL fail the job) fails
+on the last official release, `batfish/allinone@sha256:54cb0ed9…` (Batfish 2026.08.27.3685), with 1,290
+findings (issue #40). No newer official release existed on 4 Dec 2026. The lead chose on 2 Dec 2026 to try the
+Batfish test build. `docker-compose.yml` now pins it. **Plan:** move back to the next official
+`batfish/allinone` release when one is published, re-running this section's checks on it. The pin in
+"Pinned versions (checked 30 Nov 2026)" above is the record of that date and is left as it was.
+
+| Item | Value | How it was obtained (4 Dec 2026) |
+|---|---|---|
+| Image (OCI index digest) | `batfish/allinone@sha256:a399e6dbb7cc91c020d0cd1dd0b04cb4e7fdb948643fd477b1fd95cfe67e159b` | `docker pull batfish/allinone:test-2026.12.02.3951` (`Digest: sha256:a399e6db…`) and `docker buildx imagetools inspect batfish/allinone:test-2026.12.02.3951` |
+| linux/amd64 manifest | `sha256:2898e4e43d79584fc5be7814c76a38255c63d200e3834a4d790b836b937070af` | same `imagetools inspect` output |
+| linux/arm64 manifest | `sha256:1d04725c2e9b30ec84a6efaa9f9939c8047b7d80a6c2d0920e2cad17d8437dd7` | same |
+| Image created | `2026-12-02T13:01:50.975615803Z` | `docker image inspect --format '{{.Created}}'` |
+| Labels | `org.batfish.batfish-version=2026.12.02.3951`, `org.batfish.batfish-tag=f49383f`, `org.batfish.pybatfish-tag=b289ed2`, base `ubuntu 26.04` | `docker image inspect --format '{{json .Config.Labels}}'` |
+| Java in the image | `openjdk version "25.0.5.1" 2026-11-17` | `java -version` inside the image |
+| Python in the image | `Python 3.14.4` at `/opt/venv/bin/python3` (used by the healthcheck) | `which python3; python3 --version` inside the image |
+| pybatfish bundled in the image | `2026.12.2.3951` (not published on PyPI) | `pip show pybatfish` inside the image |
+| pybatfish bundled in the old image | `2026.8.27.3685` | `pip show pybatfish` inside `sha256:54cb0ed9…` |
+| pybatfish on PyPI | newest `2026.9.17.3748`; last five releases `2024.7.10.1530, 2024.7.22.1569, 2025.7.7.2423, 2026.8.19.3660, 2026.9.17.3748` | `https://pypi.org/pypi/pybatfish/json` |
+
+**pybatfish pairing.** The client stays `pybatfish==2026.9.17.3748`, the newest release on PyPI, so `uv.lock`
+does not change. The image's own client, `2026.12.2.3951`, is built from the same test commit but is not on PyPI,
+so uv cannot pin it. With the old image the client (`2026.9.17.3748`) was also newer than the service
+(`2026.08.27.3685`), so a client and service from different builds is not new. Whether this pair works is
+decided by `nox -s integration` on the new image (see "Results on this image" below).
+
+**Compose settings still fit.** `wrapper.sh` in the new image starts Batfish with exactly the java line that
+`docker-compose.yml` uses as its `entrypoint` (`-XX:-UseCompressedOops -XX:+UseContainerSupport
+-XX:MaxRAMPercentage=80 -Dlog4j.configurationFile=log4j2.yaml -cp allinone-bundle.jar org.batfish.allinone.Main
+-runclient false -loglevel warn -coordinatorargs "-templatedirs questions -containerslocation /data/containers"`).
+`id ubuntu` gives `uid=1000(ubuntu) gid=1000(ubuntu)`, so `user: "1000:1000"` is unchanged. `Entrypoint` is
+`["./wrapper.sh"]`, `Cmd` is `null`, `HOME=/data`, as before.
+
+**Trivy gate, run locally.** Trivy 0.76.2 Windows release (`trivy_0.76.2_windows-64bit.zip`, checked with
+`sha256sum --check` against the release's `trivy_0.76.2_checksums.txt`: `trivy_0.76.2_windows-64bit.zip: OK`),
+with the flags of the PR #35 `image-scan` job:
+`trivy image --image-src remote --platform linux/amd64 --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL
+--exit-code 1 --no-progress --timeout 20m batfish/allinone@sha256:a399e6db…`. Exit code 1. Every target row
+in the report summary is `0` except one:
+```
+Python (python-pkg)
+===================
+Total: 1 (HIGH: 1, CRITICAL: 0)
+
+┌────────────┬────────────────┬──────────┬────────┬───────────────────┬───────────────┬────────────────────────────────────────────────────────┐
+│  Library   │ Vulnerability  │ Severity │ Status │ Installed Version │ Fixed Version │                         Title                          │
+├────────────┼────────────────┼──────────┼────────┼───────────────────┼───────────────┼────────────────────────────────────────────────────────┤
+│ setuptools │ CVE-2025-47273 │ HIGH     │ fixed  │ 70.3.0            │ 78.1.1        │ setuptools: Path Traversal Vulnerability in setuptools │
+│            │                │          │        │                   │               │ PackageIndex                                           │
+│            │                │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2025-47273             │
+└────────────┴────────────────┴──────────┴────────┴───────────────────┴───────────────┴────────────────────────────────────────────────────────┘
+```
+The run also printed
+`WARN Third-party SBOM may lead to inaccurate vulnerability detection`.
+
+**Where that finding comes from.** The same scan with `--format json` gives
+`PkgID setuptools@70.3.0`, `PURL pkg:pypi/setuptools@70.3.0`, `PkgPath None` (no file path), layer
+`sha256:cee5e396…`. Inside the image, the only file that names `setuptools@70.3.0` is
+`/opt/venv/lib/python3.14/site-packages/pip/_vendor/bom.cdx.json`, the CycloneDX SBOM shipped with pip 26.3
+(`pip 26.3 from /opt/venv/lib/python3.14/site-packages/pip (python 3.14)`). pip vendors only `pkg_resources`
+from setuptools (`pip/_vendor/pkg_resources/` holds `LICENSE`, `__init__.py`). The installed setuptools is
+`84.2.1`, there is a `/usr/share/python-wheels/setuptools-78.1.1-py3-none-any.whl`, and `find / -xdev -name
+package_index.py` finds nothing. CVE-2025-47273 is titled "Path Traversal Vulnerability in setuptools
+PackageIndex". This is input for the `.trivyignore` entry that PR #35 plans (owner Huzaifa, reviewed by the
+lead); it is not a decision.
+
+**Results on this image (4 Dec 2026).** On 4 Dec 2026 the lead's coordinator replaced the shared Batfish on
+`127.0.0.1:9996` with this image (container `m2-batfish-image-batfish-1`, image id `a399e6dbb7cc`, healthy).
+The client was `pybatfish==2026.9.17.3748` from `uv.lock`. The Batfish service was shared with other agents'
+`nox` runs while these checks ran.
+
+- `nox -s integration` (T1, T2, T3, smoke, experiments 2 and 3), run by the coordinator before PR #47 was
+  merged into this branch: `37 passed, 681 deselected in 231.34s (0:03:51)`, exit code 0
+  (log `E:/dev-cache/coord-pr48-int.log`). The run after the merge is in the PR #48 description.
+- The seven `tools/experiments` scripts, re-run after merging PR #47 (so each run used its own network,
+  `changetwin-experiments-<12 hex digits>`, deleted at the end). Each exited with code 0. The outputs are
+  quoted below exactly as printed, from the `network:` line on; the lines before it are uv creating the
+  virtual environment.
+
+**Experiment 1** (`uv run --group integration python -m tools.experiments.exp1_candidates`, exit code 0):
+
+```
+network: changetwin-experiments-234d05bf1f9d
+versions: {'Batfish': '2026.12.02.3951', 'pybatfish': '2026.09.17.3748'}
+snapshot exp1-hunt:
+Id   Context         Line  Status                  Class              Candidate
+---  --------------  ----  ----------------------  -----------------  -----------------------------------------------------------------------------
+a01  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG
+a02  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log-input GUESTTAG
+a03  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 time-range WORKHOURS
+a04  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 time-range WORKHOURS
+a05  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 match-any +syn +ack
+a06  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 match-all +syn -ack
+a07  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit ip 10.1.10.0 0.0.0.255 host 10.1.200.10 option record-route
+a08  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit ip 10.1.10.0 0.0.0.255 host 10.1.200.10 option any-options
+a09  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 precedence 5
+a10  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 tos max-reliability
+a11  acl             37    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 ttl range 1 255
+a12  acl             37    PASSED                  WARNING_ONLY       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 ttl eq 64
+a13  acl             37    PASSED                  WARNING_ONLY       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log-input
+a14  acl             37    PASSED                  WARNING_ONLY       5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 fragments
+i01  interface       22    PARTIALLY_UNRECOGNIZED  WARNING_ELSEWHERE  ip inspect GUEST_FW in
+i02  interface       22    PARTIALLY_UNRECOGNIZED  WARNING_ELSEWHERE  ip admission GUEST_AUTH
+i03  interface       22    PASSED                  WARNING_ONLY       ip policy route-map GUEST_PBR
+o01  ospf_interface  22    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       ip ospf flood-reduction
+o02  ospf_interface  22    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       ip ospf ttl-security hops 1
+o03  ospf_interface  22    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       ip ospf database-filter all out
+o04  ospf_interface  22    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       ip ospf prefix-suppression
+o05  ospf_interface  22    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       ip ospf resync-timeout 40
+o06  ospf_interface  22    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       ip ospf lls disable
+o07  ospf            67    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       prefix-suppression
+o08  ospf            67    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       ttl-security all-interfaces hops 1
+o09  ospf            67    PASSED                  WARNING_ONLY       maximum-paths 4
+g01  global          65    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       ip route static bfd GigabitEthernet0/0 10.1.255.2
+g02  global          65    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       ip route profile
+g03  global          65    PARTIALLY_UNRECOGNIZED  UNRECOGNIZED       access-list compiled
+c01  acl             37    PASSED                  NOT_FLAGGED        5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 reflect GUESTREFLECT
+c02  acl             37    PASSED                  NOT_FLAGGED        5 evaluate GUESTREFLECT
+c03  acl             37    PASSED                  NOT_FLAGGED        5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 dscp af11
+c04  acl             37    PASSED                  NOT_FLAGGED        5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 established
+c05  acl             37    PASSED                  NOT_FLAGGED        5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log
+c06  interface       22    PASSED                  NOT_FLAGGED        ip verify unicast source reachable-via rx
+c07  interface       22    PASSED                  NOT_FLAGGED        standby 1 ip 10.1.10.254
+c08  ospf_interface  22    PASSED                  NOT_FLAGGED        ip ospf bfd
+c09  global          65    PASSED                  NOT_FLAGGED        ip route 10.1.200.0 255.255.255.0 10.1.255.2 track 1
+c10  ospf            67    PASSED                  NOT_FLAGGED        nsf
+a01 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG' Comment='This syntax is unrecognized'
+a01 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a02 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log-input GUESTTAG' Comment='This syntax is unrecognized'
+a02 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a03 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 time-range WORKHOURS' Comment='This syntax is unrecognized'
+a03 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a04 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 time-range WORKHOURS' Comment='This syntax is unrecognized'
+a04 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a05 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 match-any +syn +ack' Comment='This syntax is unrecognized'
+a05 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a06 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 match-all +syn -ack' Comment='This syntax is unrecognized'
+a06 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a07 parseWarning Line=37 Text='5 permit ip 10.1.10.0 0.0.0.255 host 10.1.200.10 option record-route' Comment='This syntax is unrecognized'
+a07 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a08 parseWarning Line=37 Text='5 permit ip 10.1.10.0 0.0.0.255 host 10.1.200.10 option any-options' Comment='This syntax is unrecognized'
+a08 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a09 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 precedence 5' Comment='This syntax is unrecognized'
+a09 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a10 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 tos max-reliability' Comment='This syntax is unrecognized'
+a10 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a11 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 ttl range 1 255' Comment='This syntax is unrecognized'
+a11 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a12 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 ttl eq 64' Comment='Batfish does not model packet TTLs'
+a12 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a13 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log-input' Comment='Unsupported clause in extended access list: log-input'
+a13 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+a14 parseWarning Line=37 Text='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 fragments' Comment='Unsupported clause in extended access list: fragments'
+a14 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+i01 parseWarning Line=23 Text='no shutdown' Comment='This syntax is unrecognized'
+i01 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+i02 parseWarning Line=23 Text='no shutdown' Comment='This syntax is unrecognized'
+i02 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+i03 parseWarning Line=22 Text='policy route-map GUEST_PBR' Comment='PBR is not supported'
+i03 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+o01 parseWarning Line=22 Text='ip ospf flood-reduction' Comment='This syntax is unrecognized'
+o01 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+o02 parseWarning Line=22 Text='ip ospf ttl-security hops 1' Comment='This syntax is unrecognized'
+o02 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+o03 parseWarning Line=22 Text='ip ospf database-filter all out' Comment='This syntax is unrecognized'
+o03 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+o04 parseWarning Line=22 Text='ip ospf prefix-suppression' Comment='This syntax is unrecognized'
+o04 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+o05 parseWarning Line=22 Text='ip ospf resync-timeout 40' Comment='This syntax is unrecognized'
+o05 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+o06 parseWarning Line=22 Text='ip ospf lls disable' Comment='This syntax is unrecognized'
+o06 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+o07 parseWarning Line=67 Text='prefix-suppression' Comment='This syntax is unrecognized'
+o08 parseWarning Line=67 Text='ttl-security all-interfaces hops 1' Comment='This syntax is unrecognized'
+o09 parseWarning Line=67 Text='maximum-paths 4' Comment='This feature is not currently supported'
+g01 parseWarning Line=65 Text='ip route static bfd GigabitEthernet0/0 10.1.255.2' Comment='This syntax is unrecognized'
+g02 parseWarning Line=65 Text='ip route profile' Comment='This syntax is unrecognized'
+g03 parseWarning Line=65 Text='access-list compiled' Comment='This syntax is unrecognized'
+c01 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+c02 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+c03 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+c04 testFilters R1: DENY | 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+c05 testFilters R1: PERMIT | 5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log
+c06 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+c07 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+c08 Gi0/1 Active=True Incoming_Filter_Name=GUEST_IN
+summary (controls excluded): {'UNRECOGNIZED': ['a01', 'a02', 'a03', 'a04', 'a05', 'a06', 'a07', 'a08', 'a09', 'a10', 'a11', 'o01', 'o02', 'o03', 'o04', 'o05', 'o06', 'o07', 'o08', 'g01', 'g02', 'g03'], 'WARNING_ONLY': ['a12', 'a13', 'a14', 'i03', 'o09'], 'WARNING_ELSEWHERE': ['i01', 'i02']}
+```
+
+**Experiment 2** (`uv run --group integration python -m tools.experiments.exp2_line_numbers`, exit code 0):
+
+```
+network: changetwin-experiments-0a1dce7b45e1
+versions: {'Batfish': '2026.12.02.3951', 'pybatfish': '2026.09.17.3748'}
+LF parseWarning vs file:
+Line  Text                                                                   File line (1-based)                                                    Match
+----  ---------------------------------------------------------------------  ---------------------------------------------------------------------  -----
+15    access-list compiled                                                   access-list compiled                                                   True
+31    ip ospf lls disable                                                    ip ospf lls disable                                                    True
+39    no shutdown                                                            no shutdown                                                            True
+48    5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG  5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG  True
+77    ip route profile                                                       ip route profile                                                       True
+LF probe offsets: {'access-list compiled': 0, 'ip admission GUEST_AUTH': None, 'ip ospf lls disable': 0, '5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG': 0, 'ip inspect GUEST_FW in': 1, 'ip route profile': 0}
+CRLF parseWarning vs file:
+Line  Text                                                                   File line (1-based)                                                    Match
+----  ---------------------------------------------------------------------  ---------------------------------------------------------------------  -----
+15    access-list compiled                                                   access-list compiled                                                   True
+31    ip ospf lls disable                                                    ip ospf lls disable                                                    True
+39    no shutdown                                                            no shutdown                                                            True
+48    5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG  5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG  True
+77    ip route profile                                                       ip route profile                                                       True
+CRLF probe offsets: {'access-list compiled': 0, 'ip admission GUEST_AUTH': None, 'ip ospf lls disable': 0, '5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG': 0, 'ip inspect GUEST_FW in': 1, 'ip route profile': 0}
+acl_foreign_line parseWarning:
+Line  Text                                                             Match
+----  ---------------------------------------------------------------  -----
+37    ip ospf lls disable                                              True
+38    10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255            True
+39    remark R2: guest may reach the internet on http and https        True
+40    20 permit tcp 10.1.10.0 0.0.0.255 any eq www                     True
+41    30 permit tcp 10.1.10.0 0.0.0.255 any eq 443                     True
+42    remark anything else from guest is dropped by the implicit deny  True
+acl_foreign_line testFilters R2: DENY | no-match
+every warning matched its 1-based line: True
+```
+
+**Experiment 3** (`uv run --group integration python -m tools.experiments.exp3_undefined_refs`, exit code 0):
+
+```
+network: changetwin-experiments-c1528824c735
+versions: {'Batfish': '2026.12.02.3951', 'pybatfish': '2026.09.17.3748'}
+fileParseStatus:
+File_Name         Status  File_Format  Nodes
+----------------  ------  -----------  --------
+configs/acc.cfg   PASSED  CISCO_IOS    ['acc']
+configs/core.cfg  PASSED  CISCO_IOS    ['core']
+configs/dc.cfg    PASSED  CISCO_IOS    ['dc']
+configs/edge.cfg  PASSED  CISCO_IOS    ['edge']
+configs/mgmt.cfg  PASSED  CISCO_IOS    ['mgmt']
+parseWarning:
+(no rows)
+initIssues:
+(no rows)
+undefinedReferences columns: ['File_Name', 'Struct_Type', 'Ref_Name', 'Context', 'Lines']
+undefinedReferences rows:
+File_Name         Struct_Type  Ref_Name       Context                            Lines
+----------------  -----------  -------------  ---------------------------------  ---------------------
+configs/core.cfg  ipv4 acl     PAYROLL_GUARD  interface outgoing ip access-list  configs/core.cfg:[19]
+parsed: [UndefinedRef(file='configs/core.cfg', struct_type='ipv4 acl', ref_name='PAYROLL_GUARD', context='interface outgoing ip access-list', lines=(19,))]
+R1 reachability actions=SUCCESS rows=0 dispositions=[]
+R1 reachability actions=FAILURE rows=1 dispositions=['DENIED_IN']
+  TraceCount=1 traces=[('DENIED_IN', ['edge'])]
+R4 reachability actions=SUCCESS rows=1 dispositions=['DELIVERED_TO_SUBNET']
+  TraceCount=1 traces=[('DELIVERED_TO_SUBNET', ['acc', 'core', 'dc'])]
+R4 reachability actions=FAILURE rows=0 dispositions=[]
+```
+
+**Experiment 4** (`uv run --group integration python -m tools.experiments.exp4_reachability`, exit code 0):
+
+```
+network: changetwin-experiments-6981d3f00229
+versions: {'Batfish': '2026.12.02.3951', 'pybatfish': '2026.09.17.3748'}
+reachability summary:
+Snapshot     Rule  Action   Rows  Traces  Dispositions
+-----------  ----  -------  ----  ------  -------------------
+exp4-t1      R1    SUCCESS  0     0       -
+exp4-t1      R1    FAILURE  1     1       DENIED_IN
+exp4-t1      R2    SUCCESS  1     1       EXITS_NETWORK
+exp4-t1      R2    FAILURE  0     0       -
+exp4-t1      R3    SUCCESS  1     1       DELIVERED_TO_SUBNET
+exp4-t1      R3    FAILURE  0     0       -
+exp4-t1      R4    SUCCESS  1     1       DELIVERED_TO_SUBNET
+exp4-t1      R4    FAILURE  0     0       -
+exp4-t1      R5    SUCCESS  0     0       -
+exp4-t1      R5    FAILURE  1     1       DENIED_IN
+exp4-t1      R6    SUCCESS  1     1       ACCEPTED
+exp4-t1      R6    FAILURE  0     0       -
+exp4-permit  R1    SUCCESS  1     1       DELIVERED_TO_SUBNET
+exp4-permit  R1    FAILURE  0     0       -
+exp4-permit  R2    SUCCESS  1     1       EXITS_NETWORK
+exp4-permit  R2    FAILURE  0     0       -
+exp4-permit  R3    SUCCESS  1     1       DELIVERED_TO_SUBNET
+exp4-permit  R3    FAILURE  0     0       -
+exp4-permit  R4    SUCCESS  1     1       DELIVERED_TO_SUBNET
+exp4-permit  R4    FAILURE  0     0       -
+exp4-permit  R5    SUCCESS  0     0       -
+exp4-permit  R5    FAILURE  1     1       DENIED_IN
+exp4-permit  R6    SUCCESS  1     1       ACCEPTED
+exp4-permit  R6    FAILURE  0     0       -
+exp4-t1 R1 FAILURE TraceCount=1 flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->10.1.200.10:443 TCP (SYN)] traces=[('DENIED_IN', ['edge'])]
+exp4-t1 R2 SUCCESS TraceCount=1 flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->198.51.100.10:80 TCP (SYN)] traces=[('EXITS_NETWORK', ['edge'])]
+exp4-t1 R3 SUCCESS TraceCount=1 flow=start=acc interface=GigabitEthernet0/1 [10.1.20.0:49152->10.1.201.53:53 UDP] traces=[('DELIVERED_TO_SUBNET', ['acc', 'core', 'dc'])]
+exp4-t1 R4 SUCCESS TraceCount=1 flow=start=acc interface=GigabitEthernet0/1 [10.1.20.0:49152->10.1.200.10:443 TCP (SYN)] traces=[('DELIVERED_TO_SUBNET', ['acc', 'core', 'dc'])]
+exp4-t1 R5 FAILURE TraceCount=1 flow=start=edge interface=GigabitEthernet0/3 [10.1.30.0->10.1.20.0 ICMP (type=8, code=0)] traces=[('DENIED_IN', ['edge'])]
+exp4-t1 R6 SUCCESS TraceCount=1 flow=start=mgmt interface=GigabitEthernet0/1 [10.1.99.0:49152->10.1.250.1:22 TCP (SYN)] traces=[('ACCEPTED', ['mgmt', 'core', 'edge'])]
+exp4-permit R1 SUCCESS TraceCount=1 flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->10.1.200.10:443 TCP (SYN)] traces=[('DELIVERED_TO_SUBNET', ['edge', 'core', 'dc'])]
+exp4-permit R2 SUCCESS TraceCount=1 flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->198.51.100.10:80 TCP (SYN)] traces=[('EXITS_NETWORK', ['edge'])]
+exp4-permit R3 SUCCESS TraceCount=1 flow=start=acc interface=GigabitEthernet0/1 [10.1.20.0:49152->10.1.201.53:53 UDP] traces=[('DELIVERED_TO_SUBNET', ['acc', 'core', 'dc'])]
+exp4-permit R4 SUCCESS TraceCount=1 flow=start=acc interface=GigabitEthernet0/1 [10.1.20.0:49152->10.1.200.10:443 TCP (SYN)] traces=[('DELIVERED_TO_SUBNET', ['acc', 'core', 'dc'])]
+exp4-permit R5 FAILURE TraceCount=1 flow=start=edge interface=GigabitEthernet0/3 [10.1.30.0->10.1.20.0 ICMP (type=8, code=0)] traces=[('DENIED_IN', ['edge'])]
+exp4-permit R6 SUCCESS TraceCount=1 flow=start=mgmt interface=GigabitEthernet0/1 [10.1.99.0:49152->10.1.250.1:22 TCP (SYN)] traces=[('ACCEPTED', ['mgmt', 'core', 'edge'])]
+dispositions seen with actions=SUCCESS: ['ACCEPTED', 'DELIVERED_TO_SUBNET', 'EXITS_NETWORK']
+dispositions seen with actions=FAILURE: ['DENIED_IN']
+```
+
+**Experiment 5** (`uv run --group integration python -m tools.experiments.exp5_missing_device`, exit code 0):
+
+```
+network: changetwin-experiments-f1218cd284c3
+versions: {'Batfish': '2026.12.02.3951', 'pybatfish': '2026.09.17.3748'}
+exp5-no-core fileParseStatus:
+File_Name         Status  File_Format  Nodes
+----------------  ------  -----------  --------
+configs/acc.cfg   PASSED  CISCO_IOS    ['acc']
+configs/dc.cfg    PASSED  CISCO_IOS    ['dc']
+configs/edge.cfg  PASSED  CISCO_IOS    ['edge']
+configs/mgmt.cfg  PASSED  CISCO_IOS    ['mgmt']
+exp5-no-core initIssues:
+(no rows)
+exp5-permit-no-core fileParseStatus:
+File_Name         Status  File_Format  Nodes
+----------------  ------  -----------  --------
+configs/acc.cfg   PASSED  CISCO_IOS    ['acc']
+configs/dc.cfg    PASSED  CISCO_IOS    ['dc']
+configs/edge.cfg  PASSED  CISCO_IOS    ['edge']
+configs/mgmt.cfg  PASSED  CISCO_IOS    ['mgmt']
+exp5-permit-no-core initIssues:
+(no rows)
+reachability summary:
+Snapshot             Rule  Action   Rows  Traces  Dispositions
+-------------------  ----  -------  ----  ------  -----------------
+exp5-no-core         R1    SUCCESS  0     0       -
+exp5-no-core         R1    FAILURE  1     1       DENIED_IN
+exp5-no-core         R2    SUCCESS  1     1       EXITS_NETWORK
+exp5-no-core         R2    FAILURE  0     0       -
+exp5-no-core         R3    SUCCESS  0     0       -
+exp5-no-core         R3    FAILURE  1     1       INSUFFICIENT_INFO
+exp5-no-core         R4    SUCCESS  0     0       -
+exp5-no-core         R4    FAILURE  1     1       INSUFFICIENT_INFO
+exp5-no-core         R5    SUCCESS  0     0       -
+exp5-no-core         R5    FAILURE  1     1       DENIED_IN
+exp5-no-core         R6    SUCCESS  1     1       EXITS_NETWORK
+exp5-no-core         R6    FAILURE  1     1       INSUFFICIENT_INFO
+exp5-permit-no-core  R1    SUCCESS  0     0       -
+exp5-permit-no-core  R1    FAILURE  1     1       INSUFFICIENT_INFO
+exp5-permit-no-core  R2    SUCCESS  1     1       EXITS_NETWORK
+exp5-permit-no-core  R2    FAILURE  0     0       -
+exp5-permit-no-core  R3    SUCCESS  0     0       -
+exp5-permit-no-core  R3    FAILURE  1     1       INSUFFICIENT_INFO
+exp5-permit-no-core  R4    SUCCESS  0     0       -
+exp5-permit-no-core  R4    FAILURE  1     1       INSUFFICIENT_INFO
+exp5-permit-no-core  R5    SUCCESS  0     0       -
+exp5-permit-no-core  R5    FAILURE  1     1       DENIED_IN
+exp5-permit-no-core  R6    SUCCESS  1     1       EXITS_NETWORK
+exp5-permit-no-core  R6    FAILURE  1     1       INSUFFICIENT_INFO
+exp5-no-core R1 FAILURE TraceCount=1 flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->10.1.200.10:443 TCP (SYN)] traces=[('DENIED_IN', ['edge'])]
+exp5-no-core R2 SUCCESS TraceCount=1 flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->198.51.100.10:80 TCP (SYN)] traces=[('EXITS_NETWORK', ['edge'])]
+exp5-no-core R3 FAILURE TraceCount=1 flow=start=acc interface=GigabitEthernet0/1 [10.1.20.0:49152->10.1.201.53:53 UDP] traces=[('INSUFFICIENT_INFO', ['acc'])]
+exp5-no-core R4 FAILURE TraceCount=1 flow=start=acc interface=GigabitEthernet0/1 [10.1.20.0:49152->10.1.200.10:443 TCP (SYN)] traces=[('INSUFFICIENT_INFO', ['acc'])]
+exp5-no-core R5 FAILURE TraceCount=1 flow=start=edge interface=GigabitEthernet0/3 [10.1.30.0->10.1.20.0 ICMP (type=8, code=0)] traces=[('DENIED_IN', ['edge'])]
+exp5-no-core R6 SUCCESS TraceCount=1 flow=start=mgmt interface=GigabitEthernet0/1 [10.1.99.0:49152->10.1.250.2:22 TCP (SYN)] traces=[('EXITS_NETWORK', ['mgmt'])]
+exp5-no-core R6 FAILURE TraceCount=1 flow=start=mgmt interface=GigabitEthernet0/1 [10.1.99.0:49152->10.1.250.1:22 TCP (SYN)] traces=[('INSUFFICIENT_INFO', ['mgmt'])]
+exp5-permit-no-core R1 FAILURE TraceCount=1 flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->10.1.200.10:443 TCP (SYN)] traces=[('INSUFFICIENT_INFO', ['edge'])]
+exp5-permit-no-core R2 SUCCESS TraceCount=1 flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->198.51.100.10:80 TCP (SYN)] traces=[('EXITS_NETWORK', ['edge'])]
+exp5-permit-no-core R3 FAILURE TraceCount=1 flow=start=acc interface=GigabitEthernet0/1 [10.1.20.0:49152->10.1.201.53:53 UDP] traces=[('INSUFFICIENT_INFO', ['acc'])]
+exp5-permit-no-core R4 FAILURE TraceCount=1 flow=start=acc interface=GigabitEthernet0/1 [10.1.20.0:49152->10.1.200.10:443 TCP (SYN)] traces=[('INSUFFICIENT_INFO', ['acc'])]
+exp5-permit-no-core R5 FAILURE TraceCount=1 flow=start=edge interface=GigabitEthernet0/3 [10.1.30.0->10.1.20.0 ICMP (type=8, code=0)] traces=[('DENIED_IN', ['edge'])]
+exp5-permit-no-core R6 SUCCESS TraceCount=1 flow=start=mgmt interface=GigabitEthernet0/1 [10.1.99.0:49152->10.1.250.2:22 TCP (SYN)] traces=[('EXITS_NETWORK', ['mgmt'])]
+exp5-permit-no-core R6 FAILURE TraceCount=1 flow=start=mgmt interface=GigabitEthernet0/1 [10.1.99.0:49152->10.1.250.1:22 TCP (SYN)] traces=[('INSUFFICIENT_INFO', ['mgmt'])]
+dispositions seen with actions=SUCCESS: ['EXITS_NETWORK']
+dispositions seen with actions=FAILURE: ['DENIED_IN', 'INSUFFICIENT_INFO']
+```
+
+**Experiment 6** (`uv run --group integration python -m tools.experiments.exp6_differential`, exit code 0):
+
+```
+network: changetwin-experiments-5ec73a075e79
+versions: {'Batfish': '2026.12.02.3951', 'pybatfish': '2026.09.17.3748'}
+unbounded columns: ['Flow', 'Snapshot_Traces', 'Snapshot_TraceCount', 'Reference_Traces', 'Reference_TraceCount']
+unbounded flow=start=edge interface=GigabitEthernet0/1 [10.1.10.2:49152->10.1.200.10:443 TCP (SYN)] Snapshot_TraceCount=1 [('DELIVERED_TO_SUBNET', 3)] Reference_TraceCount=1 [('DENIED_IN', 1)]
+guest_start columns: ['Flow', 'Snapshot_Traces', 'Snapshot_TraceCount', 'Reference_Traces', 'Reference_TraceCount']
+guest_start flow=start=edge interface=GigabitEthernet0/1 [10.1.10.2:49152->10.1.200.10:443 TCP (SYN)] Snapshot_TraceCount=1 [('DELIVERED_TO_SUBNET', 3)] Reference_TraceCount=1 [('DENIED_IN', 1)]
+guest_payroll columns: ['Flow', 'Snapshot_Traces', 'Snapshot_TraceCount', 'Reference_Traces', 'Reference_TraceCount']
+guest_payroll flow=start=edge interface=GigabitEthernet0/1 [10.1.10.2:49152->10.1.200.10:443 TCP (SYN)] Snapshot_TraceCount=1 [('DELIVERED_TO_SUBNET', 3)] Reference_TraceCount=1 [('DENIED_IN', 1)]
+zones columns: ['Flow', 'Snapshot_Traces', 'Snapshot_TraceCount', 'Reference_Traces', 'Reference_TraceCount']
+zones flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->10.1.200.10:443 TCP (SYN)] Snapshot_TraceCount=1 [('DELIVERED_TO_SUBNET', 3)] Reference_TraceCount=1 [('DENIED_IN', 1)]
+zones_max1 columns: ['Flow', 'Snapshot_Traces', 'Snapshot_TraceCount', 'Reference_Traces', 'Reference_TraceCount']
+zones_max1 flow=start=edge interface=GigabitEthernet0/1 [10.1.10.0:49152->10.1.200.10:443 TCP (SYN)] Snapshot_TraceCount=1 [('DELIVERED_TO_SUBNET', 3)] Reference_TraceCount=1 [('DENIED_IN', 1)]
+differentialReachability exp6-permit vs exp6-t1:
+Variant        Rows  min_s  max_s
+-------------  ----  -----  -----
+unbounded      1     1.932  5.391
+guest_start    1     1.524  1.859
+guest_payroll  1     2.236  2.846
+zones          1     1.197  2.344
+zones_max1     1     1.347  1.864
+```
+
+**Experiment 7** (`uv run --group integration python -m tools.experiments.exp7_filters`, exit code 0):
+
+```
+network: changetwin-experiments-8f4d0f88fd95
+versions: {'Batfish': '2026.12.02.3951', 'pybatfish': '2026.09.17.3748'}
+exp7-t1 testFilters columns: ['Node', 'Filter_Name', 'Flow', 'Action', 'Line_Content', 'Trace']
+exp7-t1 testFilters R1 packet: [('DENY', '10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255')]
+exp7-t1 testFilters Flow: start=edge [10.1.10.10:49152->10.1.200.10:443 TCP (SYN)]
+exp7-t1 searchFilters columns: ['Node', 'Filter_Name', 'Flow', 'Action', 'Line_Content', 'Trace']
+exp7-t1 searchFilters permit guest->payroll: rows=0 []
+exp7-permit testFilters columns: ['Node', 'Filter_Name', 'Flow', 'Action', 'Line_Content', 'Trace']
+exp7-permit testFilters R1 packet: [('PERMIT', '5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443')]
+exp7-permit testFilters Flow: start=edge [10.1.10.10:49152->10.1.200.10:443 TCP (SYN)]
+exp7-permit searchFilters columns: ['Node', 'Filter_Name', 'Flow', 'Action', 'Line_Content', 'Trace']
+exp7-permit searchFilters permit guest->payroll: rows=1 [('PERMIT', '5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443')]
+exp7-permit searchFilters Flow: start=edge [10.1.10.0:49152->10.1.200.10:443 TCP (SYN)]
+exp7-permit-log-cookie testFilters columns: ['Node', 'Filter_Name', 'Flow', 'Action', 'Line_Content', 'Trace']
+exp7-permit-log-cookie testFilters R1 packet: [('DENY', '10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255')]
+exp7-permit-log-cookie testFilters Flow: start=edge [10.1.10.10:49152->10.1.200.10:443 TCP (SYN)]
+exp7-permit-log-cookie searchFilters columns: ['Node', 'Filter_Name', 'Flow', 'Action', 'Line_Content', 'Trace']
+exp7-permit-log-cookie searchFilters permit guest->payroll: rows=0 []
+```
+
+**Same and different, compared with "Phase 1 experiments" (old image `sha256:54cb0ed9…`, Batfish
+2026.08.27.3685).** Each new output was compared line by line with the block recorded above
+(`diff --strip-trailing-cr`, after removing the new `network:` line, which the old scripts did not print).
+- **Different in every experiment:** only the first line, `versions: {'Batfish': '2026.12.02.3951', ...}`
+  instead of `'2026.08.27.3685'`. The pybatfish version is the same.
+- **Experiments 1, 2, 3, 4, 5 and 7: every other line is identical.** Same parse statuses, the same
+  `parseWarning` lines, texts and comments, the same `testFilters`/`searchFilters` actions and matching lines,
+  the same `undefinedReferences` rows, the same reachability dispositions and traces, and the same
+  `INSUFFICIENT_INFO` result for a missing `core.cfg`. So every conclusion of experiments 1 to 5 and 7 holds on
+  this image unchanged, including: the 21 `UNRECOGNIZED` and 4 `WARNING_ONLY` candidates; a flagged ACL line
+  is dropped (C3 must refuse PASS); `PASSED` does not mean understood (C3 reads `parseWarning`); the i01/i02
+  warnings land on the next line; the `reflect` blind spot (c01); and the line-number and missing-device
+  results that C1 and C2 rely on.
+- **Experiment 6: the rows are identical** (one row per variant, `DELIVERED_TO_SUBNET` 3 hops against
+  `DENIED_IN` 1 hop, the same representative flows). **The timings differ:** bounded variants took
+  1.197 to 2.846 s (old 0.261 to 1.102 s) and `unbounded` 1.932 to 5.391 s (old 1.123 to 2.683 s), best and
+  worst of 3. The Batfish service is shared with other agents' `nox` runs and was not idle: a few minutes
+  after experiment 7, with none of these scripts running, `docker stats` showed `49.54%` CPU on the container.
+  So this run does not show whether the new image itself is slower. Conclusion 4 of experiment 6 still holds in the form ADR 0007 uses: every variant answered in a few
+  seconds on T1, so bounding is not needed for speed on T1. The T4 timing work (ADR 0011) should be measured
+  on an otherwise idle Batfish.
+
+**What this means for C1 to C3 and the demo cases.** No experiment result that C1 (missing device gives
+`INSUFFICIENT_INFO`), C2 (`undefinedReferences`) or C3 (`parseWarning` line numbers, dropped lines) depends on
+changed. The experiment fixtures that model the demo cases (the demo permit for demo case 1, with and without
+`core.cfg`, and the candidate lines for demo cases 3 and 4) give the same answers, so the demo cases planned
+from them are unaffected. The demo cases themselves and their golden files do not exist yet
+(`cases/demo/` holds only a README, `tests/golden/` only a README), so there is no golden result to compare.
