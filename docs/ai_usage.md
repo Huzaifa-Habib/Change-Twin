@@ -49,3 +49,9 @@ Whether, and how, the supervisor allows AI tools in the FYDP is tracked in
 | 2026-12-04 | #43 | huzaifa-m5 | AI-use rows and task ticks for merged PRs, CHANGELOG and progress, shared workspace rules in every agent file and `CONTRIBUTING.md`, Prompt 8 pack | Huzaifa |
 | 2026-12-04 | #44 | huzaifa-m5 | ADR 0012 quality upgrades (planned work), `docs/PHASES.md` section and exit gates, `docs/PROJECT_SPEC.md` `root_cause`/`fix_hint` and the issue #5 upload rule, Phase 1 tag aligned to `v0.1-labs`, Prompt 8 pack; two wording corrections by the coordinator | Huzaifa |
 | 2026-12-04 | #45 | coordinator | Master project tracker `docs/TRACKER.md` | Huzaifa |
+| 2026-12-04 | #46 | coordinator | Records for #39, #43, #44 and #45 and the tracker update | Huzaifa |
+| 2026-12-04 | #47 | hasan-m2-m3 | Per-run Batfish network names deleted afterwards (`tools/batfish_smoke.py`, `tools/experiments/common.py`), concurrency integration test, notes section, Prompt 8 pack (closes #41) | Huzaifa (Hasan to review) |
+| 2026-12-04 | #48 | hasan-m2-m3 | Batfish pinned to test build `test-2026.12.02.3951` for the Trivy gate; seven experiments re-run on it (same answers), notes section, Prompt 8 pack (closes #40); integration run by the coordinator | Huzaifa (Hasan to review) |
+| 2026-12-04 | #50 | owais-m1 | T1/T2/T3 network integration fixtures moved to per-run Batfish networks, Prompt 8 pack (closes #49) | Huzaifa (Owais to review) |
+| 2026-12-04 | #51 | huzaifa-m5 | Measured 30 s timeout for the four axe tests, guard test, Prompt 8 pack; assertions unchanged | Huzaifa |
+| 2026-12-04 | #53 | hasan-m2-m3 | `tools/baseline_check.py` (all six rules hold in T1, T2, T3), unit, negative, security and integration tests, notes section, Prompt 8 pack | Huzaifa (Hasan to review) |
