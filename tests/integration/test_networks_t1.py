@@ -6,6 +6,7 @@ Needs ``docker compose up -d`` (service ``batfish`` on 127.0.0.1:9996). Run with
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -20,25 +21,31 @@ from tools.batfish_smoke import (
     fetch_parse_status,
     judge_parse_status,
     main,
+    temporary_network,
     validate_snapshot_dir,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 T1_DIR = REPO_ROOT / "networks" / "T1"
+NETWORK_PREFIX = "changetwin-t1"
 EXPECTED_FILES = sorted(f"configs/{device}.cfg" for device in ("edge", "core", "dc", "acc", "mgmt"))
 
 pytestmark = pytest.mark.integration
 
 
 @pytest.fixture(scope="module")
-def session() -> Any:
-    """A pybatfish session with the T1 snapshot loaded."""
+def session() -> Iterator[Any]:
+    """A pybatfish session with the T1 snapshot loaded in a per-run network.
+
+    The network is named ``changetwin-t1-<12 hex>`` and is deleted when the module ends,
+    also on failure, so runs sharing one Batfish cannot overwrite each other (issue #49).
+    """
     from pybatfish.client.session import Session  # noqa: PLC0415
 
     bf = Session(host=DEFAULT_HOST, port=DEFAULT_PORT)
-    bf.set_network("changetwin-t1")
-    bf.init_snapshot(str(validate_snapshot_dir(T1_DIR, REPO_ROOT)), name="t1", overwrite=True)
-    return bf
+    with temporary_network(bf, NETWORK_PREFIX):
+        bf.init_snapshot(str(validate_snapshot_dir(T1_DIR, REPO_ROOT)), name="t1", overwrite=True)
+        yield bf
 
 
 def test_every_t1_file_passed() -> None:

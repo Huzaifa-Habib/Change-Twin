@@ -10,6 +10,7 @@ baseline check (Phase 1 task 4).
 from __future__ import annotations
 
 import shutil
+from collections.abc import Iterator
 from dataclasses import dataclass
 from ipaddress import IPv4Network
 from pathlib import Path
@@ -26,6 +27,7 @@ from tools.batfish_smoke import (
     fetch_parse_status,
     judge_parse_status,
     main,
+    temporary_network,
     validate_snapshot_dir,
 )
 
@@ -33,7 +35,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 T3_DIR = REPO_ROOT / "networks" / "T3"
 DEVICES = ("hq-edge", "hq-core", "hq-dc", "hq-mgmt", "wan-hq", "wan-br", "br-core", "br-acc")
 EXPECTED_FILES = sorted(f"configs/{device}.cfg" for device in DEVICES)
-NETWORK = "changetwin-t3"
+NETWORK_PREFIX = "changetwin-t3"
 WAN_HQ = ("wan-hq", "GigabitEthernet0/1")
 WAN_BR = ("wan-br", "GigabitEthernet0/1")
 DEFAULT_ROUTE = "0.0.0.0/0"
@@ -64,14 +66,18 @@ BRANCH_TO_HQ_PATH = ["br-acc", "br-core", "wan-br", "wan-hq", "hq-core", "hq-dc"
 
 
 @pytest.fixture(scope="module")
-def session() -> Any:
-    """A pybatfish session with the T3 snapshot loaded."""
+def session() -> Iterator[Any]:
+    """A pybatfish session with the T3 snapshot loaded in a per-run network.
+
+    The network is named ``changetwin-t3-<12 hex>`` and is deleted when the module ends,
+    also on failure, so runs sharing one Batfish cannot overwrite each other (issue #49).
+    """
     from pybatfish.client.session import Session  # noqa: PLC0415
 
     bf = Session(host=DEFAULT_HOST, port=DEFAULT_PORT)
-    bf.set_network(NETWORK)
-    bf.init_snapshot(str(validate_snapshot_dir(T3_DIR, REPO_ROOT)), name="t3", overwrite=True)
-    return bf
+    with temporary_network(bf, NETWORK_PREFIX):
+        bf.init_snapshot(str(validate_snapshot_dir(T3_DIR, REPO_ROOT)), name="t3", overwrite=True)
+        yield bf
 
 
 def _traces(
