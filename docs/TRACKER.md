@@ -32,7 +32,7 @@ decision or new item.
 |---|---|---|---|---|
 | 0 Setup & foundations | to 7 Dec 2026 | `v0.0-foundation` | ✅ closed 1 Dec 2026 (#31) | 9 / 9 |
 | 1 Lab networks & proof | to 31 Jan 2027 | `v0.1-labs` | ✅ closed 5 Dec 2026 | 9 / 9 |
-| 2 Core engine M1–M3 | 1 Feb – 10 Mar 2027 | `v0.3-engine` | ⏳ not started | 0 |
+| 2 Core engine M1–M3 | 1 Feb – 10 Mar 2027 | `v0.3-engine` | 🔄 in progress (plan approved 5 Dec 2026, #65) | 0 / 14 |
 | 3 Product & pilot | 1 – 31 Mar 2027 | `v0.5-pilot` | ⏳ not started | 0 |
 | 4 150 cases & ML | 15 Mar – 30 Apr 2027 | `v0.9-dataset` | ⏳ not started | 0 |
 | 5 Evaluation & hardening | 1 May – 15 Jun 2027 | `v1.0` | ⏳ not started | 0 |
@@ -160,6 +160,7 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 | 4 Dec 2026 | Run independent agents in parallel ("don't wait for memory"); only Batfish-dependent steps wait for the swap | lead | this file |
 | 5 Dec 2026 | Industry upgrades 1–11 (change record, compliance mapping, JUnit/SARIF, rollback, practitioner study, evidence hash chain, rollout order, dependency coverage, ACL lint, plain-English summary, trend dashboard), within approved scope; the lead reported the supervisor's agreement (relayed, not recorded from the supervisor directly) | lead | ADR 0013 |
 | 5 Dec 2026 | Supervisor saw the Phase 1 evidence ("good keep it up"); close Phase 1 and tag `v0.1-labs`; start the Phase 2 plan | lead | `docs/supervisor/phase-1-evidence.md`, `docs/phases/PHASE-1.md` |
+| 5 Dec 2026 | Phase 2 plan approved; masking moves to `changetwin/secrets.py`; CLI exit codes 0/1/2/3 defined in Phase 2; draft workflow verdicts for the demo cases confirmed by the lead for the team | lead | `docs/phases/PHASE-2.md`, #65 |
 
 ## 9. Added scope (all within the approved proposal)
 

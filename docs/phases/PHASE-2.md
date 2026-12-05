@@ -1,6 +1,6 @@
 # Phase 2: Core engine (M1–M3)
 
-**Status:** plan written 5 Dec 2026, **waiting for the user's approval**. No Phase 2 code is written before it.
+**Status:** approved by the user on 5 Dec 2026, in progress. The three open questions were answered "yes" (below).
 **Planning window:** 1 Feb – 10 Mar 2027 (`docs/PHASES.md`). Phase 1 closed early (5 Dec 2026), so Phase 2 can
 start as soon as this plan is approved. Phases run strictly in order.
 **Tag on close:** `v0.3-engine`
@@ -232,8 +232,8 @@ below depends on them; none of them is re-guessed here.
   | 4 `log-input` | PASS (false PASS) | UNKNOWN | UNKNOWN (C3) |
   | 5 safe, unrelated warning | PASS | UNKNOWN (unnecessary) | PASS |
 
-- 🔔 **Review needed:** a member confirms these expected verdicts before the first run (recorded in
-  `cases/demo/LOG.md`), and the user approves the first `nox -s update-golden` reason.
+- Confirmed by Huzaifa (lead) for the team on 5 Dec 2026, before any run (see "Decisions"); task 14 records it
+  in `cases/demo/LOG.md`. 🔔 The user approves the first `nox -s update-golden` reason.
 
 ## Order and parallel work
 - **Round 1:** tasks 1–7 share no files and run in parallel, each in its own worktree. Task 5 is merged first
@@ -272,14 +272,14 @@ below depends on them; none of them is re-guessed here.
 | Agents bound to the wrong worktree | refused commands, lost time | agents get their own worktree; the coordinator never enters a worktree while agents run |
 | Scope creep from the added items | delays | every item is already in an ADR; anything new needs an ADR and the user's approval |
 
-## Open questions for the user
-1. **Masking in M1 (task 3):** move the masking from `tools/evidence.py` into `changetwin/secrets.py` (the spec's
-   M1 file), with `tools/evidence.py` importing it in task 13? Recommended: yes.
-2. **CLI exit codes:** ADR 0012 puts them in Phase 5 and ADR 0013 asks for them in Phase 3. The CLI is built in
-   this phase; define them now (0 = every rule PASS, 1 = any FAIL, 2 = any UNKNOWN, 3 = input error)?
-   Recommended: yes, so the later items reuse them.
-3. **Expected workflow verdicts (task 14):** the table above is a draft. A member confirms it before the first
-   run.
+## Decisions (answered by the user on 5 Dec 2026: "yes to all three")
+1. **Masking in M1 (task 3):** the masking moves from `tools/evidence.py` into `changetwin/secrets.py`, and
+   `tools/evidence.py` imports it in task 13.
+2. **CLI exit codes, defined in this phase (task 13):** 0 = every rule PASS, 1 = any FAIL, 2 = any UNKNOWN (and
+   no FAIL), 3 = input error. ADR 0012 item 5 and ADR 0013 item 3 reuse them; ADR 0013 open question 2 is
+   answered by this.
+3. **Expected workflow verdicts (task 14):** the draft table is confirmed by Huzaifa (lead) for the team on
+   5 Dec 2026, before any run. Task 14 copies this confirmation into `cases/demo/LOG.md`.
 
 ## Verification evidence
 _Filled in at phase close with real command output._
