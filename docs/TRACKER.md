@@ -99,6 +99,7 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | Records for #52, #54, #56 and the team approvals | Huzaifa | ✅ 4 Dec 2026 | #55 |
 | Records for #35, #55, #57 | Huzaifa | 🔍 | `m5/records-5` |
 | `ml/experiments/` in `ml/README.md`; ADR 0009 study notes resolved | Jahanzaib | ✅ 4 Dec 2026 | #56 |
+| Industry upgrades plan (ADR 0013, items 1–11), `docs/compliance_mapping.md`, draft practitioner study | Huzaifa | 🔍 | `m5/adr-0013-industry` |
 
 ## 6. Open issues
 
@@ -129,6 +130,10 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 | Review of #47, #48, #53 | Hasan | ✅ team approval reported by the lead, 4 Dec 2026 |
 | Review of #50 | Owais | ✅ team approval reported by the lead, 4 Dec 2026 |
 | Severity labels (90) | Jahanzaib (A), Owais (B), Huzaifa (decider) | ⏳ Phase 4 |
+| Review of the ADR 0013 PR (industry upgrades) | team, lead | ⏳ |
+| ISO/IEC 27001:2022 Annex A 8.20, 8.22, 8.32 confirmed against the official text (`docs/compliance_mapping.md`, unverified) | a member with access to the standard | ⏳ before Phase 3 display |
+| Supervisor asked whether the practitioner study needs an ethics review; answer recorded by the lead (ADR 0013, open question 4) | Huzaifa | ⏳ before Phase 4 recruiting |
+| Practitioner-study responses (filled by participants, transcribed by members) | participants, Jahanzaib, Huzaifa | ⏳ Phase 5 |
 
 ## 8. Decisions log
 
@@ -153,6 +158,7 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 | 4 Dec 2026 | Demo-case expected verdicts confirmed ("we all have seen and confirm all are ok"); coordinator reviewed each independently | lead | `cases/demo/LOG.md`, #57 |
 | 4 Dec 2026 | Approve the setuptools Trivy exception (purl-scoped, expires 31 Jan 2027) | lead | #35 |
 | 4 Dec 2026 | Run independent agents in parallel ("don't wait for memory"); only Batfish-dependent steps wait for the swap | lead | this file |
+| 5 Dec 2026 | Industry upgrades 1–11 (change record, compliance mapping, JUnit/SARIF, rollback, practitioner study, evidence hash chain, rollout order, dependency coverage, ACL lint, plain-English summary, trend dashboard), within approved scope; the lead reported the supervisor's agreement (relayed, not recorded from the supervisor directly) | lead | ADR 0013 |
 
 ## 9. Added scope (all within the approved proposal)
 
@@ -165,6 +171,7 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 | Supply-chain checks | 1 | ADR 0010 |
 | T4 stress network (evaluation only) | 4, 5 | ADR 0011 |
 | Quality upgrades: ablation, root-cause line, fix hint for UNKNOWN, benchmark + command catalogue, timing + exit codes | 2–5 | ADR 0012 (#44) |
+| Industry upgrades: change record, compliance mapping, JUnit/SARIF, rollback, practitioner study, evidence hash chain, rollout order, dependency coverage, ACL lint, impact summary, trend dashboard | 1–5 | ADR 0013 |
 
 ## 10. Later phases: what remains
 
