@@ -6,6 +6,11 @@ All notable changes to ChangeTwin are listed here. The format follows
 
 ## [Unreleased]
 
+## [v0.1-labs] - 2026-12-05
+
+Phase 1 (Lab networks & proof) closed. Verification evidence is in `docs/phases/PHASE-1.md`; the supervisor
+evidence page is `docs/supervisor/phase-1-evidence.md`.
+
 ### Added
 - Phase 1 task 6 (#61): `tools/evidence.py` saves the raw Batfish answers of both snapshots, versions,
   the image digest and the SHA-256 of every input and output file; demo evidence for cases 1 to 5 in

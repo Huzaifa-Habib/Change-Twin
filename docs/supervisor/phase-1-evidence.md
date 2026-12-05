@@ -3,8 +3,8 @@
 **Project:** ChangeTwin (FYDP, SSUET, group CNS-14) · **Supervisor:** Engr. M. Saleem · **Phase:** 1, Lab
 networks and proof (Objective 1)
 
-> **Status: ready to show.** Every value comes from real output saved on 5 Dec 2026. The repository commit at
-> the close is added when Phase 1 is closed. A value is written here only after the command that
+> **Status: shown to the supervisor, 5 Dec 2026.** Every value comes from real output saved on 5 Dec 2026.
+> The `initIssues` counts were measured at the close (`8fec3aa`) with pybatfish `initIssues` and `parseWarning`. A value is written here only after the command that
 > produced it has been run and its output saved under `evidence/` or pasted into `docs/phases/PHASE-1.md`.
 
 ## 0. What the supervisor asked Phase 1 to show
@@ -31,7 +31,7 @@ How this page answers it:
 |---|---|---|
 | Batfish image digest | `batfish/allinone@sha256:a399e6dbb7cc91c020d0cd1dd0b04cb4e7fdb948643fd477b1fd95cfe67e159b` (service `2026.12.02.3951`) | `docs/batfish_notes.md`, "Baseline rule check"; printed by the run below |
 | pybatfish version | `2026.09.17.3748` | printed by the run below |
-| Repository commit | `aadf9f1` for sections 2 and 3; ___ at the close | `git rev-parse --short HEAD` |
+| Repository commit | `aadf9f1` for sections 2 and 3; `8fec3aa` at the close (verification in `docs/phases/PHASE-1.md`) | `git rev-parse --short HEAD` |
 
 ## 2. Lab networks: T1, T2 and T3 parse results
 
@@ -40,9 +40,9 @@ inventory links in either direction. It exited 0 for all three networks (section
 
 | Network | Devices | Files PASSED (of total) | `layer3Edges` equals `inventory.json` (both directions) | `initIssues` (count, explained in README?) | Command / test |
 |---|---|---|---|---|---|
-| T1 single-site office | 5 | 5 / 5 | yes | ___ | `uv run --group integration python -m tools.baseline_check` |
-| T2 two-floor office | 7 | 7 / 7 | yes | ___ | same |
-| T3 head office + branch | 8 | 8 / 8 | yes | ___ | same |
+| T1 single-site office | 5 | 5 / 5 | yes | 0 (and 0 `parseWarning`) | `uv run --group integration python -m tools.baseline_check` |
+| T2 two-floor office | 7 | 7 / 7 | yes | 0 (and 0 `parseWarning`) | same |
+| T3 head office + branch | 8 | 8 / 8 | yes | 0 (and 0 `parseWarning`) | same |
 
 ## 3. Baseline check: all six rules hold in every unchanged network
 
@@ -110,7 +110,7 @@ Commands used for cases 3 and 4 (with the Cisco reference):
 | SHA-256 of every input file, versions, run time | the manifest in each evidence folder: `evidence/demo/caseN/manifest.json` (it also holds the SHA-256 of every saved answer; `tests/unit/test_evidence.py` checks both against the committed files) |
 | Batfish behaviour measured in Phase 1 (experiments 1 to 7) | `docs/batfish_notes.md`, sections "Phase 1 experiments", "Batfish test build `test-2026.12.02.3951`", "Baseline rule check" and "Demo case evidence" |
 | Verification output at the phase close (`nox -s verify`, `nox -s integration`) | `docs/phases/PHASE-1.md`, "Verification evidence" |
-| Report-page mock-up rendering the example result | `web/` (run `npm run dev` in `web/`); screenshots: ___ |
+| Report-page mock-up rendering the example result | `web/` (run `npm run dev` in `web/`); no screenshots are saved in the repository; the page is shown live, and its axe accessibility tests run in `nox -s web` |
 
 Passwords and community strings are masked in the evidence copies only, never in the files given to Batfish
 (threat model control C35). The lab configs contain no secrets.
@@ -136,9 +136,11 @@ Questions for the supervisor:
 
 ---
 
-Shown to supervisor on: ___ / Recorded by: ___
+Shown to supervisor on: 5 Dec 2026, after this page was merged in #63 (as reported by the lead) / Recorded by: Huzaifa (team lead),
+via the coordinator on his instruction, 5 Dec 2026
 
-Supervisor comments (as said, recorded by the lead): ___
+Supervisor comments (as said, recorded by the lead): "good keep it up"
 
-<!-- Only the team lead (Huzaifa) fills the two lines above, after the meeting has happened. Claude Code and
-     the team agents never fill them (CLAUDE.md, "Human-only work": supervisor decisions and sign-offs). -->
+<!-- Only the team lead (Huzaifa) fills the two lines above, after the meeting has happened, or the coordinator
+     writes exactly what he reports, on his instruction. Claude Code never fills them on its own (CLAUDE.md,
+     "Human-only work": supervisor decisions and sign-offs). -->
