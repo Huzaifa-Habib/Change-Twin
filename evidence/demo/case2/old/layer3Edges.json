@@ -1,0 +1,237 @@
+{
+  "answerElements": [
+    {
+      "class": "org.batfish.datamodel.table.TableAnswerElement",
+      "metadata": {
+        "columnMetadata": [
+          {
+            "description": "Interface from which the edge originates",
+            "isKey": true,
+            "isValue": false,
+            "name": "Interface",
+            "schema": "Interface"
+          },
+          {
+            "description": "IPs",
+            "isKey": false,
+            "isValue": true,
+            "name": "IPs",
+            "schema": "Set<Ip>"
+          },
+          {
+            "description": "Interface at which the edge terminates",
+            "isKey": true,
+            "isValue": false,
+            "name": "Remote_Interface",
+            "schema": "Interface"
+          },
+          {
+            "description": "Remote IPs",
+            "isKey": false,
+            "isValue": true,
+            "name": "Remote_IPs",
+            "schema": "Set<Ip>"
+          }
+        ],
+        "textDesc": "Display Edges"
+      },
+      "excludedRows": [],
+      "rows": [
+        {
+          "Interface": {
+            "hostname": "acc",
+            "interface": "GigabitEthernet0/0"
+          },
+          "IPs": [
+            "10.1.255.10"
+          ],
+          "Remote_Interface": {
+            "hostname": "core",
+            "interface": "GigabitEthernet0/2"
+          },
+          "Remote_IPs": [
+            "10.1.255.9"
+          ]
+        },
+        {
+          "Interface": {
+            "hostname": "core",
+            "interface": "GigabitEthernet0/0"
+          },
+          "IPs": [
+            "10.1.255.2"
+          ],
+          "Remote_Interface": {
+            "hostname": "edge",
+            "interface": "GigabitEthernet0/0"
+          },
+          "Remote_IPs": [
+            "10.1.255.1"
+          ]
+        },
+        {
+          "Interface": {
+            "hostname": "core",
+            "interface": "GigabitEthernet0/1"
+          },
+          "IPs": [
+            "10.1.255.5"
+          ],
+          "Remote_Interface": {
+            "hostname": "dc",
+            "interface": "GigabitEthernet0/0"
+          },
+          "Remote_IPs": [
+            "10.1.255.6"
+          ]
+        },
+        {
+          "Interface": {
+            "hostname": "core",
+            "interface": "GigabitEthernet0/2"
+          },
+          "IPs": [
+            "10.1.255.9"
+          ],
+          "Remote_Interface": {
+            "hostname": "acc",
+            "interface": "GigabitEthernet0/0"
+          },
+          "Remote_IPs": [
+            "10.1.255.10"
+          ]
+        },
+        {
+          "Interface": {
+            "hostname": "core",
+            "interface": "GigabitEthernet0/3"
+          },
+          "IPs": [
+            "10.1.255.13"
+          ],
+          "Remote_Interface": {
+            "hostname": "mgmt",
+            "interface": "GigabitEthernet0/0"
+          },
+          "Remote_IPs": [
+            "10.1.255.14"
+          ]
+        },
+        {
+          "Interface": {
+            "hostname": "dc",
+            "interface": "GigabitEthernet0/0"
+          },
+          "IPs": [
+            "10.1.255.6"
+          ],
+          "Remote_Interface": {
+            "hostname": "core",
+            "interface": "GigabitEthernet0/1"
+          },
+          "Remote_IPs": [
+            "10.1.255.5"
+          ]
+        },
+        {
+          "Interface": {
+            "hostname": "edge",
+            "interface": "GigabitEthernet0/0"
+          },
+          "IPs": [
+            "10.1.255.1"
+          ],
+          "Remote_Interface": {
+            "hostname": "core",
+            "interface": "GigabitEthernet0/0"
+          },
+          "Remote_IPs": [
+            "10.1.255.2"
+          ]
+        },
+        {
+          "Interface": {
+            "hostname": "mgmt",
+            "interface": "GigabitEthernet0/0"
+          },
+          "IPs": [
+            "10.1.255.14"
+          ],
+          "Remote_Interface": {
+            "hostname": "core",
+            "interface": "GigabitEthernet0/3"
+          },
+          "Remote_IPs": [
+            "10.1.255.13"
+          ]
+        }
+      ],
+      "summary": {
+        "notes": "Found 8 results",
+        "numFailed": 0,
+        "numPassed": 0,
+        "numResults": 8
+      },
+      "warnings": []
+    }
+  ],
+  "question": {
+    "class": "org.batfish.question.edges.EdgesQuestion",
+    "edgeType": "LAYER3",
+    "initial": false,
+    "nodes": ".*",
+    "remoteNodes": ".*",
+    "assertion": null,
+    "differential": false,
+    "displayHints": null,
+    "exclusions": null,
+    "includeOneTableKeys": true,
+    "instance": {
+      "description": "Returns Layer 3 links.",
+      "instanceName": "__layer3Edges_0f0fd36d-54b0-4d7e-a537-f1f4bca9e925",
+      "longDescription": "Lists all Layer 3 edges in the network.",
+      "orderedVariableNames": [
+        "nodes",
+        "remoteNodes"
+      ],
+      "tags": [
+        "topology"
+      ],
+      "variables": {
+        "nodes": {
+          "allowedValues": [],
+          "description": "Include edges whose first node matches this name or regex.",
+          "displayName": "Nodes",
+          "fields": null,
+          "longDescription": null,
+          "minElements": null,
+          "minLength": null,
+          "optional": false,
+          "type": "nodeSpec",
+          "value": ".*",
+          "values": []
+        },
+        "remoteNodes": {
+          "allowedValues": [],
+          "description": "Include edges whose second node matches this name or regex.",
+          "displayName": "Remote Nodes",
+          "fields": null,
+          "longDescription": null,
+          "minElements": null,
+          "minLength": null,
+          "optional": false,
+          "type": "nodeSpec",
+          "value": ".*",
+          "values": []
+        }
+      }
+    }
+  },
+  "status": "SUCCESS",
+  "summary": {
+    "notes": "Found 8 results",
+    "numFailed": 0,
+    "numPassed": 0,
+    "numResults": 8
+  }
+}

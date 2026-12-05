@@ -1,0 +1,252 @@
+{
+  "case": "T1-INC-LNK-01",
+  "target_rule": "R1",
+  "snapshots": {
+    "old": {
+      "fileParseStatus": [
+        [
+          "configs/acc.cfg",
+          "PASSED"
+        ],
+        [
+          "configs/core.cfg",
+          "PASSED"
+        ],
+        [
+          "configs/dc.cfg",
+          "PASSED"
+        ],
+        [
+          "configs/edge.cfg",
+          "PASSED"
+        ],
+        [
+          "configs/mgmt.cfg",
+          "PASSED"
+        ]
+      ],
+      "parseWarning": [],
+      "initIssues": [],
+      "undefinedReferences": [],
+      "layer3Edges": 8,
+      "reachability": {
+        "R1-SUCCESS": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R1-FAILURE": {
+          "rows": 1,
+          "dispositions": [
+            "DENIED_IN"
+          ]
+        },
+        "R2-SUCCESS": {
+          "rows": 1,
+          "dispositions": [
+            "EXITS_NETWORK"
+          ]
+        },
+        "R2-FAILURE": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R3-SUCCESS": {
+          "rows": 1,
+          "dispositions": [
+            "DELIVERED_TO_SUBNET"
+          ]
+        },
+        "R3-FAILURE": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R4-SUCCESS": {
+          "rows": 1,
+          "dispositions": [
+            "DELIVERED_TO_SUBNET"
+          ]
+        },
+        "R4-FAILURE": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R5-SUCCESS": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R5-FAILURE": {
+          "rows": 1,
+          "dispositions": [
+            "DENIED_IN"
+          ]
+        },
+        "R6-SUCCESS": {
+          "rows": 1,
+          "dispositions": [
+            "ACCEPTED"
+          ]
+        },
+        "R6-FAILURE": {
+          "rows": 0,
+          "dispositions": []
+        }
+      }
+    },
+    "new": {
+      "fileParseStatus": [
+        [
+          "configs/acc.cfg",
+          "PASSED"
+        ],
+        [
+          "configs/core.cfg",
+          "PASSED"
+        ],
+        [
+          "configs/dc.cfg",
+          "PASSED"
+        ],
+        [
+          "configs/edge.cfg",
+          "PASSED"
+        ],
+        [
+          "configs/mgmt.cfg",
+          "PASSED"
+        ]
+      ],
+      "parseWarning": [],
+      "initIssues": [],
+      "undefinedReferences": [],
+      "layer3Edges": 6,
+      "reachability": {
+        "R1-SUCCESS": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R1-FAILURE": {
+          "rows": 1,
+          "dispositions": [
+            "LOOP"
+          ]
+        },
+        "R2-SUCCESS": {
+          "rows": 1,
+          "dispositions": [
+            "EXITS_NETWORK"
+          ]
+        },
+        "R2-FAILURE": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R3-SUCCESS": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R3-FAILURE": {
+          "rows": 1,
+          "dispositions": [
+            "LOOP"
+          ]
+        },
+        "R4-SUCCESS": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R4-FAILURE": {
+          "rows": 1,
+          "dispositions": [
+            "LOOP"
+          ]
+        },
+        "R5-SUCCESS": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R5-FAILURE": {
+          "rows": 1,
+          "dispositions": [
+            "DENIED_IN"
+          ]
+        },
+        "R6-SUCCESS": {
+          "rows": 1,
+          "dispositions": [
+            "ACCEPTED"
+          ]
+        },
+        "R6-FAILURE": {
+          "rows": 1,
+          "dispositions": [
+            "LOOP"
+          ]
+        }
+      }
+    }
+  },
+  "differentialReachability": {
+    "R1": {
+      "changed_flows": 0,
+      "zones_touched": 0,
+      "zones": [],
+      "new_dispositions": [],
+      "old_dispositions": []
+    },
+    "R2": {
+      "changed_flows": 0,
+      "zones_touched": 0,
+      "zones": [],
+      "new_dispositions": [],
+      "old_dispositions": []
+    },
+    "R3": {
+      "changed_flows": 1,
+      "zones_touched": 2,
+      "zones": [
+        "dns",
+        "staff"
+      ],
+      "new_dispositions": [
+        "LOOP"
+      ],
+      "old_dispositions": [
+        "DELIVERED_TO_SUBNET"
+      ]
+    },
+    "R4": {
+      "changed_flows": 1,
+      "zones_touched": 2,
+      "zones": [
+        "payroll",
+        "staff"
+      ],
+      "new_dispositions": [
+        "LOOP"
+      ],
+      "old_dispositions": [
+        "DELIVERED_TO_SUBNET"
+      ]
+    },
+    "R5": {
+      "changed_flows": 0,
+      "zones_touched": 0,
+      "zones": [],
+      "new_dispositions": [],
+      "old_dispositions": []
+    },
+    "R6": {
+      "changed_flows": 1,
+      "zones_touched": 1,
+      "zones": [
+        "mgmt"
+      ],
+      "new_dispositions": [
+        "LOOP"
+      ],
+      "old_dispositions": [
+        "ACCEPTED"
+      ]
+    }
+  }
+}

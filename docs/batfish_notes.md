@@ -1325,3 +1325,56 @@ baseline: OK, all rules hold in T1, T2, T3
    `DELIVERED_TO_SUBNET` for R3 and R4, `ACCEPTED` for R6).
 3. Afterwards `Session.list_networks()` listed no network containing `baseline`, so the per-run network was
    deleted.
+
+## Demo case evidence (Phase 1 task 6, 5 Dec 2026)
+
+**What ran.** `uv run --group integration python -m tools.evidence` (exit code 0) on the five demo cases,
+after a member confirmed every expected verdict (`cases/demo/LOG.md`, 4 Dec 2026). For each case the tool
+loads `old/` and `new/` unmasked, asks every PROJECT_SPEC section 6 question of both snapshots, and saves
+the raw answers under `evidence/demo/<case>/` with `manifest.json` (versions, image, SHA-256 of every input
+file, run time). No verdict is computed; that is Phase 2.
+
+**Versions** (from the saved `manifest.json` files): image
+`batfish/allinone@sha256:a399e6dbb7cc91c020d0cd1dd0b04cb4e7fdb948643fd477b1fd95cfe67e159b` (the compose pin,
+`docker compose ps` showed `Up ... (healthy)` with that image), service `2026.12.02.3951`, `api_version`
+`0.0.0`, pybatfish `2026.09.17.3748`. Masked values: 0 in every case (the lab configs hold no passwords or
+community strings). Afterwards `Session.list_networks()` returned `[]`.
+
+**New-snapshot facts for the target rule R1** (from each case's `summary.txt`; the old snapshot is the same
+in all five: every file `PASSED`, no warnings, 8 directed `layer3Edges`, R1 `FAILURE` 1 row `DENIED_IN`,
+R1 `SUCCESS` 0 rows):
+
+| Case | Change | `fileParseStatus` (new) | Warnings (new) | `layer3Edges` | R1 `FAILURE` trace (hops) | R1 `SUCCESS` rows |
+|---|---|---|---|---|---|---|
+| case1 | guest→payroll permit; `core.cfg` left out | 4 files, all `PASSED` | none | 0 | `INSUFFICIENT_INFO` (`edge`) | 0 |
+| case2 | same permit; core `Gi0/1` removed | 5 files, all `PASSED` | none | 6 | `LOOP` (`edge`, `core`, `edge`) | 0 |
+| case3 | permit written with `log GUESTTAG` | `configs/edge.cfg PARTIALLY_UNRECOGNIZED` | parseWarning line 37 | 8 | `DENIED_IN` (`edge`) | 0 |
+| case4 | permit written with `log-input` | all `PASSED` | parseWarning line 37 | 8 | `DENIED_IN` (`edge`) | 0 |
+| case5 | safe DNS permit + `log PRINTTAG` in `PRINTER_IN` | `configs/edge.cfg PARTIALLY_UNRECOGNIZED` | parseWarning line 48 | 8 | `DENIED_IN` (`edge`) | 0 |
+
+Warnings as returned (`initIssues` `Details` | `Line_Text`):
+```
+case3: This syntax is unrecognized | 5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG
+case4: Unsupported clause in extended access list: log-input | 5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log-input
+case5: This syntax is unrecognized | 15 permit tcp 10.1.30.0 0.0.0.255 any eq 9100 log PRINTTAG
+```
+
+`differentialReachability` (new against old) for R1: **0 changed flows in all five cases.** Other rules changed
+only in case1 (R3, R4, R6: `INSUFFICIENT_INFO` against `DELIVERED_TO_SUBNET`/`ACCEPTED`) and case2 (R3, R4,
+R6: `LOOP` against the same).
+
+**Conclusions.**
+1. Cases 1, 2 and 5 produced real saved outputs. Cases 3 and 4 are recorded as they behaved: in both, Batfish
+   did not apply the new permit line (R1 is still `DENIED_IN` at `edge`); the only signs of the change are
+   the warning on line 37 and, in case 3, the `PARTIALLY_UNRECOGNIZED` status. A tool that trusts Batfish's
+   reachability alone would see no change in R1.
+2. Case 4 shows a warning in a file whose status is `PASSED`: `log-input` gives a `parseWarning` and an
+   `initIssues` row but leaves `edge.cfg` `PASSED`. File status alone (C1) does not see it; C3 must read the
+   warnings.
+3. In case 1, R1's traffic passes the new permit at `edge` and then ends `INSUFFICIENT_INFO` (the missing
+   `core`); in case 2 it ends `LOOP`. Neither gives an R1 `SUCCESS` row, so the DENY rule's "ok" stays false
+   in both snapshots.
+4. A change from `DENIED_IN` to `INSUFFICIENT_INFO` or `LOOP` is not a changed flow for
+   `differentialReachability`: R1 shows 0 changed flows in case 1 and 2 although its disposition changed.
+5. Regenerating case 1 (`tests/integration/test_evidence.py`) gives the same evidence apart from the run time
+   and each answer's `question.instance.instanceName` (`__<question>_<uuid>`), which differs on every run.

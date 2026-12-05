@@ -20,8 +20,9 @@ For each case folder (``cases/<group>/<case>/``, layout in ``cases/README.md``) 
 
 **Raw means raw.** Each ``*.json`` answer file is the answer object pybatfish returned (a JSON
 dict from the service), written as it came. The only change ever made to it is masking
-(:func:`mask_value`): passwords and community strings are replaced by :data:`MASK` in these
-evidence copies only, and the number of replaced values is recorded in the manifest.
+(:func:`mask_answer`): passwords and community strings inside the answer rows are replaced by
+:data:`MASK` in these evidence copies only, and the number of replaced values is recorded in the
+manifest. ``change.diff`` is masked the same way (:func:`mask_text`).
 
 The module has a pure part (input validation, masking, the hash manifest, the summary, the
 comparison used by the integration test), unit-tested in ``tests/unit/test_evidence.py``, and a
@@ -110,6 +111,7 @@ __all__ = [
     "image_from_compose",
     "load_case_inputs",
     "main",
+    "mask_answer",
     "mask_line",
     "mask_text",
     "mask_value",
@@ -327,6 +329,30 @@ def mask_value(value: JsonValue) -> tuple[JsonValue, int]:
             total += count
         return result, total
     return value, 0
+
+
+def mask_answer(answer: Mapping[str, JsonValue]) -> tuple[dict[str, JsonValue], int]:
+    """Mask the row data of a raw answer; Batfish's own metadata stays exactly as returned (pure).
+
+    Only ``answerElements[i].rows`` hold text taken from the configs (``Text``, ``Line_Text``,
+    traces). The question, column descriptions and summary are Batfish's own text and are never
+    changed, so a description that happens to contain a word such as ``key`` is not altered.
+
+    Args:
+        answer: A raw answer as returned by the service.
+
+    Returns:
+        A copy with every string inside the rows masked, and the number of values replaced.
+    """
+    copy: dict[str, JsonValue] = json.loads(json.dumps(answer))
+    total = 0
+    elements = copy.get("answerElements")
+    if isinstance(elements, list):
+        for element in elements:
+            if isinstance(element, dict) and "rows" in element:
+                element["rows"], count = mask_value(element["rows"])
+                total += count
+    return copy, total
 
 
 # ------------------------------------------------------------------ hash manifest
@@ -1022,7 +1048,7 @@ def _fresh_folder(target: Path) -> Iterator[Path]:
     staging.mkdir()
     try:
         yield staging
-        if target.is_symlink():
+        if target.is_symlink() or target.is_junction():
             raise EvidenceInputError(f"{target}: is a link; refusing to replace it")
         if target.exists():
             shutil.rmtree(target)
@@ -1085,7 +1111,7 @@ def write_evidence(
     files: dict[str, str] = {}
     masked_answers: dict[str, JsonValue] = {}
     for path, answer in answers.items():
-        masked, count = mask_value(answer)
+        masked, count = mask_answer(answer)
         masked_total += count
         masked_answers[path] = masked
         files[path] = _json_text(masked)
