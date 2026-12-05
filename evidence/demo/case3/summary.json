@@ -1,0 +1,242 @@
+{
+  "case": "T1-INC-CMD-01",
+  "target_rule": "R1",
+  "snapshots": {
+    "old": {
+      "fileParseStatus": [
+        [
+          "configs/acc.cfg",
+          "PASSED"
+        ],
+        [
+          "configs/core.cfg",
+          "PASSED"
+        ],
+        [
+          "configs/dc.cfg",
+          "PASSED"
+        ],
+        [
+          "configs/edge.cfg",
+          "PASSED"
+        ],
+        [
+          "configs/mgmt.cfg",
+          "PASSED"
+        ]
+      ],
+      "parseWarning": [],
+      "initIssues": [],
+      "undefinedReferences": [],
+      "layer3Edges": 8,
+      "reachability": {
+        "R1-SUCCESS": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R1-FAILURE": {
+          "rows": 1,
+          "dispositions": [
+            "DENIED_IN"
+          ]
+        },
+        "R2-SUCCESS": {
+          "rows": 1,
+          "dispositions": [
+            "EXITS_NETWORK"
+          ]
+        },
+        "R2-FAILURE": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R3-SUCCESS": {
+          "rows": 1,
+          "dispositions": [
+            "DELIVERED_TO_SUBNET"
+          ]
+        },
+        "R3-FAILURE": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R4-SUCCESS": {
+          "rows": 1,
+          "dispositions": [
+            "DELIVERED_TO_SUBNET"
+          ]
+        },
+        "R4-FAILURE": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R5-SUCCESS": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R5-FAILURE": {
+          "rows": 1,
+          "dispositions": [
+            "DENIED_IN"
+          ]
+        },
+        "R6-SUCCESS": {
+          "rows": 1,
+          "dispositions": [
+            "ACCEPTED"
+          ]
+        },
+        "R6-FAILURE": {
+          "rows": 0,
+          "dispositions": []
+        }
+      }
+    },
+    "new": {
+      "fileParseStatus": [
+        [
+          "configs/acc.cfg",
+          "PASSED"
+        ],
+        [
+          "configs/core.cfg",
+          "PASSED"
+        ],
+        [
+          "configs/dc.cfg",
+          "PASSED"
+        ],
+        [
+          "configs/edge.cfg",
+          "PARTIALLY_UNRECOGNIZED"
+        ],
+        [
+          "configs/mgmt.cfg",
+          "PASSED"
+        ]
+      ],
+      "parseWarning": [
+        [
+          "configs/edge.cfg",
+          37,
+          "5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG"
+        ]
+      ],
+      "initIssues": [
+        [
+          "Parse warning",
+          "This syntax is unrecognized",
+          "5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG"
+        ]
+      ],
+      "undefinedReferences": [],
+      "layer3Edges": 8,
+      "reachability": {
+        "R1-SUCCESS": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R1-FAILURE": {
+          "rows": 1,
+          "dispositions": [
+            "DENIED_IN"
+          ]
+        },
+        "R2-SUCCESS": {
+          "rows": 1,
+          "dispositions": [
+            "EXITS_NETWORK"
+          ]
+        },
+        "R2-FAILURE": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R3-SUCCESS": {
+          "rows": 1,
+          "dispositions": [
+            "DELIVERED_TO_SUBNET"
+          ]
+        },
+        "R3-FAILURE": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R4-SUCCESS": {
+          "rows": 1,
+          "dispositions": [
+            "DELIVERED_TO_SUBNET"
+          ]
+        },
+        "R4-FAILURE": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R5-SUCCESS": {
+          "rows": 0,
+          "dispositions": []
+        },
+        "R5-FAILURE": {
+          "rows": 1,
+          "dispositions": [
+            "DENIED_IN"
+          ]
+        },
+        "R6-SUCCESS": {
+          "rows": 1,
+          "dispositions": [
+            "ACCEPTED"
+          ]
+        },
+        "R6-FAILURE": {
+          "rows": 0,
+          "dispositions": []
+        }
+      }
+    }
+  },
+  "differentialReachability": {
+    "R1": {
+      "changed_flows": 0,
+      "zones_touched": 0,
+      "zones": [],
+      "new_dispositions": [],
+      "old_dispositions": []
+    },
+    "R2": {
+      "changed_flows": 0,
+      "zones_touched": 0,
+      "zones": [],
+      "new_dispositions": [],
+      "old_dispositions": []
+    },
+    "R3": {
+      "changed_flows": 0,
+      "zones_touched": 0,
+      "zones": [],
+      "new_dispositions": [],
+      "old_dispositions": []
+    },
+    "R4": {
+      "changed_flows": 0,
+      "zones_touched": 0,
+      "zones": [],
+      "new_dispositions": [],
+      "old_dispositions": []
+    },
+    "R5": {
+      "changed_flows": 0,
+      "zones_touched": 0,
+      "zones": [],
+      "new_dispositions": [],
+      "old_dispositions": []
+    },
+    "R6": {
+      "changed_flows": 0,
+      "zones_touched": 0,
+      "zones": [],
+      "new_dispositions": [],
+      "old_dispositions": []
+    }
+  }
+}

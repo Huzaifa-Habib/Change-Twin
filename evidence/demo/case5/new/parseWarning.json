@@ -1,0 +1,103 @@
+{
+  "answerElements": [
+    {
+      "class": "org.batfish.datamodel.table.TableAnswerElement",
+      "metadata": {
+        "columnMetadata": [
+          {
+            "description": "The file that was parsed",
+            "isKey": true,
+            "isValue": false,
+            "name": "Filename",
+            "schema": "String"
+          },
+          {
+            "description": "The line number in the input file that caused the warning",
+            "isKey": true,
+            "isValue": false,
+            "name": "Line",
+            "schema": "Integer"
+          },
+          {
+            "description": "The text of the input that caused the warning",
+            "isKey": true,
+            "isValue": false,
+            "name": "Text",
+            "schema": "String"
+          },
+          {
+            "description": "The context of the Batfish parser when the warning occurred",
+            "isKey": false,
+            "isValue": false,
+            "name": "Parser_Context",
+            "schema": "String"
+          },
+          {
+            "description": "An optional comment explaining more information about the warning",
+            "isKey": false,
+            "isValue": false,
+            "name": "Comment",
+            "schema": "String"
+          }
+        ],
+        "textDesc": "File ${Filename}: warning at line ${Line}: ${Text} when the Batfish parser was in state ${Parser_Context}. Optional comment: ${Comment}."
+      },
+      "excludedRows": [],
+      "rows": [
+        {
+          "Filename": "configs/edge.cfg",
+          "Line": 48,
+          "Text": "15 permit tcp 10.1.30.0 0.0.0.255 any eq 9100 log PRINTTAG",
+          "Parser_Context": "[extended_access_list_tail extended_access_list_stanza stanza cisco_configuration]",
+          "Comment": "This syntax is unrecognized"
+        }
+      ],
+      "summary": {
+        "notes": "Found 1 results",
+        "numFailed": 0,
+        "numPassed": 0,
+        "numResults": 1
+      },
+      "warnings": []
+    }
+  ],
+  "question": {
+    "class": "org.batfish.question.initialization.ParseWarningQuestion",
+    "aggregateDuplicates": false,
+    "assertion": null,
+    "differential": false,
+    "displayHints": null,
+    "exclusions": null,
+    "includeOneTableKeys": true,
+    "instance": {
+      "description": "Returns warnings that occurred when parsing the snapshot.",
+      "instanceName": "__parseWarning_aee45f65-984d-44a1-af25-366144f14b74",
+      "longDescription": "Return warnings such as failure to recognize certain lines and lack of support for certain features.",
+      "orderedVariableNames": [],
+      "tags": [
+        "initialization"
+      ],
+      "variables": {
+        "aggregateDuplicates": {
+          "allowedValues": [],
+          "description": "Whether to aggregate duplicate results.",
+          "displayName": "Aggregate duplicates",
+          "fields": null,
+          "longDescription": null,
+          "minElements": null,
+          "minLength": null,
+          "optional": true,
+          "type": "boolean",
+          "values": []
+        }
+      }
+    }
+  },
+  "status": "SUCCESS",
+  "summary": {
+    "notes": "Found 1 results",
+    "numFailed": 0,
+    "numPassed": 0,
+    "numResults": 1
+  }
+}

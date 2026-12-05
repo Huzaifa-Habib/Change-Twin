@@ -1,0 +1,10 @@
+--- old/configs/edge.cfg
++++ new/configs/edge.cfg
+@@ -34,6 +34,7 @@
+ !
+ ip access-list extended GUEST_IN
+  remark R1: guest must not reach the payroll server; guest is kept off every internal 10.x subnet
++ 5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG
+  10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+  remark R2: guest may reach the internet on http and https
+  20 permit tcp 10.1.10.0 0.0.0.255 any eq www

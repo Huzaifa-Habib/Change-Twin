@@ -1,0 +1,63 @@
+--- old/configs/core.cfg
++++ /dev/null
+@@ -1,50 +0,0 @@
+-!RANCID-CONTENT-TYPE: cisco
+-!
+-! ChangeTwin lab network T1 (fictional). Device: core, the centre of the network. Routing: static only.
+-! Links: edge (GigabitEthernet0/0), dc (GigabitEthernet0/1), acc (GigabitEthernet0/2), mgmt (GigabitEthernet0/3).
+-!
+-hostname core
+-!
+-interface Loopback0
+- description router loopback (rule R6)
+- ip address 10.1.250.2 255.255.255.255
+-!
+-interface GigabitEthernet0/0
+- description link to edge GigabitEthernet0/0
+- ip address 10.1.255.2 255.255.255.252
+- no shutdown
+-!
+-interface GigabitEthernet0/1
+- description link to dc GigabitEthernet0/0
+- ip address 10.1.255.5 255.255.255.252
+- no shutdown
+-!
+-interface GigabitEthernet0/2
+- description link to acc GigabitEthernet0/0
+- ip address 10.1.255.9 255.255.255.252
+- no shutdown
+-!
+-interface GigabitEthernet0/3
+- description link to mgmt GigabitEthernet0/0
+- ip address 10.1.255.13 255.255.255.252
+- no shutdown
+-!
+-! Internet and anything unknown: towards edge.
+-ip route 0.0.0.0 0.0.0.0 10.1.255.1
+-! guest and printer zones on edge.
+-ip route 10.1.10.0 255.255.255.0 10.1.255.1
+-ip route 10.1.30.0 255.255.255.0 10.1.255.1
+-! payroll and dns zones on dc.
+-ip route 10.1.200.0 255.255.255.0 10.1.255.6
+-ip route 10.1.201.0 255.255.255.0 10.1.255.6
+-! staff zone on acc.
+-ip route 10.1.20.0 255.255.255.0 10.1.255.10
+-! mgmt zone on mgmt.
+-ip route 10.1.99.0 255.255.255.0 10.1.255.14
+-! Router loopbacks.
+-ip route 10.1.250.1 255.255.255.255 10.1.255.1
+-ip route 10.1.250.3 255.255.255.255 10.1.255.6
+-ip route 10.1.250.4 255.255.255.255 10.1.255.10
+-ip route 10.1.250.5 255.255.255.255 10.1.255.14
+-!
+-end
+--- old/configs/edge.cfg
++++ new/configs/edge.cfg
+@@ -34,6 +34,7 @@
+ !
+ ip access-list extended GUEST_IN
+  remark R1: guest must not reach the payroll server; guest is kept off every internal 10.x subnet
++ 5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443
+  10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255
+  remark R2: guest may reach the internet on http and https
+  20 permit tcp 10.1.10.0 0.0.0.255 any eq www

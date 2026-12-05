@@ -1,0 +1,76 @@
+Evidence summary for T1-INC-LNK-01 (target rule R1).
+Counts and dispositions read from the saved Batfish answers; no verdict is computed here.
+
+== old snapshot
+fileParseStatus:
+File_Name         Status
+----------------  ------
+configs/acc.cfg   PASSED
+configs/core.cfg  PASSED
+configs/dc.cfg    PASSED
+configs/edge.cfg  PASSED
+configs/mgmt.cfg  PASSED
+parseWarning:
+(no rows)
+initIssues:
+(no rows)
+undefinedReferences:
+(no rows)
+layer3Edges: 8 directed edges
+reachability:
+Rule-Action  Rows  Dispositions
+-----------  ----  -------------------
+R1-SUCCESS   0     -
+R1-FAILURE   1     DENIED_IN
+R2-SUCCESS   1     EXITS_NETWORK
+R2-FAILURE   0     -
+R3-SUCCESS   1     DELIVERED_TO_SUBNET
+R3-FAILURE   0     -
+R4-SUCCESS   1     DELIVERED_TO_SUBNET
+R4-FAILURE   0     -
+R5-SUCCESS   0     -
+R5-FAILURE   1     DENIED_IN
+R6-SUCCESS   1     ACCEPTED
+R6-FAILURE   0     -
+
+== new snapshot
+fileParseStatus:
+File_Name         Status
+----------------  ------
+configs/acc.cfg   PASSED
+configs/core.cfg  PASSED
+configs/dc.cfg    PASSED
+configs/edge.cfg  PASSED
+configs/mgmt.cfg  PASSED
+parseWarning:
+(no rows)
+initIssues:
+(no rows)
+undefinedReferences:
+(no rows)
+layer3Edges: 6 directed edges
+reachability:
+Rule-Action  Rows  Dispositions
+-----------  ----  -------------
+R1-SUCCESS   0     -
+R1-FAILURE   1     LOOP
+R2-SUCCESS   1     EXITS_NETWORK
+R2-FAILURE   0     -
+R3-SUCCESS   0     -
+R3-FAILURE   1     LOOP
+R4-SUCCESS   0     -
+R4-FAILURE   1     LOOP
+R5-SUCCESS   0     -
+R5-FAILURE   1     DENIED_IN
+R6-SUCCESS   1     ACCEPTED
+R6-FAILURE   1     LOOP
+
+== differentialReachability (new against old as the reference)
+Rule  Changed_flows  Zones_touched  Zones          New   Old
+----  -------------  -------------  -------------  ----  -------------------
+R1    0              0              -              -     -
+R2    0              0              -              -     -
+R3    1              2              dns,staff      LOOP  DELIVERED_TO_SUBNET
+R4    1              2              payroll,staff  LOOP  DELIVERED_TO_SUBNET
+R5    0              0              -              -     -
+R6    1              1              mgmt           LOOP  ACCEPTED

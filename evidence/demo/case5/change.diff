@@ -1,0 +1,17 @@
+--- old/configs/edge.cfg
++++ new/configs/edge.cfg
+@@ -38,12 +38,14 @@
+  remark R2: guest may reach the internet on http and https
+  20 permit tcp 10.1.10.0 0.0.0.255 any eq www
+  30 permit tcp 10.1.10.0 0.0.0.255 any eq 443
++ 40 permit udp 10.1.10.0 0.0.0.255 any eq domain
+  remark anything else from guest is dropped by the implicit deny
+ !
+ ip access-list extended PRINTER_IN
+  remark R5: the printer zone must not reach the staff subnet
+  10 deny ip 10.1.30.0 0.0.0.255 10.1.20.0 0.0.0.255
+  remark all other printer traffic is allowed
++ 15 permit tcp 10.1.30.0 0.0.0.255 any eq 9100 log PRINTTAG
+  20 permit ip 10.1.30.0 0.0.0.255 any
+ !
+ ! Internet: default route to the ISP (R2).
