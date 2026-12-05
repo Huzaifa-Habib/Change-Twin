@@ -1,6 +1,6 @@
 # Phase 1: Lab networks & proof (Objective 1)
 
-**Status:** approved by the user on 1 Dec 2026, in progress
+**Status:** closed on 5 Dec 2026 (tag `v0.1-labs`, confirmed by the user). Approved by the user on 1 Dec 2026.
 **Planning window:** to 31 Jan 2027 (Objective 1 date in `docs/PHASES.md`). Phases run strictly in order.
 **Tag on close:** `v0.1-labs`
 **Starts from:** `v0.0-foundation` (00296752)
@@ -162,14 +162,14 @@ works before the engine is written. By the end:
 - **Round 4:** task 6.
 
 ## Exit criteria (from `docs/PHASES.md`)
-- [ ] Every file of T1, T2 and T3 PASSED.
-- [ ] `layer3Edges` equals each inventory.
-- [ ] The baseline check shows all six rules hold in every network.
-- [ ] Demo cases 1, 2 and 5 produce real saved outputs; cases 3 and 4 are recorded as they actually behaved.
-- [ ] 🔔 The supervisor has seen the evidence, recorded by the lead in `docs/supervisor/phase-1-evidence.md`.
-- [ ] A Prompt 8 pack exists for every PR merged in the phase.
-- [ ] `nox -s verify` and `nox -s integration` are green; CI is green on `main`.
-- [ ] `CHANGELOG.md` and `docs/progress.md` are updated, and the tag `v0.1-labs` is proposed and confirmed by the
+- [x] Every file of T1, T2 and T3 PASSED.
+- [x] `layer3Edges` equals each inventory.
+- [x] The baseline check shows all six rules hold in every network.
+- [x] Demo cases 1, 2 and 5 produce real saved outputs; cases 3 and 4 are recorded as they actually behaved.
+- [x] 🔔 The supervisor has seen the evidence, recorded by the lead in `docs/supervisor/phase-1-evidence.md`.
+- [x] A Prompt 8 pack exists for every PR merged in the phase (task and ADR PRs; see the note below).
+- [x] `nox -s verify` and `nox -s integration` are green; CI is green on `main`.
+- [x] `CHANGELOG.md` and `docs/progress.md` are updated, and the tag `v0.1-labs` is proposed and confirmed by the
   user.
 
 ## Risks
@@ -182,4 +182,37 @@ works before the engine is written. By the end:
 | Expected verdicts not confirmed by a member | demo cases cannot count | 🔔 flagged to the lead as soon as task 5 drafts them |
 
 ## Verification evidence
-_Filled in at phase close with real command output._
+Recorded by the coordinator on 5 Dec 2026, from runs on `main` at `8fec3aa` (after PR #63) in a clean worktree.
+
+- `nox -s verify` (local, `HYPOTHESIS_PROFILE=ci`): exit 0, "Ran 7 sessions in 7 minutes", all successful.
+  lint "All checks passed!"; typecheck successful; tests **916 passed, 59 deselected** (integration), coverage
+  100% lines and branches in total (1133 statements, 266 branches), `changetwin/` 100% (698 statements, gate
+  90%), `api/` 100% (gate 80%); security successful (pip-audit "No known vulnerabilities found", gitleaks "no
+  leaks found"); regression "0 golden cases (tests/golden has no case files yet)"; web "Tests 54 passed (54)".
+- `nox -s integration`: **59 passed, 916 deselected** in 307.95 s, session successful, against the pinned
+  Batfish `batfish/allinone@sha256:a399e6dbb7cc91c020d0cd1dd0b04cb4e7fdb948643fd477b1fd95cfe67e159b`
+  (service 2026.12.02.3951), container healthy and bound to 127.0.0.1.
+- CI on `main` at `8fec3aa`: https://github.com/Huzaifa-Habib/Change-Twin/actions/runs/47532471182, conclusion
+  **success**; Scorecard https://github.com/Huzaifa-Habib/Change-Twin/actions/runs/47532471198, **success**.
+- Lab networks (`tools/batfish_smoke.py networks/T1`, `T2`, `T3`): "smoke: OK, all 5 file(s) PASSED", "all 7",
+  "all 8". pybatfish `initIssues` and `parseWarning`: 0 rows each for T1, T2 and T3.
+- Baseline check (`uv run --group integration python -m tools.baseline_check`, 5 Dec 2026 at `aadf9f1`): exit 0,
+  "baseline: OK, all rules hold in T1, T2, T3". Table in `docs/supervisor/phase-1-evidence.md` section 3.
+- Demo evidence: `evidence/demo/case1`–`case5/` from real runs of `tools/evidence.py` (#61); the coordinator
+  re-ran `tests/integration/test_evidence.py` (2 passed: case 1 regenerated and matched the saved copy) and read
+  every saved summary. Results in `docs/supervisor/phase-1-evidence.md` section 4.
+- Supervisor: saw `docs/supervisor/phase-1-evidence.md` on 5 Dec 2026 and said "good keep it up", as reported
+  by the lead and recorded on that page by the coordinator on his instruction.
+- Prompt 8 packs: every task and ADR PR of the phase has one (#34–#39, #42–#44, #47, #48, #50–#53, #56, #57,
+  #61, #62). The bookkeeping PRs (#45 tracker, and the records PRs #46, #54, #55, #59, #63) have none, as at
+  the Phase 0 close.
+- Tool versions at close: Python 3.12.16 (uv-managed), uv 0.13.10, nox 2026.10.20, Node v26.13.1 / npm 11.7.0,
+  Docker Engine 29.10.1, gitleaks 8.30.1, Batfish 2026.12.02.3951 (digest above), pybatfish 2026.09.17.3748.
+
+### Open items carried into Phase 2
+- Issue #5 (Owais): derive `change_type` from the diff; reject uploads touching neither ACL nor routing.
+- Issue #58: reserve the demo case ids so Phase 4 generated cases cannot reuse them.
+- Reviews still pending: Owais on PR #4 (from Phase 0) and on the #57 code.
+- Dependabot PRs #13 (TypeScript 7) and #17 (ESLint major), held by ADR 0005.
+- ADR 0013 open questions 1 to 5 (lead), and the ISO/IEC 27001:2022 control IDs, still unverified.
+- Learning rows in `docs/learning/` are written by members before the viva.

@@ -13,7 +13,7 @@ decision or new item.
   rows and supervisor records are done by people.
 - Dates are real dates. "Days left" is counted from the "Last updated" date.
 
-**Last updated:** 5 Dec 2026 · **Current phase:** 1 (Lab networks & proof) · **Next tag:** `v0.1-labs`
+**Last updated:** 5 Dec 2026 · **Current phase:** 2 (Core engine), planning · **Next tag:** `v0.3-engine`
 
 ## 1. Countdown
 
@@ -31,7 +31,7 @@ decision or new item.
 | Phase | Window | Tag | Status | Tasks done |
 |---|---|---|---|---|
 | 0 Setup & foundations | to 7 Dec 2026 | `v0.0-foundation` | ✅ closed 1 Dec 2026 (#31) | 9 / 9 |
-| 1 Lab networks & proof | to 31 Jan 2027 | `v0.1-labs` | 🔄 in progress (started 1 Dec, ahead of the 8 Dec window) | 8 / 9 |
+| 1 Lab networks & proof | to 31 Jan 2027 | `v0.1-labs` | ✅ closed 5 Dec 2026 | 9 / 9 |
 | 2 Core engine M1–M3 | 1 Feb – 10 Mar 2027 | `v0.3-engine` | ⏳ not started | 0 |
 | 3 Product & pilot | 1 – 31 Mar 2027 | `v0.5-pilot` | ⏳ not started | 0 |
 | 4 150 cases & ML | 15 Mar – 30 Apr 2027 | `v0.9-dataset` | ⏳ not started | 0 |
@@ -55,7 +55,7 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | 9 | ML rubric and feature drafts | Jahanzaib | ✅ | #4 |
 | – | Team agents and plan; approvals and learning files; study guides; ADRs 0006–0009; Prompt 8 packs; guardrails; phase close | Huzaifa + all | ✅ | #1, #16, #19–#22, #24–#28, #30–#32 |
 
-## 4. Phase 1: Lab networks & proof 🔄
+## 4. Phase 1: Lab networks & proof ✅
 
 | # | Task | Owner | Status | PR / branch | Merged |
 |---|---|---|---|---|---|
@@ -64,7 +64,7 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | 3 | Batfish experiments (candidate hunt) | Hasan | ✅ | #42 | 2 Dec 2026 |
 | 4 | Baseline rule check (T1–T3, R1–R6) | Hasan | ✅ | #53 | 4 Dec 2026 |
 | 5 | Demo cases 1–5 (expected verdicts confirmed by a member) | Owais builds, Hasan runs | ✅ verdicts confirmed by Huzaifa for the team | #57 | 4 Dec 2026 |
-| 6 | Evidence tool and demo evidence | Hasan | 🔄 started 4 Dec | `m2/evidence` | |
+| 6 | Evidence tool and demo evidence | Hasan | ✅ | #61 | 5 Dec 2026 |
 | 7 | Rubric examples and training dry run | Jahanzaib | ✅ | #39 | 4 Dec 2026 |
 | 8 | Report-page mock-up and supervisor pack | Huzaifa | ✅ | #38 | 2 Dec 2026 |
 | 9 | Supply-chain checks (Trivy, SBOMs, Scorecard) | Huzaifa | ✅ | #35 | 4 Dec 2026 |
@@ -77,10 +77,10 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | `layer3Edges` equals each inventory | ✅ same tests |
 | Baseline check: all six rules hold in every network | ✅ #53 (re-run by the coordinator: "baseline: OK, all rules hold in T1, T2, T3") |
 | Demo cases 1, 2, 5 real saved outputs; 3, 4 recorded as they behaved | ✅ task 5 (#57), task 6 (#61); page `docs/supervisor/phase-1-evidence.md` |
-| 🔔 Supervisor has seen the evidence (recorded by the lead) | ⏳ human gate |
-| Prompt 8 pack for every merged PR | ✅ so far (#36–#39, #42–#44 have packs; #45 is a records PR) |
-| `nox -s verify` + `nox -s integration` green; CI green on main | ⏳ at close |
-| CHANGELOG, progress, tag `v0.1-labs` proposed and confirmed | ⏳ at close |
+| 🔔 Supervisor has seen the evidence (recorded by the lead) | ✅ reported by the lead 5 Dec 2026: "good keep it up" (`docs/supervisor/phase-1-evidence.md`) |
+| Prompt 8 pack for every merged PR | ✅ every task and ADR PR has a pack (#34–#39, #42–#44, #47, #48, #50–#53, #56, #57, #61, #62); the bookkeeping PRs #45, #46, #54, #55, #59, #63 have none, as at the Phase 0 close |
+| `nox -s verify` + `nox -s integration` green; CI green on main | ✅ at `8fec3aa`: 916 + 59 passed, CI success |
+| CHANGELOG, progress, tag `v0.1-labs` proposed and confirmed | ✅ confirmed by the user 5 Dec 2026 |
 
 ## 5. Work in flight (outside the task list)
 
@@ -121,8 +121,8 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 | Review of #42 conclusions (gate warning mapping, Cisco references, `reflect` blind spot) | Hasan | ✅ team approval reported by the lead, 4 Dec 2026 |
 | Review of #39 rubric examples | labellers (Jahanzaib, Owais), decider Huzaifa | ✅ team approval reported by the lead, 4 Dec 2026 |
 | Learning-file rows for every Prompt 8 pack (`docs/learning/*.md`, currently 0 rows each) | each member | ⏳ before the viva / Phase close |
-| Demo-case expected verdicts confirmed (`expected_confirmed_by`) | a member | ⏳ task 5 |
-| Supervisor sees Phase 1 evidence; meeting recorded in `docs/supervisor/phase-1-evidence.md` | Huzaifa | ⏳ |
+| Demo-case expected verdicts confirmed (`expected_confirmed_by`) | a member | ✅ see below |
+| Supervisor sees Phase 1 evidence; meeting recorded in `docs/supervisor/phase-1-evidence.md` | Huzaifa | ✅ reported by the lead 5 Dec 2026 |
 | `.trivyignore` entry for setuptools CVE-2025-47273 | Huzaifa | ✅ approved by the lead 4 Dec 2026 (#35) |
 | Demo-case expected verdicts (task 5) | a member | ✅ confirmed by Huzaifa for the team, 4 Dec 2026 (`cases/demo/LOG.md`) |
 | Review of #57 code | Owais | ⏳ |
@@ -159,6 +159,7 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 | 4 Dec 2026 | Approve the setuptools Trivy exception (purl-scoped, expires 31 Jan 2027) | lead | #35 |
 | 4 Dec 2026 | Run independent agents in parallel ("don't wait for memory"); only Batfish-dependent steps wait for the swap | lead | this file |
 | 5 Dec 2026 | Industry upgrades 1–11 (change record, compliance mapping, JUnit/SARIF, rollback, practitioner study, evidence hash chain, rollout order, dependency coverage, ACL lint, plain-English summary, trend dashboard), within approved scope; the lead reported the supervisor's agreement (relayed, not recorded from the supervisor directly) | lead | ADR 0013 |
+| 5 Dec 2026 | Supervisor saw the Phase 1 evidence ("good keep it up"); close Phase 1 and tag `v0.1-labs`; start the Phase 2 plan | lead | `docs/supervisor/phase-1-evidence.md`, `docs/phases/PHASE-1.md` |
 
 ## 9. Added scope (all within the approved proposal)
 
