@@ -51,6 +51,13 @@ All notable changes to ChangeTwin are listed here. The format follows
   (Phase 1, task 4, #53).
 - `docs/ai_usage.md` rows for #46, #47, #48, #50, #51 and #53, and for #52, #54 and #56.
 
+- Demo cases 1 to 5 (`cases/demo/`) built on T1, with expected verdicts written before any run and confirmed
+  for the team by the lead (`cases/demo/LOG.md`) (Phase 1 task 5, #57).
+- Supply-chain checks: Trivy image gate on every pinned image (fails on fixable HIGH/CRITICAL), CycloneDX SBOMs
+  and OpenSSF Scorecard; one approved, purl-scoped exception for setuptools CVE-2025-47273 that expires on
+  31 Jan 2027 (ADR 0010; Phase 1 task 9, #35).
+- `docs/ai_usage.md` rows for #35, #55 and #57.
+
 ### Fixed
 - Each Batfish run uses its own network (`<prefix>-<12 hex>`) and deletes it afterwards, so parallel runs no
   longer overwrite each other (#47, closes #41); the T1/T2/T3 network tests use it too (#50, closes #49).

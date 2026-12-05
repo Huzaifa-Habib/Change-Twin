@@ -91,7 +91,7 @@ works before the engine is written. By the end:
   - Integration: T1, T2 and T3 all hold.
   - Security: no input path escapes the networks folder.
 
-### 5. [ ] Demo cases 1–5
+### 5. [x] Demo cases 1–5 (done by owais-m1, review: Owais; verdicts confirmed by Huzaifa for the team; merged in #57)
 - **Owner:** Owais (`owais-m1`) builds; Hasan (`hasan-m2-m3`) runs · **Branch:** `m1/demo-cases` · **Depends on:** 3, 4
 - **Files:** `cases/demo/case1`–`case5/`, each holding:
   - `old/configs/`, `new/configs/`, `inventory_old.json`, `inventory_new.json`, `rules.yaml` and `case.yaml`;
@@ -142,7 +142,7 @@ works before the engine is written. By the end:
 - **Tests:** render tests for PASS, FAIL and UNKNOWN; a test that a `<script>` in a warning is shown as text; no
   `dangerouslySetInnerHTML` (ESLint already blocks it).
 
-### 9. [ ] Supply-chain hardening (added on approval, 1 Dec 2026)
+### 9. [x] Supply-chain hardening (added on approval, 1 Dec 2026) (done by huzaifa-m5, review: Huzaifa; merged in #35)
 - **Owner:** Huzaifa (`huzaifa-m5`) · **Branch:** `m5/supply-chain` · **Depends on:** nothing
 - **Why:** CLAUDE.md already requires a Trivy image scan; this task builds it, together with the other checks
   professional teams run on every build. No scope change; recorded in ADR 0010.

@@ -31,7 +31,7 @@ decision or new item.
 | Phase | Window | Tag | Status | Tasks done |
 |---|---|---|---|---|
 | 0 Setup & foundations | to 7 Dec 2026 | `v0.0-foundation` | ✅ closed 1 Dec 2026 (#31) | 9 / 9 |
-| 1 Lab networks & proof | to 31 Jan 2027 | `v0.1-labs` | 🔄 in progress (started 1 Dec, ahead of the 8 Dec window) | 6 / 9 |
+| 1 Lab networks & proof | to 31 Jan 2027 | `v0.1-labs` | 🔄 in progress (started 1 Dec, ahead of the 8 Dec window) | 8 / 9 |
 | 2 Core engine M1–M3 | 1 Feb – 10 Mar 2027 | `v0.3-engine` | ⏳ not started | 0 |
 | 3 Product & pilot | 1 – 31 Mar 2027 | `v0.5-pilot` | ⏳ not started | 0 |
 | 4 150 cases & ML | 15 Mar – 30 Apr 2027 | `v0.9-dataset` | ⏳ not started | 0 |
@@ -63,11 +63,11 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | 2 | T3 network | Owais | ✅ | #37 | 2 Dec 2026 |
 | 3 | Batfish experiments (candidate hunt) | Hasan | ✅ | #42 | 2 Dec 2026 |
 | 4 | Baseline rule check (T1–T3, R1–R6) | Hasan | ✅ | #53 | 4 Dec 2026 |
-| 5 | Demo cases 1–5 (expected verdicts confirmed by a member) | Owais builds, Hasan runs | 🔄 started 4 Dec | `m1/demo-cases` | |
-| 6 | Evidence tool and demo evidence | Hasan | ⏳ needs 5 | `m2/evidence` | |
+| 5 | Demo cases 1–5 (expected verdicts confirmed by a member) | Owais builds, Hasan runs | ✅ verdicts confirmed by Huzaifa for the team | #57 | 4 Dec 2026 |
+| 6 | Evidence tool and demo evidence | Hasan | 🔄 started 4 Dec | `m2/evidence` | |
 | 7 | Rubric examples and training dry run | Jahanzaib | ✅ | #39 | 4 Dec 2026 |
 | 8 | Report-page mock-up and supervisor pack | Huzaifa | ✅ | #38 | 2 Dec 2026 |
-| 9 | Supply-chain checks (Trivy, SBOMs, Scorecard) | Huzaifa | 🔄 one reviewed exception being added (#40 done) | #35 | |
+| 9 | Supply-chain checks (Trivy, SBOMs, Scorecard) | Huzaifa | ✅ | #35 | 4 Dec 2026 |
 
 **Phase 1 exit criteria**
 
@@ -76,7 +76,7 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | Every file of T1, T2, T3 PASSED | ✅ shown by the integration tests in #36, #37 (verified by the coordinator) |
 | `layer3Edges` equals each inventory | ✅ same tests |
 | Baseline check: all six rules hold in every network | ✅ #53 (re-run by the coordinator: "baseline: OK, all rules hold in T1, T2, T3") |
-| Demo cases 1, 2, 5 real saved outputs; 3, 4 recorded as they behaved | ⏳ tasks 5–6 |
+| Demo cases 1, 2, 5 real saved outputs; 3, 4 recorded as they behaved | 🔄 task 5 ✅ (#57); task 6 in progress |
 | 🔔 Supervisor has seen the evidence (recorded by the lead) | ⏳ human gate |
 | Prompt 8 pack for every merged PR | ✅ so far (#36–#39, #42–#44 have packs; #45 is a records PR) |
 | `nox -s verify` + `nox -s integration` green; CI green on main | ⏳ at close |
@@ -96,7 +96,8 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | Flaky axe test (5 s timeout under load, seen 3 Dec) | Huzaifa | ✅ 4 Dec 2026 | #51 |
 | ADR 0009 base value and consistency wording | Huzaifa | ✅ 4 Dec 2026 | #52 (closes #29) |
 | Records for #46–#53 | Huzaifa | ✅ 4 Dec 2026 | #54 |
-| Records for #52, #54 and the team approvals | Huzaifa | 🔍 | `m5/records-4` |
+| Records for #52, #54, #56 and the team approvals | Huzaifa | ✅ 4 Dec 2026 | #55 |
+| Records for #35, #55, #57 | Huzaifa | 🔍 | `m5/records-5` |
 | `ml/experiments/` in `ml/README.md`; ADR 0009 study notes resolved | Jahanzaib | ✅ 4 Dec 2026 | #56 |
 
 ## 6. Open issues
@@ -104,6 +105,7 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | Issue | What | Owner | Planned in |
 |---|---|---|---|
 | #5 | Derive `change_type` from the diff for uploads; reject uploads touching neither ACL nor routing (decided 3 Dec) | Owais | Phase 2 |
+| #58 | Reserve the five demo case ids so Phase 4 generated cases cannot reuse them | Hasan (generator) | Phase 4 |
 
 Closed: #6, #7 (Phase 0); #11 (#39), #41 (#47), #49 (#50), #40 (#48), #29 (#52), all 4 Dec 2026.
 
@@ -120,7 +122,9 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 | Learning-file rows for every Prompt 8 pack (`docs/learning/*.md`, currently 0 rows each) | each member | ⏳ before the viva / Phase close |
 | Demo-case expected verdicts confirmed (`expected_confirmed_by`) | a member | ⏳ task 5 |
 | Supervisor sees Phase 1 evidence; meeting recorded in `docs/supervisor/phase-1-evidence.md` | Huzaifa | ⏳ |
-| `.trivyignore` entry for setuptools CVE-2025-47273 | Huzaifa | ⏳ in #35 |
+| `.trivyignore` entry for setuptools CVE-2025-47273 | Huzaifa | ✅ approved by the lead 4 Dec 2026 (#35) |
+| Demo-case expected verdicts (task 5) | a member | ✅ confirmed by Huzaifa for the team, 4 Dec 2026 (`cases/demo/LOG.md`) |
+| Review of #57 code | Owais | ⏳ |
 | Review of #52 (ADR 0009 amendment) and `ml/experiments/` placement | Huzaifa, Jahanzaib | ✅ 4 Dec 2026 |
 | Review of #47, #48, #53 | Hasan | ✅ team approval reported by the lead, 4 Dec 2026 |
 | Review of #50 | Owais | ✅ team approval reported by the lead, 4 Dec 2026 |
@@ -146,6 +150,8 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 | 4 Dec 2026 | Merge the records PRs #43, #44, #45 | lead | this file |
 | 4 Dec 2026 | Swap the shared Batfish to the test build (agent's `docker stop` was blocked) | lead | #48 |
 | 4 Dec 2026 | All members approve the pending reviews (#39 rubric, #42, #47, #48, #50, #52, #53); not covering demo-case verdicts or the #35 exception, which come later | lead | this file |
+| 4 Dec 2026 | Demo-case expected verdicts confirmed ("we all have seen and confirm all are ok"); coordinator reviewed each independently | lead | `cases/demo/LOG.md`, #57 |
+| 4 Dec 2026 | Approve the setuptools Trivy exception (purl-scoped, expires 31 Jan 2027) | lead | #35 |
 | 4 Dec 2026 | Run independent agents in parallel ("don't wait for memory"); only Batfish-dependent steps wait for the swap | lead | this file |
 
 ## 9. Added scope (all within the approved proposal)
@@ -172,7 +178,7 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 
 | Risk | Mitigation | Status |
 |---|---|---|
-| Batfish image carries fixable HIGH/CRITICAL CVEs | test build (#48); return to the next official release | ✅ 1 finding left (setuptools, in #35) |
+| Batfish image carries fixable HIGH/CRITICAL CVEs | test build (#48); return to the next official release | ✅ one approved exception (setuptools, #35, expires 31 Jan 2027) |
 | Parallel runs collide on one Batfish | unique network names (#47, #50) | ✅ |
 | Agents clashing on shared scratch files or the git stash | workspace rules in every agent file (#43) | 🔍 |
 | Flaky axe test under machine load | measured per-test timeout, no weakened assertion | ✅ #51 |
