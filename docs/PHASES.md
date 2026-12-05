@@ -42,6 +42,34 @@ Open questions for the user are listed in ADR 0012: whether the "no C4" row reus
 C1 or C2) or is a gate-only rerun, the owner of item 5, the exit-code numbers, and where variant and timing
 results are stored.
 
+## Industry upgrades (within approved scope)
+Approved by the lead on 5 Dec 2026; the lead reported the supervisor's agreement (relayed, not recorded from the
+supervisor directly). Recorded in ADR 0013. These are planned tasks, apart from the two Phase 1 documents
+delivered with the ADR. None starts before its phase, none changes a verdict, a gate check or a priority, and
+none changes the scope lock: everything runs locally on the lab networks, with no ticketing-system link, no
+accounts and no cloud.
+
+| # | Upgrade | Phase | Owners | Builds on |
+|---|---|---|---|---|
+| 1 | Change-record export for a change advisory board: Markdown file and a print-to-PDF HTML view | 3 | Huzaifa | ADRs 0004, 0006, 0007, 0012; Phase 1 evidence |
+| 2 | Compliance mapping, worded "provides supporting evidence for" (`docs/compliance_mapping.md`) | 1 (doc), 3 (display) | Huzaifa | R1–R6, the gate |
+| 3 | JUnit XML and SARIF 2.1.0 next to `result.json`; exit codes; local hook and self-hosted runner samples | 3 | Hasan (CLI), Huzaifa (format) | ADR 0012 item 5 |
+| 4 | Rollback check: the reverse change through the same rules and gate (`rollback`) | 2 | Hasan, Huzaifa (schema) | PROJECT_SPEC §6 |
+| 5 | Practitioner study with 3–5 working engineers (SUS, task times, ratings) | 1 (draft), 5 (run) | Jahanzaib with Huzaifa | ADR 0008 |
+| 6 | Tamper-evident evidence: manifest hash chain and a `verify` command | 2 | Hasan | Phase 1 task 6 |
+| 7 | Safe rollout order: intermediate snapshots, exhaustive search for ≤ 4 devices, otherwise user order plus greedy (`rollout`) | 3 (timing on T4 in 5) | Hasan, Huzaifa (schema) | ADR 0011 |
+| 8 | Dependency coverage on every verdict (`rules[*].dependency_coverage`; not the ML `coverage_ratio`) | 2 | Hasan, Huzaifa (schema) | gate C1–C3 |
+| 9 | Risky-pattern lint on the ACL diff, advisory only (`lint`) | 2 | Owais, Huzaifa (schema) | M1 block parser |
+| 10 | Plain-English impact summary from fixed templates (no language model) | 3 | Huzaifa | ADRs 0006, 0007, 0012 |
+| 11 | Change-risk trend dashboard from saved runs, local only | 5 | Huzaifa (web), Jahanzaib (metrics) | saved results |
+
+**Schema note.** `rollback`, `dependency_coverage` and `lint` (Phase 2) and `rollout` (Phase 3) change the
+`result.json` format, so each needs the four-member review of the Phase 0 formats; golden files change only
+through `nox -s update-golden` with the user's approval. ADR 0013 does not change the schema.
+
+The tasks and checks below are marked "(ADR 0013)" in the phase they belong to. Open questions are listed in
+ADR 0013 (scope wording, exit codes needed in Phase 3, rollout limits, ethics review, the "Run by" field).
+
 ## Phase 0: Setup & foundations
 **Tasks**
 - [ ] (Huzaifa) Repository scaffold: folder tree from PROJECT_SPEC, `pyproject.toml` (uv), `uv.lock`, ruff, mypy, pytest, coverage config, `noxfile.py`
@@ -67,6 +95,11 @@ baseline check that all six rules hold in every network (Hasan) · demo cases 1�
 `tools/evidence.py` and `evidence/demo/` with versions (Hasan) · candidate hunt for unsupported commands, recorded
 in `batfish_notes.md` · rubric with examples and a `train.py` dry run on synthetic rows (Jahanzaib) · report-page
 mock-up from a sample `result.json`, slides and a backup video (Huzaifa).
+
+**Added (ADR 0013, documents only, delivered with the ADR):** `docs/compliance_mapping.md`, each control ID
+marked verified (with its official source) or unverified (item 2, Huzaifa) · the draft practitioner-study
+protocol, consent form and questionnaire in `docs/evaluation/practitioner_study.md`, marked draft (item 5,
+Huzaifa). Neither adds to the Phase 1 exit gate.
 
 **Exit gate:** every file PASSED; `layer3Edges` equals each inventory; demo cases 1, 2 and 5 produce real saved
 outputs; cases 3 and 4 recorded as they actually behaved; the supervisor has seen the evidence.
@@ -99,6 +132,27 @@ is derived from the old/new diff by block: ACL blocks give `ACL`, routing blocks
 upload whose diff touches neither ACL nor routing blocks is rejected at the input boundary as out of scope,
 with a helpful error message and no new `change_type` value (Owais for the check, Huzaifa for the API error).
 
+**Added tasks (ADR 0013, items 4, 6, 8 and 9):**
+- Rollback check (item 4): rollback verdicts for R1–R6 from the same snapshots with `old_ok` and `new_ok`
+  swapped, through the same gate; summary `restores_all`, `breaks_rules` or `unknown` (Hasan) · the `rollback`
+  schema field and its validator against the swapped values (Huzaifa). Files: `changetwin/pipeline.py`,
+  `changetwin/verdict.py`, `changetwin/schema.py`, `docs/schemas/`. Tests: every `expect`/`old_ok`/`new_ok`
+  combination; UNKNOWN whenever the forward gate fails.
+- Hash chain (item 6): manifest fields `result_sha256` and `prev_manifest_sha256`, a canonical-JSON manifest
+  hash, and `python -m tools.evidence verify <case>` that reports every mismatch and exits non-zero (Hasan).
+  Files: `tools/evidence.py` and its tests. Tests: a three-run chain verifies; a one-byte edit to an input, a
+  result or a middle manifest is reported at the right place; Hypothesis tests on the canonical form.
+- Dependency coverage (item 8): per-rule counts of devices, links and blocks present and understood, with the
+  missing lists (Hasan) · the `rules[*].dependency_coverage` schema field with a validator that a `changetwin`
+  PASS or FAIL has ratio 1 (Huzaifa). Files: `changetwin/gate.py`, `changetwin/schema.py`. Tests: per kind,
+  Hypothesis on the ratio, schema rejection of PASS/FAIL below 1.
+- ACL lint (item 9): advisory codes `PERMIT_IP_ANY_ANY`, `DENY_REMOVED_ABOVE_PERMIT`, `SHADOWED_LINE`,
+  `SHADOWING_LINE`, `DENY_WITHOUT_LOG` from the old/new ACL blocks, with the `filterLineReachability` experiment
+  recorded in `batfish_notes.md` before code relies on it (Owais) · the `lint` schema field (Huzaifa). Files:
+  `changetwin/ios_blocks.py` (or a new M1 module), `changetwin/schema.py`. Tests: one per code, Hypothesis on
+  generated ACL blocks, an integration comparison with `filterLineReachability`.
+- Each of the three schema fields is reviewed by all four members, like the Phase 0 formats.
+
 **Exit gate:** the CLI gives the spec's verdicts for all five demo cases under all three workflows; golden
 regression green; coverage thresholds met.
 **Enhancement checks (ADRs 0006–0008):** under `nox -s integration`, an ACL FAIL fixture and a route FAIL
@@ -113,6 +167,10 @@ blocks the phase); a schema test rejects a `changetwin` FAIL without `root_cause
 **Input check (issue #5):** a test shows an upload whose diff touches neither ACL nor routing blocks is
 rejected with a helpful message (CLI and API), and that an ACL-only and a routing-only diff get `ACL` and
 `ROUTE`.
+**Industry checks (ADR 0013):** every demo-case result has `rollback`, `dependency_coverage` on every rule and a
+`lint` list, all held in the golden files; demo cases 1 and 2 list `core` and the core–dc link as missing in
+`dependency_coverage`; the R1–R6 verdicts of every demo case are identical with rollback, dependency coverage and
+lint on and off (test); `verify` passes on the demo evidence and fails with the right message on an edited copy.
 **Knowledge check (exit gate):** a Prompt 8 study pack exists in `docs/study/prompt8/` for every PR merged in
 the phase (written by the owner's agent); members study the packs and write their own learning-file rows before
 the viva or when the supervisor asks.
@@ -135,6 +193,30 @@ missing device and its file, the missing link's two ends, or the unparsed line's
 (Hasan) · the device-file, inventory-link and block facts the hint uses (Owais) · the `fix_hint` schema field,
 reviewed by all four members, and its report and web display (Huzaifa).
 
+**Added tasks (ADR 0013, items 1, 2, 3, 6, 7, 8 and 10):**
+- Change record (item 1): a pure Markdown builder (proposed `changetwin/change_record.py`), the endpoint
+  `GET /api/results/{case_id}/change-record.md`, and a print view `/results/<case_id>/record` in the web app with
+  a print style sheet for "Print to PDF"; sections: summary, rules, root cause, fix and fix hint, impact, lint,
+  rollback, rollout, compliance references, evidence hashes and chain head, tool versions, run details, and blank
+  fields for people (Huzaifa). Tests: golden records for demo and pilot cases; hostile text inside code blocks;
+  seeded secrets never appear unmasked; axe on the print view.
+- Compliance references (item 2): verified rows of `docs/compliance_mapping.md` shown per rule in the report and
+  the change record; unverified rows never shown (Huzaifa).
+- Pipeline output (item 3): `--formats json,junit,sarif` writing `result.junit.xml` and `result.sarif` next to
+  `result.json`, the exit codes, and `docs/pipeline.md` with a local `pre-push` hook and a self-hosted runner
+  snippet (Hasan) · the verdict-to-JUnit and verdict-to-SARIF mappings, the SARIF 2.1.0 JSON schema pinned in the
+  repository, and validation tests (Huzaifa).
+- Chain head in the change record (item 6) (Huzaifa).
+- Safe rollout order (item 7): intermediate snapshots in fresh temporary folders, exhaustive search for at most 4
+  changed devices, otherwise the user's order plus a deterministic greedy search marked "not exhaustive", with a
+  snapshot cap and a time limit (Hasan) · the `rollout` schema field, reviewed by all four members, and its
+  report display (Huzaifa). Tests: a fake-oracle unit test that finds the only safe order among 24 and uses
+  exactly 2^k − 2 states; a T1 fixture that breaks R6 in one order only.
+- Dependency coverage shown on every verdict in the report and web app (item 8) (Huzaifa).
+- Plain-English impact summary (item 10): fixed templates from verdicts, root cause, fix hint and ADR 0007 impact
+  groups; no language model (Huzaifa). Tests: golden summaries; identical input gives identical text; a
+  non-`complete` impact status never gives "no impact".
+
 **Exit gate:** 20 of 20 pilot cases correct, with every expected verdict confirmed by a named member; `docker compose up` works on a clean machine; upload abuse tests
 pass (oversize, zip slip, symlink, wrong extension); Trivy shows no high or critical issues.
 **Enhancement checks (ADRs 0006, 0007, 0009):** web tests show hostile names and config text (`<script>`,
@@ -146,6 +228,13 @@ action that applies a fix; every pilot FAIL has a member's root-cause note in `c
 and in the report; every pilot UNKNOWN has a `fix_hint` in `result.json` and in the report; a schema test
 rejects a `changetwin` UNKNOWN without `fix_hint` and a `fix_hint` on any other entry; unit tests build one
 hint for each of C1, C2 and C3; hostile hint text renders as text in the web app.
+**Industry checks (ADR 0013):** every pilot case exports a change record whose evidence hashes match the
+manifest, with no unmasked secret (test); every reference shown in the report and record is "verified" in
+`docs/compliance_mapping.md`, and the templates never say "compliant" (test); for every pilot case the FAIL and
+UNKNOWN counts in `result.junit.xml` and `result.sarif` equal those in `result.json`, and the SARIF file
+validates against the pinned 2.1.0 schema; the rollout fixture reports its unsafe state and the safe order, and
+forward verdicts are identical with the rollout check on and off; every pilot case has an impact summary whose
+facts match `result.json` (test).
 **Knowledge check (exit gate):** a Prompt 8 study pack exists in `docs/study/prompt8/` for every PR merged in
 the phase (written by the owner's agent); members study the packs and write their own learning-file rows before
 the viva or when the supervisor asks.
@@ -167,6 +256,10 @@ ADR 0009).
 counts per network, generation, how expected verdicts were confirmed, how to rerun them, known limits) and a
 draft catalogue of real IOS commands the pinned Batfish image flags, starting from the Phase 1 task 3
 candidates, each entry with its Cisco documentation and saved Batfish output (Owais).
+
+**Added task (ADR 0013, item 5):** start recruiting 3–5 working network engineers for the practitioner study,
+after the supervisor's answer on an ethics review has been recorded by the lead; the protocol leaves draft status
+only after the team approves it in a reviewed PR (Jahanzaib with Huzaifa).
 
 **Exit gate:** counts exact; all old snapshots clean; kappa reported (at least 0.60, or the rubric revised and
 labelling redone); fold scores saved; the model hash is checked when it loads.
@@ -209,6 +302,20 @@ unnecessary UNKNOWN and an exact McNemar test against the full gate, per variant
 catalogue on the frozen engine and image (Owais) · per-case timing (total and per stage) and the CLI exit codes
 (owner to be named by the user) · user manual sections on the fix hint and the exit codes (Huzaifa).
 
+**Added tasks (ADR 0013, items 5, 7 and 11):**
+- Practitioner study (item 5): sessions with 3–5 engineers on the frozen build following
+  `docs/evaluation/practitioner_study.md`; SUS per participant, task times and success, "would this have caught
+  it" ratings and themed open answers, anonymised in `docs/evaluation/practitioner_results.md` (Jahanzaib with
+  Huzaifa). People fill and transcribe every response.
+- Rollout timing (item 7): time and memory of the intermediate snapshots on T4 at each size, with the other
+  per-stage timings of ADR 0011; the snapshot cap and time limit tuned from them in a reviewed PR (Hasan).
+- Trend dashboard (item 11): pure metric functions (proposed `changetwin/trends.py`): FAIL verdicts reported per
+  rule, UNKNOWN rate and most frequently missing inputs per week, evaluation runs excluded (Jahanzaib) · the runs
+  index endpoint with path checks and size and count caps, and the React page with a table view for each chart
+  (Huzaifa).
+- User manual sections on the change record, the JUnit/SARIF outputs and hook, the rollback and rollout checks,
+  dependency coverage, lint, the summary and the dashboard (Huzaifa).
+
 **Exit gate:** `nox -s generate run_all train evaluate` recreates every number; all targets reported, whether met
 or missed; fresh-machine test passed; `v1.0` tagged with release notes.
 **Enhancement checks (ADRs 0006–0008):** `nox -s evaluate` recreates `results/gate_value.csv` and its charts;
@@ -219,6 +326,11 @@ count, the unnecessary-UNKNOWN count and the McNemar result of every variant rep
 and the web app cannot turn a check off; the benchmark description and the catalogue match the frozen
 dataset and image; per-case timing is recorded for every run and kept out of the golden comparison (test);
 CLI tests cover each exit code, and an all-PASS run exits 0 while any FAIL or UNKNOWN exits non-zero.
+**Industry checks (ADR 0013):** the practitioner results are reported with one row per participant (or the study
+is reported as not run, with the reason), and a test finds no e-mail address or phone number in
+`docs/evaluation/`; the rollout timing table on T4 is in `results/`; the dashboard numbers for a fixed set of
+saved runs equal those computed by `nox -s evaluate` from the same files (test), and evaluation runs are excluded
+(test).
 
 **Added tasks (ADR 0011, T4 stress network):** T4 case runs in all three workflows on the frozen engine, and the
 timing and memory runs at 10, 20 and 30 routers (Hasan) · the T4 gate-value metrics (ADR 0008 metrics, reported

@@ -7,6 +7,19 @@ All notable changes to ChangeTwin are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- ADR 0013, industry upgrades 1 to 11 (approved by the lead on 5 Dec 2026; the lead reported the supervisor's
+  agreement, relayed, not recorded from the supervisor directly). Planned work inside the approved scope, nothing
+  built yet: a change-record export for a change advisory board, a compliance mapping, JUnit XML and SARIF 2.1.0
+  output, a rollback check, a practitioner study, a tamper-evident evidence hash chain with `verify`, a safe
+  rollout order, dependency coverage per verdict, an advisory ACL lint, a plain-English impact summary and a local
+  trend dashboard. The tasks and checks in `docs/PHASES.md` (Phases 1 to 5), tracker rows, and planned
+  threat-model controls C54 to C60.
+- `docs/compliance_mapping.md` (ADR 0013 item 2): R1 to R6 and the gate's evidence mapped to NIST SP 800-53
+  Rev. 5, PCI DSS v4.0 and CIS Controls v8.1 controls as "supporting evidence", each ID marked verified with its
+  official source; ISO/IEC 27001:2022 Annex A 8.20, 8.22 and 8.32 are marked unverified (the official text could
+  not be read).
+- `docs/evaluation/practitioner_study.md` (ADR 0013 item 5), a draft protocol, consent form and questionnaire
+  (SUS, task times, "would this have caught it" ratings) for a Phase 5 study with 3 to 5 working engineers.
 - ADR 0011, approved by the user on 1 Dec 2026 (planned work, nothing built yet): T4, a generated,
   evaluation-only stress network of about 10, 20 and 30 Cisco IOS routers, for the coverage gate's
   generalisation (ADR 0008 metrics, target ChangeTwin false PASS = 0) and per-stage time and memory. No labels

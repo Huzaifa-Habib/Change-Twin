@@ -23,6 +23,24 @@
   `compare_edges`, `device_file_problems`, `format_report` (pure, unit-tested), and `check_network` with
   `BatfishBackend` (Batfish I/O, in a `temporary_network`).
 
+- `evidence.py` (Phase 1 task 6, owner Hasan): saves the raw Batfish facts of a case's `old` and `new`
+  snapshots (PROJECT_SPEC section 6) to `evidence/<group>/<case>/`: `fileParseStatus`, `initIssues`,
+  `parseWarning`, `layer3Edges` and `undefinedReferences` of each snapshot, `reachability` for every rule with
+  `SUCCESS` and with `FAILURE`, and `differentialReachability` (new against old) for every rule. Each answer
+  file is the answer pybatfish returned. `manifest.json` records the Batfish, API and pybatfish versions, the
+  image pinned in `docker-compose.yml`, the SHA-256 and size of every input file, the run time and the SHA-256
+  of every evidence file; `summary.txt`/`summary.json` give counts and dispositions (no verdict) and
+  `change.diff` the config change. Passwords and community strings are masked in these copies only (in the
+  answer rows and the diff); Batfish is always given the case files unmasked (threat model C34, C35). Inputs
+  are validated first (names, folders inside `cases/`, schema, plain `*.cfg` files only); a run writes into a
+  fresh folder and replaces the old evidence only when every file was written. Exit codes: 0 written, 2 an
+  input was rejected (nothing sent to Batfish), 3 Batfish failed. Public functions: `mask_line`,
+  `mask_text`, `mask_value`, `mask_answer`, `sha256_bytes`, `file_manifest`, `load_case_inputs`,
+  `build_summary`, `format_summary`, `compare_evidence` (pure, unit-tested in `tests/unit/test_evidence.py`),
+  and `run_cases` with `BatfishEvidenceBackend` (Batfish I/O, one `temporary_network` per case).
+  `tests/integration/test_evidence.py` regenerates case 1 and compares it with the saved copy, ignoring
+  only the run time, the versions, the output hashes and each answer's random `instanceName`.
+
 - `export_schemas.py` (Phase 0 task 6, owner Huzaifa): writes the JSON Schemas of the four data formats
   from `changetwin/schema.py` to `docs/schemas/` (sorted keys, LF, trailing newline). `--check` writes
   nothing and exits 1 if a committed schema is missing or out of date; `tests/unit/test_schema.py` runs the
@@ -35,6 +53,8 @@ uv run python -m tools.export_schemas --check  # exit 1 if they are stale
 docker compose up -d
 uv run --group integration python tools/batfish_smoke.py tests/integration/fixtures/smoke
 uv run --group integration python -m tools.baseline_check          # T1, T2 and T3
+uv run --group integration python -m tools.evidence                # every demo case
+uv run --group integration python -m tools.evidence case1 case5     # chosen cases
 ```
 
-**Later.** `evidence.py` and the case generators.
+**Later.** The case generators.

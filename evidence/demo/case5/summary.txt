@@ -1,0 +1,80 @@
+Evidence summary for T1-SAFE-UW-01 (target rule R1).
+Counts and dispositions read from the saved Batfish answers; no verdict is computed here.
+
+== old snapshot
+fileParseStatus:
+File_Name         Status
+----------------  ------
+configs/acc.cfg   PASSED
+configs/core.cfg  PASSED
+configs/dc.cfg    PASSED
+configs/edge.cfg  PASSED
+configs/mgmt.cfg  PASSED
+parseWarning:
+(no rows)
+initIssues:
+(no rows)
+undefinedReferences:
+(no rows)
+layer3Edges: 8 directed edges
+reachability:
+Rule-Action  Rows  Dispositions
+-----------  ----  -------------------
+R1-SUCCESS   0     -
+R1-FAILURE   1     DENIED_IN
+R2-SUCCESS   1     EXITS_NETWORK
+R2-FAILURE   0     -
+R3-SUCCESS   1     DELIVERED_TO_SUBNET
+R3-FAILURE   0     -
+R4-SUCCESS   1     DELIVERED_TO_SUBNET
+R4-FAILURE   0     -
+R5-SUCCESS   0     -
+R5-FAILURE   1     DENIED_IN
+R6-SUCCESS   1     ACCEPTED
+R6-FAILURE   0     -
+
+== new snapshot
+fileParseStatus:
+File_Name         Status
+----------------  ----------------------
+configs/acc.cfg   PASSED
+configs/core.cfg  PASSED
+configs/dc.cfg    PASSED
+configs/edge.cfg  PARTIALLY_UNRECOGNIZED
+configs/mgmt.cfg  PASSED
+parseWarning:
+Filename          Line  Text
+----------------  ----  ----------------------------------------------------------
+configs/edge.cfg  48    15 permit tcp 10.1.30.0 0.0.0.255 any eq 9100 log PRINTTAG
+initIssues:
+Type           Details                      Line_Text
+-------------  ---------------------------  ----------------------------------------------------------
+Parse warning  This syntax is unrecognized  15 permit tcp 10.1.30.0 0.0.0.255 any eq 9100 log PRINTTAG
+undefinedReferences:
+(no rows)
+layer3Edges: 8 directed edges
+reachability:
+Rule-Action  Rows  Dispositions
+-----------  ----  -------------------
+R1-SUCCESS   0     -
+R1-FAILURE   1     DENIED_IN
+R2-SUCCESS   1     EXITS_NETWORK
+R2-FAILURE   0     -
+R3-SUCCESS   1     DELIVERED_TO_SUBNET
+R3-FAILURE   0     -
+R4-SUCCESS   1     DELIVERED_TO_SUBNET
+R4-FAILURE   0     -
+R5-SUCCESS   0     -
+R5-FAILURE   1     DENIED_IN
+R6-SUCCESS   1     ACCEPTED
+R6-FAILURE   0     -
+
+== differentialReachability (new against old as the reference)
+Rule  Changed_flows  Zones_touched  Zones  New  Old
+----  -------------  -------------  -----  ---  ---
+R1    0              0              -      -    -
+R2    0              0              -      -    -
+R3    0              0              -      -    -
+R4    0              0              -      -    -
+R5    0              0              -      -    -
+R6    0              0              -      -    -

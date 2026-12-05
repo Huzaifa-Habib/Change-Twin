@@ -1,0 +1,130 @@
+{
+  "answerElements": [
+    {
+      "class": "org.batfish.datamodel.table.TableAnswerElement",
+      "metadata": {
+        "columnMetadata": [
+          {
+            "description": "The file that was parsed",
+            "isKey": true,
+            "isValue": false,
+            "name": "File_Name",
+            "schema": "String"
+          },
+          {
+            "description": "The status of the parsing operation",
+            "isKey": false,
+            "isValue": true,
+            "name": "Status",
+            "schema": "String"
+          },
+          {
+            "description": "The detected format of the file",
+            "isKey": false,
+            "isValue": true,
+            "name": "File_Format",
+            "schema": "String"
+          },
+          {
+            "description": "Names of nodes produced from this file",
+            "isKey": false,
+            "isValue": true,
+            "name": "Nodes",
+            "schema": "List<Node>"
+          }
+        ],
+        "textDesc": "File ${File_Name} detected as format ${File_Format} and parsed with status ${Status} and produced nodes ${Nodes}"
+      },
+      "excludedRows": [],
+      "rows": [
+        {
+          "File_Name": "configs/acc.cfg",
+          "Status": "PASSED",
+          "File_Format": "CISCO_IOS",
+          "Nodes": [
+            {
+              "id": "node-acc",
+              "name": "acc"
+            }
+          ]
+        },
+        {
+          "File_Name": "configs/core.cfg",
+          "Status": "PASSED",
+          "File_Format": "CISCO_IOS",
+          "Nodes": [
+            {
+              "id": "node-core",
+              "name": "core"
+            }
+          ]
+        },
+        {
+          "File_Name": "configs/dc.cfg",
+          "Status": "PASSED",
+          "File_Format": "CISCO_IOS",
+          "Nodes": [
+            {
+              "id": "node-dc",
+              "name": "dc"
+            }
+          ]
+        },
+        {
+          "File_Name": "configs/edge.cfg",
+          "Status": "PASSED",
+          "File_Format": "CISCO_IOS",
+          "Nodes": [
+            {
+              "id": "node-edge",
+              "name": "edge"
+            }
+          ]
+        },
+        {
+          "File_Name": "configs/mgmt.cfg",
+          "Status": "PASSED",
+          "File_Format": "CISCO_IOS",
+          "Nodes": [
+            {
+              "id": "node-mgmt",
+              "name": "mgmt"
+            }
+          ]
+        }
+      ],
+      "summary": {
+        "notes": "Found 5 results",
+        "numFailed": 0,
+        "numPassed": 0,
+        "numResults": 5
+      },
+      "warnings": []
+    }
+  ],
+  "question": {
+    "class": "org.batfish.question.initialization.FileParseStatusQuestion",
+    "assertion": null,
+    "differential": false,
+    "displayHints": null,
+    "exclusions": null,
+    "includeOneTableKeys": true,
+    "instance": {
+      "description": "Displays file parse status.",
+      "instanceName": "__fileParseStatus_c1325949-cb78-483d-b5d0-a8d58ff5492f",
+      "longDescription": "For each file in a snapshot, returns the host(s) that were produced by the file and the parse status: pass, fail, partially parsed.",
+      "orderedVariableNames": [],
+      "tags": [
+        "initialization"
+      ],
+      "variables": {}
+    }
+  },
+  "status": "SUCCESS",
+  "summary": {
+    "notes": "Found 5 results",
+    "numFailed": 0,
+    "numPassed": 0,
+    "numResults": 5
+  }
+}

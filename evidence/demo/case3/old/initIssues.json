@@ -1,0 +1,88 @@
+{
+  "answerElements": [
+    {
+      "class": "org.batfish.datamodel.table.TableAnswerElement",
+      "metadata": {
+        "columnMetadata": [
+          {
+            "description": "The nodes that were converted (if applicable)",
+            "isKey": true,
+            "isValue": false,
+            "name": "Nodes",
+            "schema": "List<String>"
+          },
+          {
+            "description": "The files and lines that caused the issues (if applicable)",
+            "isKey": true,
+            "isValue": false,
+            "name": "Source_Lines",
+            "schema": "List<FileLines>"
+          },
+          {
+            "description": "The type of issues identified",
+            "isKey": true,
+            "isValue": false,
+            "name": "Type",
+            "schema": "String"
+          },
+          {
+            "description": "Details about the issues identified",
+            "isKey": false,
+            "isValue": true,
+            "name": "Details",
+            "schema": "String"
+          },
+          {
+            "description": "The text of the input files that caused the issues (if applicable)",
+            "isKey": false,
+            "isValue": true,
+            "name": "Line_Text",
+            "schema": "String"
+          },
+          {
+            "description": "Batfish parser state when issues were encountered (if applicable)",
+            "isKey": false,
+            "isValue": true,
+            "name": "Parser_Context",
+            "schema": "String"
+          }
+        ],
+        "textDesc": "${Nodes} | ${Source_Lines} | ${Type}"
+      },
+      "excludedRows": [],
+      "rows": [],
+      "summary": {
+        "notes": "Found 0 results",
+        "numFailed": 0,
+        "numPassed": 0,
+        "numResults": 0
+      },
+      "warnings": []
+    }
+  ],
+  "question": {
+    "class": "org.batfish.question.initialization.InitIssuesQuestion",
+    "assertion": null,
+    "differential": false,
+    "displayHints": null,
+    "exclusions": null,
+    "includeOneTableKeys": true,
+    "instance": {
+      "description": "Returns issues encountered when processing the snapshot.",
+      "instanceName": "__initIssues_9d7cf6a1-7576-408a-a3b6-bc2c24a677c3",
+      "longDescription": "Reports issues encountered by Batfish, including failure to recognize certain lines in the configuration, lack of support for certain features, and errors when converting to vendor-independent models.",
+      "orderedVariableNames": [],
+      "tags": [
+        "initialization"
+      ],
+      "variables": {}
+    }
+  },
+  "status": "SUCCESS",
+  "summary": {
+    "notes": "Found 0 results",
+    "numFailed": 0,
+    "numPassed": 0,
+    "numResults": 0
+  }
+}

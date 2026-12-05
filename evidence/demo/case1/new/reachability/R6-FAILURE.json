@@ -1,0 +1,367 @@
+{
+  "answerElements": [
+    {
+      "class": "org.batfish.datamodel.table.TableAnswerElement",
+      "metadata": {
+        "columnMetadata": [
+          {
+            "description": "The flow",
+            "isKey": true,
+            "isValue": false,
+            "name": "Flow",
+            "schema": "Flow"
+          },
+          {
+            "description": "The traces for this flow",
+            "isKey": false,
+            "isValue": true,
+            "name": "Traces",
+            "schema": "Set<Trace>"
+          },
+          {
+            "description": "The total number traces for this flow",
+            "isKey": false,
+            "isValue": true,
+            "name": "TraceCount",
+            "schema": "Integer"
+          }
+        ],
+        "textDesc": "Paths for flow ${Flow}"
+      },
+      "excludedRows": [],
+      "rows": [
+        {
+          "Flow": {
+            "dscp": 0,
+            "dstIp": "10.1.250.1",
+            "dstPort": 22,
+            "ecn": 0,
+            "fragmentOffset": 0,
+            "ingressInterface": "GigabitEthernet0/1",
+            "ingressNode": "mgmt",
+            "ipProtocol": "TCP",
+            "packetLength": 512,
+            "srcIp": "10.1.99.0",
+            "srcPort": 49152,
+            "state": "NEW",
+            "tag": "tag",
+            "tcpFlagsAck": 0,
+            "tcpFlagsCwr": 0,
+            "tcpFlagsEce": 0,
+            "tcpFlagsFin": 0,
+            "tcpFlagsPsh": 0,
+            "tcpFlagsRst": 0,
+            "tcpFlagsSyn": 1,
+            "tcpFlagsUrg": 0
+          },
+          "Traces": [
+            {
+              "disposition": "INSUFFICIENT_INFO",
+              "hops": [
+                {
+                  "node": {
+                    "id": "node-mgmt",
+                    "name": "mgmt"
+                  },
+                  "steps": [
+                    {
+                      "type": "EnterInputInterface",
+                      "action": "RECEIVED",
+                      "detail": {
+                        "inputInterface": {
+                          "hostname": "mgmt",
+                          "interface": "GigabitEthernet0/1"
+                        },
+                        "inputVrf": "default"
+                      }
+                    },
+                    {
+                      "type": "Routing",
+                      "action": "FORWARDED",
+                      "detail": {
+                        "arpIp": "10.1.255.13",
+                        "forwardingDetail": {
+                          "type": "ForwardedOutInterface",
+                          "outputInterface": "GigabitEthernet0/0",
+                          "resolvedNextHopIp": "10.1.255.13"
+                        },
+                        "outputInterface": "GigabitEthernet0/0",
+                        "routes": [
+                          {
+                            "admin": 1,
+                            "metric": 0,
+                            "network": "0.0.0.0/0",
+                            "nextHop": {
+                              "type": "ip",
+                              "ip": "10.1.255.13"
+                            },
+                            "nextHopIp": "10.1.255.13",
+                            "protocol": "static"
+                          }
+                        ],
+                        "vrf": "default"
+                      }
+                    },
+                    {
+                      "type": "ExitOutputInterface",
+                      "action": "TRANSMITTED",
+                      "detail": {
+                        "outputInterface": {
+                          "hostname": "mgmt",
+                          "interface": "GigabitEthernet0/0"
+                        }
+                      }
+                    },
+                    {
+                      "type": "ArpError",
+                      "action": "INSUFFICIENT_INFO",
+                      "detail": {
+                        "outputInterface": {
+                          "hostname": "mgmt",
+                          "interface": "GigabitEthernet0/0"
+                        },
+                        "resolvedNexthopIp": "10.1.255.13"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "TraceCount": 1
+        }
+      ],
+      "summary": null,
+      "warnings": []
+    }
+  ],
+  "question": {
+    "class": "org.batfish.question.specifiers.SpecifiersReachabilityQuestion",
+    "actions": "DENIED_IN,DENIED_OUT,INSUFFICIENT_INFO,LOOP,NEIGHBOR_UNREACHABLE,NO_ROUTE,NULL_ROUTED",
+    "headers": {
+      "applications": "ssh",
+      "dscps": null,
+      "dstIps": "10.1.250.1,10.1.250.2,10.1.250.3,10.1.250.4,10.1.250.5",
+      "dstPorts": null,
+      "ecns": null,
+      "fragmentOffsets": null,
+      "icmpCodes": null,
+      "icmpTypes": null,
+      "ipProtocols": null,
+      "packetLengths": null,
+      "srcIps": "10.1.99.0/24",
+      "srcPorts": null,
+      "tcpFlags": null
+    },
+    "ignoreFilters": false,
+    "invertSearch": false,
+    "maxTraces": 32,
+    "pathConstraints": {
+      "endLocation": null,
+      "forbiddenLocations": null,
+      "startLocation": "@enter(mgmt[GigabitEthernet0/1])",
+      "transitLocations": null
+    },
+    "assertion": null,
+    "differential": false,
+    "displayHints": null,
+    "exclusions": null,
+    "includeOneTableKeys": true,
+    "instance": {
+      "description": "Finds flows that match the specified path and header space conditions.",
+      "instanceName": "__reachability_9127055d-d31c-4ef1-8913-ed32ce33ba63",
+      "longDescription": "Searches across all flows that match the specified conditions and returns examples of such flows. This question can be used to ensure that certain services are globally accessible and parts of the network are perfectly isolated from each other.",
+      "orderedVariableNames": [
+        "pathConstraints",
+        "headers",
+        "actions",
+        "maxTraces",
+        "invertSearch",
+        "ignoreFilters"
+      ],
+      "tags": [
+        "dataplane",
+        "reachability"
+      ],
+      "variables": {
+        "actions": {
+          "allowedValues": [],
+          "description": "Only return flows for which the disposition is from this set.",
+          "displayName": "Actions",
+          "fields": null,
+          "longDescription": null,
+          "minElements": null,
+          "minLength": null,
+          "optional": true,
+          "type": "dispositionSpec",
+          "value": "FAILURE",
+          "values": []
+        },
+        "headers": {
+          "allowedValues": [],
+          "description": "Packet header constraints.",
+          "displayName": "Headers",
+          "fields": {
+            "applications": {
+              "optional": true,
+              "type": "applicationSpec"
+            },
+            "dscps": {
+              "optional": true,
+              "type": null
+            },
+            "dstIps": {
+              "optional": true,
+              "type": "ipSpaceSpec"
+            },
+            "dstPorts": {
+              "optional": true,
+              "type": null
+            },
+            "ecns": {
+              "optional": true,
+              "type": null
+            },
+            "flowStates": {
+              "optional": true,
+              "type": null
+            },
+            "fragmentOffsets": {
+              "optional": true,
+              "type": null
+            },
+            "icmpCodes": {
+              "optional": true,
+              "type": null
+            },
+            "icmpTypes": {
+              "optional": true,
+              "type": null
+            },
+            "ipProtocols": {
+              "optional": true,
+              "type": "ipProtocolSpec"
+            },
+            "packetLengths": {
+              "optional": true,
+              "type": null
+            },
+            "srcIps": {
+              "optional": true,
+              "type": "ipSpaceSpec"
+            },
+            "srcPorts": {
+              "optional": true,
+              "type": null
+            },
+            "tcpFlags": {
+              "optional": true,
+              "type": null
+            }
+          },
+          "longDescription": null,
+          "minElements": null,
+          "minLength": null,
+          "optional": true,
+          "type": "headerConstraint",
+          "value": {
+            "applications": [
+              "ssh"
+            ],
+            "dscps": null,
+            "dstIps": "10.1.250.1,10.1.250.2,10.1.250.3,10.1.250.4,10.1.250.5",
+            "dstPorts": null,
+            "ecns": null,
+            "fragmentOffsets": null,
+            "icmpCodes": null,
+            "icmpTypes": null,
+            "ipProtocols": null,
+            "packetLengths": null,
+            "srcIps": "10.1.99.0/24",
+            "srcPorts": null,
+            "tcpFlags": null
+          },
+          "values": []
+        },
+        "ignoreFilters": {
+          "allowedValues": [],
+          "description": "Do not apply filters/ACLs during analysis.",
+          "displayName": "Ignore Filters",
+          "fields": null,
+          "longDescription": null,
+          "minElements": null,
+          "minLength": null,
+          "optional": true,
+          "type": "boolean",
+          "values": []
+        },
+        "invertSearch": {
+          "allowedValues": [],
+          "description": "Search for packet headers outside the specified headerspace, rather than inside the space.",
+          "displayName": "Invert Search",
+          "fields": null,
+          "longDescription": null,
+          "minElements": null,
+          "minLength": null,
+          "optional": true,
+          "type": "boolean",
+          "values": []
+        },
+        "maxTraces": {
+          "allowedValues": [],
+          "description": "Limit the number of traces returned.",
+          "displayName": "Max Traces",
+          "fields": null,
+          "longDescription": null,
+          "minElements": null,
+          "minLength": null,
+          "optional": true,
+          "type": "integer",
+          "values": []
+        },
+        "pathConstraints": {
+          "allowedValues": [],
+          "description": "Constraint the path a flow can take (start/end/transit locations).",
+          "displayName": "Path Constraints",
+          "fields": {
+            "endLocation": {
+              "optional": true,
+              "type": "nodeSpec"
+            },
+            "forbiddenLocations": {
+              "optional": true,
+              "type": "nodeSpec"
+            },
+            "startLocation": {
+              "optional": true,
+              "type": "locationSpec"
+            },
+            "transitLocations": {
+              "optional": true,
+              "type": "nodeSpec"
+            }
+          },
+          "longDescription": null,
+          "minElements": null,
+          "minLength": null,
+          "optional": true,
+          "type": "pathConstraint",
+          "value": {
+            "endLocation": null,
+            "forbiddenLocations": null,
+            "startLocation": "@enter(mgmt[GigabitEthernet0/1])",
+            "transitLocations": null
+          },
+          "values": []
+        }
+      }
+    }
+  },
+  "status": "SUCCESS",
+  "summary": {
+    "notes": "",
+    "numFailed": 0,
+    "numPassed": 0,
+    "numResults": 0
+  }
+}

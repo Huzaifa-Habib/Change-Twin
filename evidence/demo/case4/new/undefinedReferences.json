@@ -1,0 +1,96 @@
+{
+  "answerElements": [
+    {
+      "class": "org.batfish.datamodel.table.TableAnswerElement",
+      "metadata": {
+        "columnMetadata": [
+          {
+            "description": "File containing reference",
+            "isKey": true,
+            "isValue": false,
+            "name": "File_Name",
+            "schema": "String"
+          },
+          {
+            "description": "Type of struct reference is supposed to be",
+            "isKey": false,
+            "isValue": false,
+            "name": "Struct_Type",
+            "schema": "String"
+          },
+          {
+            "description": "The undefined reference",
+            "isKey": true,
+            "isValue": false,
+            "name": "Ref_Name",
+            "schema": "String"
+          },
+          {
+            "description": "Context of undefined reference",
+            "isKey": true,
+            "isValue": false,
+            "name": "Context",
+            "schema": "String"
+          },
+          {
+            "description": "Lines where reference appears",
+            "isKey": false,
+            "isValue": false,
+            "name": "Lines",
+            "schema": "FileLines"
+          }
+        ],
+        "textDesc": "'${File_Name}' has undefined '${Struct_Type}' called '${Ref_Name}' being used as '${Context}' at line(s) ${Lines}"
+      },
+      "excludedRows": [],
+      "rows": [],
+      "summary": {
+        "notes": "Found 0 results",
+        "numFailed": 0,
+        "numPassed": 0,
+        "numResults": 0
+      },
+      "warnings": []
+    }
+  ],
+  "question": {
+    "class": "org.batfish.question.UndefinedReferencesQuestionPlugin$UndefinedReferencesQuestion",
+    "nodes": ".*",
+    "assertion": null,
+    "differential": false,
+    "displayHints": null,
+    "exclusions": null,
+    "includeOneTableKeys": true,
+    "instance": {
+      "description": "Identifies undefined references in configuration.",
+      "instanceName": "__undefinedReferences_5c0411ff-0264-414e-bb3d-32d1c4347fcb",
+      "longDescription": "Finds configurations that have references to named structures (e.g., ACLs) that are not defined. Such occurrences indicate errors and can have serious consequences in some cases.",
+      "orderedVariableNames": [],
+      "tags": [
+        "hygiene"
+      ],
+      "variables": {
+        "nodes": {
+          "allowedValues": [],
+          "description": "Look for undefined references on nodes matching this name or regex.",
+          "displayName": "Nodes",
+          "fields": null,
+          "longDescription": null,
+          "minElements": null,
+          "minLength": null,
+          "optional": false,
+          "type": "nodeSpec",
+          "value": ".*",
+          "values": []
+        }
+      }
+    }
+  },
+  "status": "SUCCESS",
+  "summary": {
+    "notes": "Found 0 results",
+    "numFailed": 0,
+    "numPassed": 0,
+    "numResults": 0
+  }
+}
