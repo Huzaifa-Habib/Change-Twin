@@ -1,8 +1,8 @@
 # ChangeTwin progress
 
 **Current phase:** 1 (Lab networks & proof), plan approved 1 Dec 2026, in progress
-**Active:** Hasan (hasan-m2-m3) · Phase 1 · Task 6: evidence tool and demo evidence (`m2/evidence`). Tasks 1–5 and 7–9 merged (#36, #37, #42, #53, #57, #39, #38, #35). Then Phase 1 close. Master tracker: `docs/TRACKER.md`.
-**Last updated:** 4 Dec 2026
+**Active:** Coordinator · Phase 1 close. All nine tasks merged (#36, #37, #42, #53, #57, #61, #39, #38, #35); ADR 0013 merged (#62). Waiting: the supervisor sees `docs/supervisor/phase-1-evidence.md` (🔔 lead records it), then verification and the `v0.1-labs` tag. Master tracker: `docs/TRACKER.md`.
+**Last updated:** 5 Dec 2026
 
 | Phase | Status | Tag | Evidence |
 |---|---|---|---|
@@ -15,7 +15,7 @@
 | 6 Report & defence | not started | | |
 
 ## Next step
-Finish round 1 (tasks 7 and 9 in review) and task 4 with issues #40 and #41, then task 5, then 6; then close Phase 1.
+Show the supervisor the evidence page (`docs/supervisor/phase-1-evidence.md`) and record it; then close Phase 1 (`nox -s verify`, `nox -s integration`, CHANGELOG, tag `v0.1-labs` confirmed by the user).
 
 ## Open questions
 - Licence (D8): no licence file for now, so all rights are reserved. Revisit with the supervisor in Phase 6.

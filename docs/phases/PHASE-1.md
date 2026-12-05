@@ -103,7 +103,7 @@ works before the engine is written. By the end:
   - The old snapshot passes the baseline check, and the change touches only the new snapshot.
   - The case id, category and expected value are consistent; the schema enforces this.
 
-### 6. [ ] Evidence tool and demo evidence
+### 6. [x] Evidence tool and demo evidence (done by hasan-m2-m3, review: Hasan; merged in #61)
 - **Owner:** Hasan (`hasan-m2-m3`) · **Branch:** `m2/evidence` · **Depends on:** 5
 - **Files:** `tools/evidence.py`, `evidence/demo/case1`–`case5/`, and unit and integration tests.
 - **What it saves:** the raw Batfish facts from PROJECT_SPEC §6 for both snapshots, plus:

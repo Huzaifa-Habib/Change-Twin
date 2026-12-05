@@ -7,6 +7,10 @@ All notable changes to ChangeTwin are listed here. The format follows
 ## [Unreleased]
 
 ### Added
+- Phase 1 task 6 (#61): `tools/evidence.py` saves the raw Batfish answers of both snapshots, versions,
+  the image digest and the SHA-256 of every input and output file; demo evidence for cases 1 to 5 in
+  `evidence/demo/` (now tracked, issue #60); masking in evidence copies only (threat model C35).
+- `docs/supervisor/phase-1-evidence.md` filled from saved output (networks, baseline, demo cases, known limits).
 - ADR 0013, industry upgrades 1 to 11 (approved by the lead on 5 Dec 2026; the lead reported the supervisor's
   agreement, relayed, not recorded from the supervisor directly). Planned work inside the approved scope, nothing
   built yet: a change-record export for a change advisory board, a compliance mapping, JUnit XML and SARIF 2.1.0

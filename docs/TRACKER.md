@@ -13,7 +13,7 @@ decision or new item.
   rows and supervisor records are done by people.
 - Dates are real dates. "Days left" is counted from the "Last updated" date.
 
-**Last updated:** 4 Dec 2026 · **Current phase:** 1 (Lab networks & proof) · **Next tag:** `v0.1-labs`
+**Last updated:** 5 Dec 2026 · **Current phase:** 1 (Lab networks & proof) · **Next tag:** `v0.1-labs`
 
 ## 1. Countdown
 
@@ -76,7 +76,7 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | Every file of T1, T2, T3 PASSED | ✅ shown by the integration tests in #36, #37 (verified by the coordinator) |
 | `layer3Edges` equals each inventory | ✅ same tests |
 | Baseline check: all six rules hold in every network | ✅ #53 (re-run by the coordinator: "baseline: OK, all rules hold in T1, T2, T3") |
-| Demo cases 1, 2, 5 real saved outputs; 3, 4 recorded as they behaved | 🔄 task 5 ✅ (#57); task 6 in progress |
+| Demo cases 1, 2, 5 real saved outputs; 3, 4 recorded as they behaved | ✅ task 5 (#57), task 6 (#61); page `docs/supervisor/phase-1-evidence.md` |
 | 🔔 Supervisor has seen the evidence (recorded by the lead) | ⏳ human gate |
 | Prompt 8 pack for every merged PR | ✅ so far (#36–#39, #42–#44 have packs; #45 is a records PR) |
 | `nox -s verify` + `nox -s integration` green; CI green on main | ⏳ at close |
@@ -99,7 +99,7 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | Records for #52, #54, #56 and the team approvals | Huzaifa | ✅ 4 Dec 2026 | #55 |
 | Records for #35, #55, #57 | Huzaifa | 🔍 | `m5/records-5` |
 | `ml/experiments/` in `ml/README.md`; ADR 0009 study notes resolved | Jahanzaib | ✅ 4 Dec 2026 | #56 |
-| Industry upgrades plan (ADR 0013, items 1–11), `docs/compliance_mapping.md`, draft practitioner study | Huzaifa | 🔍 | `m5/adr-0013-industry` |
+| Industry upgrades plan (ADR 0013, items 1–11), `docs/compliance_mapping.md`, draft practitioner study | Huzaifa | ✅ | #62 |
 
 ## 6. Open issues
 
@@ -130,7 +130,7 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 | Review of #47, #48, #53 | Hasan | ✅ team approval reported by the lead, 4 Dec 2026 |
 | Review of #50 | Owais | ✅ team approval reported by the lead, 4 Dec 2026 |
 | Severity labels (90) | Jahanzaib (A), Owais (B), Huzaifa (decider) | ⏳ Phase 4 |
-| Review of the ADR 0013 PR (industry upgrades) | team, lead | ⏳ |
+| Review of the ADR 0013 PR (industry upgrades) | team, lead | ✅ merged #62, 5 Dec 2026 |
 | ISO/IEC 27001:2022 Annex A 8.20, 8.22, 8.32 confirmed against the official text (`docs/compliance_mapping.md`, unverified) | a member with access to the standard | ⏳ before Phase 3 display |
 | Supervisor asked whether the practitioner study needs an ethics review; answer recorded by the lead (ADR 0013, open question 4) | Huzaifa | ⏳ before Phase 4 recruiting |
 | Practitioner-study responses (filled by participants, transcribed by members) | participants, Jahanzaib, Huzaifa | ⏳ Phase 5 |
