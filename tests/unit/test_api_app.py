@@ -108,12 +108,12 @@ def test_unknown_case_is_404_with_a_helpful_message(client: TestClient) -> None:
     }
 
 
-@pytest.mark.parametrize("path", ["/api/nothing-here", "/api/results/", "/"])
 def test_not_found_message_keeps_the_case_of_the_id(client: TestClient) -> None:
     response = client.get("/api/results/T9-Missing")
     assert response.json()["error"]["message"] == "No stored result for case T9-Missing."
 
 
+@pytest.mark.parametrize("path", ["/api/nothing-here", "/api/results/", "/"])
 def test_unknown_path_is_404_json(client: TestClient, path: str) -> None:
     response = client.get(path, follow_redirects=False)
     assert response.status_code == HTTPStatus.NOT_FOUND
