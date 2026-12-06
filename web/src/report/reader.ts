@@ -16,9 +16,10 @@ export type Description =
       readonly type: "string";
       readonly pattern?: string;
       readonly maxLength?: number;
-      readonly format?: "date-time";
+      readonly format?: StringFormat;
     }
   | { readonly type: "integer"; readonly minimum: number; readonly maximum: number }
+  | { readonly type: "number"; readonly minimum: number; readonly maximum: number }
   | { readonly type: "boolean" }
   | { readonly type: "enum"; readonly name: string; readonly values: readonly string[] }
   | {
@@ -32,7 +33,11 @@ export type Description =
       readonly minItems?: number;
       readonly maxItems: number;
     }
-  | { readonly type: "nullable"; readonly inner: Description };
+  | { readonly type: "nullable"; readonly inner: Description }
+  | { readonly type: "optional"; readonly inner: Description };
+
+/** The JSON Schema `format` values the string reader checks. */
+export type StringFormat = "date-time" | "ipv4";
 
 /** A runtime check for one value of type `T`, plus a description of what it accepts. */
 export interface Reader<T> {
@@ -45,6 +50,14 @@ export interface Reader<T> {
    * @throws InvalidResultError if the value does not match.
    */
   read(value: unknown, path: string): T;
+}
+
+/**
+ * A reader for a field that may be left out of its object (not in the schema's `required`).
+ * Only `objectOf` treats it differently: an absent key is skipped instead of rejected.
+ */
+export interface OptionalReader<T> extends Reader<T> {
+  readonly optional: true;
 }
 
 /** Thrown when a value does not match its reader. The message names the path, never the value. */
@@ -72,10 +85,14 @@ function codePoints(text: string): number {
 /** RFC 3339 date-time, as JSON Schema's `format: date-time` and Pydantic's output use. */
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/;
 
+/** Dotted-quad IPv4 address without leading zeros, as JSON Schema's `format: ipv4` and Pydantic. */
+const OCTET = String.raw`(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)`;
+const IPV4 = new RegExp(String.raw`^${OCTET}(\.${OCTET}){3}$`);
+
 interface StringOptions {
   readonly pattern?: string;
   readonly maxLength?: number;
-  readonly format?: "date-time";
+  readonly format?: StringFormat;
 }
 
 /**
@@ -97,6 +114,7 @@ export function string(options: StringOptions = {}): Reader<string> {
       if (options.format === "date-time" && (!DATE_TIME.test(value) || isNaN(Date.parse(value)))) {
         fail(path, "must be an RFC 3339 date-time");
       }
+      if (options.format === "ipv4" && !IPV4.test(value)) fail(path, "must be an IPv4 address");
       return value;
     },
   };
@@ -108,6 +126,20 @@ export function integer(minimum: number, maximum: number): Reader<number> {
     description: { type: "integer", minimum, maximum },
     read(value, path) {
       if (typeof value !== "number" || !Number.isInteger(value)) fail(path, "must be an integer");
+      if (value < minimum || value > maximum) {
+        fail(path, `must be between ${String(minimum)} and ${String(maximum)}`);
+      }
+      return value;
+    },
+  };
+}
+
+/** A finite number reader with inclusive bounds (JSON Schema `type: number`). */
+export function number(minimum: number, maximum: number): Reader<number> {
+  return {
+    description: { type: "number", minimum, maximum },
+    read(value, path) {
+      if (typeof value !== "number" || !Number.isFinite(value)) fail(path, "must be a number");
       if (value < minimum || value > maximum) {
         fail(path, `must be between ${String(minimum)} and ${String(maximum)}`);
       }
@@ -170,12 +202,39 @@ export function nullable<T>(inner: Reader<T>): Reader<T | null> {
   };
 }
 
-/** One reader per field of `T`: every field required, no extra field possible. */
-export type FieldReaders<T> = { readonly [K in keyof T]-?: Reader<T[K]> };
+/**
+ * A reader for a field that may be left out of its object. The field is still checked by `inner`
+ * whenever it is present (Phase 2 fields that results from before Phase 2 do not have).
+ */
+export function optional<T>(inner: Reader<T>): OptionalReader<T> {
+  return {
+    optional: true,
+    description: { type: "optional", inner: inner.description },
+    read(value, path) {
+      return inner.read(value, path);
+    },
+  };
+}
 
 /**
- * An object reader. Every field is required and unknown fields are rejected, as in the schema
- * (`required` lists every property and `additionalProperties` is false).
+ * One reader per field of `T`, no extra field possible. A required field of `T` needs a plain
+ * reader; an optional field (`key?:`) needs an `optional(...)` reader, so the compiler checks that
+ * the readers and the interface agree on which fields may be left out.
+ */
+export type FieldReaders<T> = {
+  readonly [K in keyof T]-?: object extends Pick<T, K>
+    ? OptionalReader<Exclude<T[K], undefined>>
+    : Reader<T[K]>;
+};
+
+function isOptional(reader: Reader<unknown>): boolean {
+  return "optional" in reader && reader.optional === true;
+}
+
+/**
+ * An object reader. Every field is required unless its reader is `optional(...)`, and unknown
+ * fields are rejected, as in the schema (`required` lists every other property and
+ * `additionalProperties` is false).
  *
  * The mapped type `FieldReaders<T>` makes the compiler check that the readers match the
  * TypeScript interface `T` field by field.
@@ -195,7 +254,10 @@ export function objectOf<T extends object>(name: string, fields: FieldReaders<T>
       }
       const out: Record<string, unknown> = {};
       for (const [key, reader] of entries) {
-        if (!Object.hasOwn(value, key)) fail(path, `is missing the field "${key}"`);
+        if (!Object.hasOwn(value, key)) {
+          if (isOptional(reader)) continue;
+          fail(path, `is missing the field "${key}"`);
+        }
         out[key] = reader.read(value[key], `${path}.${key}`);
       }
       return out as T;

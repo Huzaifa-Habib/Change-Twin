@@ -25,13 +25,24 @@ function definition(ref: string): [string, JsonSchema] {
 
 function objectDescription(name: string, node: JsonSchema): Description {
   const properties = node.properties as Record<string, JsonSchema>;
-  // The readers require every field and reject extra fields; the schema must say the same.
+  const required = new Set(node.required as string[]);
+  // The readers reject extra fields, and every listed key must be a property.
   expect(node.additionalProperties, `${name}.additionalProperties`).toBe(false);
-  expect([...(node.required as string[])].sort(), `${name}.required`).toEqual(
-    Object.keys(properties).sort(),
-  );
+  expect(
+    [...required].every((key) => key in properties),
+    `${name}.required`,
+  ).toBe(true);
   const fields: Record<string, Description> = {};
-  for (const [key, value] of Object.entries(properties)) fields[key] = toDescription(value);
+  for (const [key, value] of Object.entries(properties)) {
+    const inner = toDescription(value);
+    if (required.has(key)) {
+      fields[key] = inner;
+    } else {
+      // A property left out of `required` may be absent (Phase 2 fields); its default is null.
+      expect(value.default, `${name}.${key}.default`).toBeNull();
+      fields[key] = { type: "optional", inner };
+    }
+  }
   return { type: "object", name, fields };
 }
 
@@ -61,6 +72,8 @@ function toDescription(node: JsonSchema): Description {
     }
     case "integer":
       return { type: "integer", minimum: node.minimum as number, maximum: node.maximum as number };
+    case "number":
+      return { type: "number", minimum: node.minimum as number, maximum: node.maximum as number };
     case "boolean":
       return { type: "boolean" };
     case "array": {
@@ -91,7 +104,9 @@ describe("result readers against docs/schemas/result.schema.json", () => {
         Object.values(description.fields).forEach(walk);
       }
       if (description.type === "array") walk(description.items);
-      if (description.type === "nullable") walk(description.inner);
+      if (description.type === "nullable" || description.type === "optional") {
+        walk(description.inner);
+      }
     };
     walk(resultReader.description);
     expect([...used].sort()).toEqual([...Object.keys(DEFS), "Result"].sort());

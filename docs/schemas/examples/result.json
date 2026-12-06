@@ -39,7 +39,41 @@
         "diff_zones": 0,
         "trace_hops": 0
       },
-      "priority": null
+      "priority": null,
+      "root_cause": null,
+      "dependency_coverage": {
+        "devices": {
+          "ok": 2,
+          "total": 3,
+          "missing": [
+            "core"
+          ]
+        },
+        "links": {
+          "ok": 0,
+          "total": 2,
+          "missing": [
+            {
+              "a": "core",
+              "a_if": "GigabitEthernet0/1",
+              "b": "dc",
+              "b_if": "GigabitEthernet0/0"
+            },
+            {
+              "a": "edge",
+              "a_if": "GigabitEthernet0/0",
+              "b": "core",
+              "b_if": "GigabitEthernet0/0"
+            }
+          ]
+        },
+        "blocks": {
+          "ok": 3,
+          "total": 3,
+          "not_understood": []
+        },
+        "ratio": 0.625
+      }
     },
     {
       "rule": "R2",
@@ -71,7 +105,35 @@
         "diff_zones": 0,
         "trace_hops": 0
       },
-      "priority": null
+      "priority": null,
+      "root_cause": null,
+      "dependency_coverage": {
+        "devices": {
+          "ok": 1,
+          "total": 2,
+          "missing": [
+            "core"
+          ]
+        },
+        "links": {
+          "ok": 0,
+          "total": 1,
+          "missing": [
+            {
+              "a": "edge",
+              "a_if": "GigabitEthernet0/0",
+              "b": "core",
+              "b_if": "GigabitEthernet0/0"
+            }
+          ]
+        },
+        "blocks": {
+          "ok": 2,
+          "total": 2,
+          "not_understood": []
+        },
+        "ratio": 0.6
+      }
     },
     {
       "rule": "R3",
@@ -103,7 +165,41 @@
         "diff_zones": 0,
         "trace_hops": 0
       },
-      "priority": null
+      "priority": null,
+      "root_cause": null,
+      "dependency_coverage": {
+        "devices": {
+          "ok": 2,
+          "total": 3,
+          "missing": [
+            "core"
+          ]
+        },
+        "links": {
+          "ok": 0,
+          "total": 2,
+          "missing": [
+            {
+              "a": "core",
+              "a_if": "GigabitEthernet0/1",
+              "b": "dc",
+              "b_if": "GigabitEthernet0/0"
+            },
+            {
+              "a": "core",
+              "a_if": "GigabitEthernet0/2",
+              "b": "acc",
+              "b_if": "GigabitEthernet0/0"
+            }
+          ]
+        },
+        "blocks": {
+          "ok": 3,
+          "total": 3,
+          "not_understood": []
+        },
+        "ratio": 0.625
+      }
     },
     {
       "rule": "R4",
@@ -135,7 +231,41 @@
         "diff_zones": 0,
         "trace_hops": 0
       },
-      "priority": null
+      "priority": null,
+      "root_cause": null,
+      "dependency_coverage": {
+        "devices": {
+          "ok": 2,
+          "total": 3,
+          "missing": [
+            "core"
+          ]
+        },
+        "links": {
+          "ok": 0,
+          "total": 2,
+          "missing": [
+            {
+              "a": "core",
+              "a_if": "GigabitEthernet0/1",
+              "b": "dc",
+              "b_if": "GigabitEthernet0/0"
+            },
+            {
+              "a": "core",
+              "a_if": "GigabitEthernet0/2",
+              "b": "acc",
+              "b_if": "GigabitEthernet0/0"
+            }
+          ]
+        },
+        "blocks": {
+          "ok": 3,
+          "total": 3,
+          "not_understood": []
+        },
+        "ratio": 0.625
+      }
     },
     {
       "rule": "R5",
@@ -167,7 +297,41 @@
         "diff_zones": 0,
         "trace_hops": 0
       },
-      "priority": null
+      "priority": null,
+      "root_cause": null,
+      "dependency_coverage": {
+        "devices": {
+          "ok": 2,
+          "total": 3,
+          "missing": [
+            "core"
+          ]
+        },
+        "links": {
+          "ok": 0,
+          "total": 2,
+          "missing": [
+            {
+              "a": "core",
+              "a_if": "GigabitEthernet0/2",
+              "b": "acc",
+              "b_if": "GigabitEthernet0/0"
+            },
+            {
+              "a": "edge",
+              "a_if": "GigabitEthernet0/0",
+              "b": "core",
+              "b_if": "GigabitEthernet0/0"
+            }
+          ]
+        },
+        "blocks": {
+          "ok": 3,
+          "total": 3,
+          "not_understood": []
+        },
+        "ratio": 0.625
+      }
     },
     {
       "rule": "R6",
@@ -199,7 +363,96 @@
         "diff_zones": 0,
         "trace_hops": 0
       },
-      "priority": null
+      "priority": null,
+      "root_cause": null,
+      "dependency_coverage": {
+        "devices": {
+          "ok": 4,
+          "total": 5,
+          "missing": [
+            "core"
+          ]
+        },
+        "links": {
+          "ok": 0,
+          "total": 4,
+          "missing": [
+            {
+              "a": "core",
+              "a_if": "GigabitEthernet0/1",
+              "b": "dc",
+              "b_if": "GigabitEthernet0/0"
+            },
+            {
+              "a": "core",
+              "a_if": "GigabitEthernet0/2",
+              "b": "acc",
+              "b_if": "GigabitEthernet0/0"
+            },
+            {
+              "a": "core",
+              "a_if": "GigabitEthernet0/3",
+              "b": "mgmt",
+              "b_if": "GigabitEthernet0/0"
+            },
+            {
+              "a": "edge",
+              "a_if": "GigabitEthernet0/0",
+              "b": "core",
+              "b_if": "GigabitEthernet0/0"
+            }
+          ]
+        },
+        "blocks": {
+          "ok": 5,
+          "total": 5,
+          "not_understood": []
+        },
+        "ratio": 0.6429
+      }
     }
-  ]
+  ],
+  "rollback": {
+    "status": "unknown",
+    "rules": [
+      {
+        "rule": "R1",
+        "verdict": "UNKNOWN",
+        "reason": "C1: device file missing or unreadable (new): core"
+      },
+      {
+        "rule": "R2",
+        "verdict": "UNKNOWN",
+        "reason": "C1: device file missing or unreadable (new): core"
+      },
+      {
+        "rule": "R3",
+        "verdict": "UNKNOWN",
+        "reason": "C1: device file missing or unreadable (new): core"
+      },
+      {
+        "rule": "R4",
+        "verdict": "UNKNOWN",
+        "reason": "C1: device file missing or unreadable (new): core"
+      },
+      {
+        "rule": "R5",
+        "verdict": "UNKNOWN",
+        "reason": "C1: device file missing or unreadable (new): core"
+      },
+      {
+        "rule": "R6",
+        "verdict": "UNKNOWN",
+        "reason": "C1: device file missing or unreadable (new): core"
+      }
+    ]
+  },
+  "unintended_impact": {
+    "status": "incomplete_input",
+    "status_reason": "C1 failed (core.cfg missing), so the list may be missing flows",
+    "flows_found": 0,
+    "flows": [],
+    "groups": []
+  },
+  "lint": []
 }

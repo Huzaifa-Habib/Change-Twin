@@ -20,6 +20,13 @@ with a short message naming the file and the field. They raise no other exceptio
 
 Three checks compare files that belong together: :func:`check_rules_against_inventory`,
 :func:`check_result_against_rules` and :func:`check_result_against_case`.
+:func:`check_result_complete` checks that a ``changetwin`` result has every Phase 2 section.
+
+Phase 2 added to :class:`Result`, for the ``changetwin`` workflow only: ``rules[*].root_cause``
+(:class:`RootCause`, ADRs 0006, 0009 and 0012), ``rules[*].dependency_coverage``
+(:class:`DependencyCoverage`, ADR 0013 item 8), ``rollback`` (:class:`Rollback`, ADR 0013 item 4),
+``unintended_impact`` (:class:`UnintendedImpact`, ADR 0007) and ``lint`` (:class:`LintFinding`,
+ADR 0013 item 9). Each may be left out, so results written before Phase 2 still load.
 
 Example:
     >>> inv = Inventory.model_validate({
@@ -72,26 +79,51 @@ __all__ = [
     "INTERFACE_PATTERN",
     "MAX_DEPTH",
     "MAX_FILE_BYTES",
+    "MAX_FIX_LINES",
+    "MAX_IMPACT_FLOWS",
     "MAX_NODES",
+    "MAX_PATH_HOPS",
     "RESULT_VOLATILE_FIELDS",
     "RULE_IDS",
     "ZONE_PATTERN",
     "App",
     "BatfishFacts",
+    "BlockCoverage",
+    "BlockRef",
     "CaseSpec",
     "Category",
     "ChangeType",
     "CheckStatus",
     "Checks",
     "ConfigWarning",
+    "DependencyCoverage",
+    "DeviceCoverage",
     "Disposition",
     "Expect",
+    "FixAction",
+    "FixStatus",
+    "FixSuggestion",
+    "Flow",
+    "ImpactDirection",
+    "ImpactFlow",
+    "ImpactGroup",
+    "ImpactStatus",
     "Inventory",
+    "LineChange",
     "Link",
+    "LinkCoverage",
+    "LintCode",
+    "LintFinding",
     "Member",
     "Priority",
+    "ResponsibleKind",
+    "ResponsibleLine",
     "Result",
     "ResultBody",
+    "Rollback",
+    "RollbackRule",
+    "RollbackStatus",
+    "RootCause",
     "Rule",
     "RuleId",
     "RuleResult",
@@ -99,11 +131,14 @@ __all__ = [
     "Snapshot",
     "ToolVersions",
     "Topology",
+    "TraceHop",
+    "UnintendedImpact",
     "Verdict",
     "Workflow",
     "Zone",
     "check_result_against_case",
     "check_result_against_rules",
+    "check_result_complete",
     "check_rules_against_inventory",
     "is_valid_identifier",
     "json_schema",
@@ -154,9 +189,21 @@ _CONFIG_TEXT_PATTERN: Final = r"^[^\x00-\x08\x0a-\x1f\x7f]+$"
 """One line of config text as Batfish reports it: like :data:`_LINE_PATTERN` but tabs allowed."""
 
 _WARNING_FILE_PATTERN: Final = r"^configs/[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.(cfg|txt)$"
+_PROTOCOL_PATTERN: Final = r"^[A-Z][A-Z0-9_]{0,31}$"
+_STEP_ACTION_PATTERN: Final = r"^[A-Z][A-Z_]{0,63}$"
+_FILTER_NAME_PATTERN: Final = r"^[!-~]{1,128}$"
 _GIT_COMMIT_PATTERN: Final = r"^[0-9a-f]{7,40}$"
 _DIGEST_PATTERN: Final = r"^sha256:[0-9a-f]{64}$"
 _VERSION_PATTERN: Final = r"^[0-9]+(\.[0-9]+){1,3}$"
+
+MAX_PATH_HOPS: Final = 64
+"""Most hops kept for one path of a failing flow (ADR 0006)."""
+
+MAX_FIX_LINES: Final = 64
+"""Most config lines one fix suggestion may hold (ADR 0006)."""
+
+MAX_IMPACT_FLOWS: Final = 50
+"""Most example flows listed as unintended impact; the rest are only counted (ADR 0007)."""
 
 _ID_RE: Final = re.compile(ID_PATTERN)
 
@@ -309,6 +356,73 @@ class Member(StrEnum):
     HUZAIFA = "Huzaifa"
 
 
+class ResponsibleKind(StrEnum):
+    """What kind of config line decides a failing flow's new outcome (ADR 0006)."""
+
+    ACL_LINE = "ACL_LINE"
+    ROUTE = "ROUTE"
+
+
+class LineChange(StrEnum):
+    """How the responsible line differs between the old and new config (ADR 0006)."""
+
+    ADDED = "added"
+    REMOVED = "removed"
+    CHANGED = "changed"
+    UNCHANGED = "unchanged"
+
+
+class FixAction(StrEnum):
+    """The fixed set of edits a fix suggestion may propose (ADR 0006). Advice only."""
+
+    REMOVE_LINE = "remove_line"
+    RESTORE_LINE = "restore_line"
+    RESTORE_ROUTE = "restore_route"
+    MOVE_LINE = "move_line"
+
+
+class FixStatus(StrEnum):
+    """Whether Batfish confirmed a fix on a patched copy (ADR 0006)."""
+
+    VERIFIED = "verified"
+    NOT_VERIFIED = "not_verified"
+
+
+class ImpactDirection(StrEnum):
+    """How a flow outside the rule checks changed between old and new (ADR 0007)."""
+
+    NEWLY_ALLOWED = "newly_allowed"
+    NEWLY_BLOCKED = "newly_blocked"
+
+
+class ImpactStatus(StrEnum):
+    """How complete the unintended-impact list is (ADR 0007)."""
+
+    COMPLETE = "complete"
+    CAPPED = "capped"
+    TIMED_OUT = "timed_out"
+    INCOMPLETE_INPUT = "incomplete_input"
+    ERROR = "error"
+
+
+class RollbackStatus(StrEnum):
+    """Summary of the rollback check over the six rules (ADR 0013 item 4)."""
+
+    RESTORES_ALL = "restores_all"
+    BREAKS_RULES = "breaks_rules"
+    UNKNOWN = "unknown"
+
+
+class LintCode(StrEnum):
+    """Advisory ACL lint codes (ADR 0013 item 9). A finding never changes a verdict."""
+
+    PERMIT_IP_ANY_ANY = "PERMIT_IP_ANY_ANY"
+    DENY_REMOVED_ABOVE_PERMIT = "DENY_REMOVED_ABOVE_PERMIT"
+    SHADOWED_LINE = "SHADOWED_LINE"
+    SHADOWING_LINE = "SHADOWING_LINE"
+    DENY_WITHOUT_LOG = "DENY_WITHOUT_LOG"
+
+
 _CATEGORY_CODE: Final[dict[Category, str]] = {
     Category.ACL_VIOLATION: "ACL",
     Category.ROUTE_VIOLATION: "RTE",
@@ -360,6 +474,12 @@ RulePriority = Annotated[int, Strict(), Field(ge=1, le=3)]
 Count = Annotated[int, Strict(), Field(ge=0, le=10_000_000)]
 LineNumber = Annotated[int, Strict(), Field(ge=1, le=10_000_000)]
 StrictBoolean = Annotated[bool, Strict()]
+Protocol = Annotated[str, Strict(), StringConstraints(pattern=_PROTOCOL_PATTERN)]
+Port = Annotated[int, Strict(), Field(ge=0, le=65535)]
+Location = Annotated[str, Strict(), StringConstraints(pattern=_LINE_PATTERN, max_length=200)]
+StepAction = Annotated[str, Strict(), StringConstraints(pattern=_STEP_ACTION_PATTERN)]
+FilterName = Annotated[str, Strict(), StringConstraints(pattern=_FILTER_NAME_PATTERN)]
+Ratio = Annotated[float, Strict(), Field(ge=0, le=1, allow_inf_nan=False)]
 
 
 def _string_or_datetime(value: object) -> object:
@@ -808,6 +928,517 @@ def _batfish_verdict(expect: Expect, old_ok: bool, new_ok: bool) -> Verdict:
     return Verdict.FAIL if old_ok and not new_ok else Verdict.PASS
 
 
+# ---------------------------------------------------------------- root cause (ADRs 0006, 0012)
+
+
+class Flow(_Model):
+    """One concrete packet: the failing flow of a rule, or a flow in the impact list.
+
+    Attributes:
+        src_ip: Source address.
+        dst_ip: Destination address.
+        protocol: IP protocol as Batfish names it, e.g. ``TCP``, ``UDP`` or ``ICMP``.
+        dst_port: Destination port, or ``None`` when the protocol has none.
+        start_location: Where Batfish started the flow, e.g. ``@enter(edge[GigabitEthernet0/1])``.
+    """
+
+    src_ip: IPv4Address
+    dst_ip: IPv4Address
+    protocol: Protocol
+    dst_port: Port | None
+    start_location: Location
+
+    def sort_key(self) -> tuple[int, int, str, int, str]:
+        """Return the fixed sort order of ADR 0006 (source, destination, protocol, port).
+
+        Returns:
+            ``(src_ip, dst_ip, protocol, dst_port or -1, start_location)``, addresses as integers.
+        """
+        port = -1 if self.dst_port is None else self.dst_port
+        return (int(self.src_ip), int(self.dst_ip), self.protocol, port, self.start_location)
+
+
+class TraceHop(_Model):
+    """One device on a flow's path, from a Batfish trace (ADRs 0006 and 0009).
+
+    Attributes:
+        device: The device (Batfish node name).
+        in_interface: Interface the flow entered on, or ``None`` (for example, it started here).
+        out_interface: Interface the flow left by, or ``None`` (dropped or delivered here).
+        action: The deciding Batfish step type on this hop, e.g. ``FORWARDED`` or ``DENIED``.
+        filter: Name of the ACL that acted on the flow at this hop, or ``None``.
+    """
+
+    device: DeviceName
+    in_interface: InterfaceName | None
+    out_interface: InterfaceName | None
+    action: StepAction
+    filter: FilterName | None
+
+
+class ResponsibleLine(_Model):
+    """The config line that decides a failing flow's new outcome, mapped to both files (ADR 0006).
+
+    Attributes:
+        kind: An ACL line or a route.
+        change: How the line differs between the old and new config.
+        device: The device the line is on.
+        file: Config path inside the snapshot, e.g. ``configs/edge.cfg``.
+        block: The config block that holds the line.
+        old_line: 1-based line number in the old file, or ``None`` if the line is not there.
+        new_line: 1-based line number in the new file, or ``None`` if the line is not there.
+        text: The line (untrusted, plain text only; masked in report copies only).
+    """
+
+    kind: ResponsibleKind
+    change: LineChange
+    device: DeviceName
+    file: WarningFile
+    block: BlockName
+    old_line: LineNumber | None
+    new_line: LineNumber | None
+    text: ConfigText
+
+    @model_validator(mode="after")
+    def _lines_match_change(self) -> ResponsibleLine:
+        needs_old = self.change != LineChange.ADDED
+        needs_new = self.change != LineChange.REMOVED
+        problems: list[str] = []
+        if needs_old != (self.old_line is not None):
+            problems.append(
+                f"a line that is {self.change} needs old_line {_set_or_null(needs_old)}"
+            )
+        if needs_new != (self.new_line is not None):
+            problems.append(
+                f"a line that is {self.change} needs new_line {_set_or_null(needs_new)}"
+            )
+        _raise_if(problems)
+        return self
+
+
+def _set_or_null(required: bool) -> str:
+    return "set" if required else "null"
+
+
+class FixSuggestion(_Model):
+    """The smallest edit that would restore the rule: advice only, never applied (ADR 0006).
+
+    Attributes:
+        action: One of the fixed edit actions.
+        device: The device to edit.
+        file: Config path inside the snapshot.
+        block: The config block to edit.
+        lines: The config lines the action works on (untrusted, plain text only).
+        status: ``verified`` only if Batfish confirmed the fix on a patched copy.
+        status_reason: Why the fix is not verified (required then), or a note, or ``None``.
+    """
+
+    action: FixAction
+    device: DeviceName
+    file: WarningFile
+    block: BlockName
+    lines: tuple[ConfigText, ...] = Field(min_length=1, max_length=MAX_FIX_LINES)
+    status: FixStatus
+    status_reason: Reason | None
+
+    @model_validator(mode="after")
+    def _reason_when_not_verified(self) -> FixSuggestion:
+        if self.status == FixStatus.NOT_VERIFIED and self.status_reason is None:
+            msg = "a fix that is not_verified needs a status_reason"
+            raise ValueError(msg)
+        return self
+
+
+class RootCause(_Model):
+    """Why a ``changetwin`` FAIL happened: the flow, its paths, the line and the fix (ADR 0006).
+
+    Exactly one of ``responsible`` and ``not_found_reason`` is set: the tool never guesses a line
+    (ADR 0012). A fix is proposed only for a found line, on the same device and file.
+
+    Attributes:
+        flow: The failing flow (the first in the fixed sort order when several fail).
+        old_path: Its hops in the old snapshot.
+        new_path: Its hops in the new snapshot.
+        old_disposition: Its Batfish disposition in the old snapshot.
+        new_disposition: Its Batfish disposition in the new snapshot.
+        responsible: The responsible config line, or ``None`` if none was found.
+        not_found_reason: Why no line was found, or ``None`` if one was.
+        fix: The proposed fix, or ``None``.
+    """
+
+    flow: Flow
+    old_path: tuple[TraceHop, ...] = Field(min_length=1, max_length=MAX_PATH_HOPS)
+    new_path: tuple[TraceHop, ...] = Field(min_length=1, max_length=MAX_PATH_HOPS)
+    old_disposition: Disposition
+    new_disposition: Disposition
+    responsible: ResponsibleLine | None
+    not_found_reason: Reason | None
+    fix: FixSuggestion | None
+
+    @model_validator(mode="after")
+    def _consistent(self) -> RootCause:
+        problems: list[str] = []
+        if (self.responsible is None) == (self.not_found_reason is None):
+            problems.append("exactly one of 'responsible' or 'not_found_reason' is required")
+        if self.fix is not None:
+            if self.responsible is None:
+                problems.append("a fix needs a responsible line")
+            elif (self.fix.device, self.fix.file) != (
+                self.responsible.device,
+                self.responsible.file,
+            ):
+                problems.append("a fix must edit the device and file of the responsible line")
+        _raise_if(problems)
+        return self
+
+
+# ---------------------------------------------------------------- dependency coverage (ADR 0013)
+
+
+class DeviceCoverage(_Model):
+    """Dependency devices with a usable file (C1).
+
+    Attributes:
+        ok: Devices present.
+        total: Devices in the rule's dependency set.
+        missing: The devices not present, sorted.
+    """
+
+    ok: Count
+    total: Count
+    missing: tuple[DeviceName, ...] = Field(max_length=64)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> DeviceCoverage:
+        _raise_if(_coverage_problems(self.ok, self.total, list(self.missing), "missing"))
+        return self
+
+
+class LinkCoverage(_Model):
+    """Dependency links found in ``layer3Edges`` (C2).
+
+    Attributes:
+        ok: Links present.
+        total: Links in the rule's dependency set.
+        missing: The links not present, sorted.
+    """
+
+    ok: Count
+    total: Count
+    missing: tuple[Link, ...] = Field(max_length=256)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> LinkCoverage:
+        keys = [link.sort_key() for link in self.missing]
+        _raise_if(_coverage_problems(self.ok, self.total, keys, "missing"))
+        return self
+
+
+class BlockRef(_Model):
+    """One config block of one device.
+
+    Attributes:
+        device: The device.
+        block: The block's first line, as M1's block parser names it.
+    """
+
+    device: DeviceName
+    block: BlockName
+
+
+class BlockCoverage(_Model):
+    """Dependency config blocks with no related warning (C3).
+
+    Attributes:
+        ok: Blocks understood.
+        total: Blocks in the rule's dependency set.
+        not_understood: The blocks with a related warning, sorted by device then block.
+    """
+
+    ok: Count
+    total: Count
+    not_understood: tuple[BlockRef, ...] = Field(max_length=1000)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> BlockCoverage:
+        keys = [(ref.device, ref.block) for ref in self.not_understood]
+        _raise_if(_coverage_problems(self.ok, self.total, keys, "not_understood"))
+        return self
+
+
+def _coverage_problems(ok: int, total: int, keys: list[Any], field: str) -> list[str]:
+    """Check one coverage kind: ``ok <= total``, one listed item per gap, sorted and unique."""
+    problems: list[str] = []
+    if ok > total:
+        problems.append(f"ok ({ok}) is larger than total ({total})")
+    elif len(keys) != total - ok:
+        problems.append(f"{field} must list exactly total - ok = {total - ok} items")
+    if not _strictly_increasing(keys):
+        problems.append(f"{field} must be sorted and listed once each")
+    return problems
+
+
+class DependencyCoverage(_Model):
+    """How much of a rule's dependency set is present and understood (ADR 0013 item 8).
+
+    Evidence only: it never changes a verdict. ``ratio`` is all ``ok`` divided by all ``total``,
+    rounded to four places. It is not the ML feature ``coverage_ratio``.
+
+    Attributes:
+        devices: Device coverage (C1).
+        links: Link coverage (C2).
+        blocks: Block coverage (C3).
+        ratio: Overall share present and understood, 0 to 1.
+    """
+
+    devices: DeviceCoverage
+    links: LinkCoverage
+    blocks: BlockCoverage
+    ratio: Ratio
+
+    @model_validator(mode="after")
+    def _ratio_matches(self) -> DependencyCoverage:
+        ok = self.devices.ok + self.links.ok + self.blocks.ok
+        total = self.devices.total + self.links.total + self.blocks.total
+        if total == 0:
+            msg = "a dependency set holds at least one item (the source device)"
+            raise ValueError(msg)
+        expected = round(ok / total, 4)
+        if self.ratio != expected:
+            msg = f"ratio must be {ok}/{total} rounded to four places ({expected})"
+            raise ValueError(msg)
+        return self
+
+
+# ---------------------------------------------------------------- unintended impact (ADR 0007)
+
+
+class ImpactFlow(_Model):
+    """One changed flow found by the bounded ``differentialReachability`` query.
+
+    Attributes:
+        flow: The flow.
+        src_zone: Its source zone, or ``None``.
+        dst_zone: Its destination zone, or ``None`` (e.g. a router loopback).
+        direction: ``newly_allowed`` or ``newly_blocked``.
+        old_dispositions: Its dispositions in the old snapshot, sorted, each once.
+        new_dispositions: Its dispositions in the new snapshot, sorted, each once.
+        covered_by: The rule whose traffic it is, or ``None`` for a side effect.
+    """
+
+    flow: Flow
+    src_zone: ZoneName | None
+    dst_zone: ZoneName | None
+    direction: ImpactDirection
+    old_dispositions: tuple[Disposition, ...] = Field(min_length=1, max_length=len(Disposition))
+    new_dispositions: tuple[Disposition, ...] = Field(min_length=1, max_length=len(Disposition))
+    covered_by: RuleId | None
+
+    @model_validator(mode="after")
+    def _sorted_dispositions(self) -> ImpactFlow:
+        problems = [
+            f"{field} must be sorted and listed once each"
+            for field, values in (
+                ("old_dispositions", self.old_dispositions),
+                ("new_dispositions", self.new_dispositions),
+            )
+            if not _strictly_increasing(list(values))
+        ]
+        _raise_if(problems)
+        return self
+
+    def group_key(self) -> tuple[str, str, str]:
+        """Return the summary group this flow belongs to.
+
+        Returns:
+            ``(src_zone or "", dst_zone or "", direction)``.
+        """
+        return (self.src_zone or "", self.dst_zone or "", self.direction)
+
+    def sort_key(self) -> tuple[str, str, tuple[int, int, str, int, str]]:
+        """Return the fixed list order of ADR 0007: source zone, destination zone, then the flow.
+
+        Returns:
+            ``(src_zone or "", dst_zone or "", flow.sort_key())``.
+        """
+        return (self.src_zone or "", self.dst_zone or "", self.flow.sort_key())
+
+
+class ImpactGroup(_Model):
+    """How many changed flows share a source zone, destination zone and direction.
+
+    Attributes:
+        src_zone: Source zone, or ``None``.
+        dst_zone: Destination zone, or ``None``.
+        direction: ``newly_allowed`` or ``newly_blocked``.
+        count: Flows in the group (at least one).
+    """
+
+    src_zone: ZoneName | None
+    dst_zone: ZoneName | None
+    direction: ImpactDirection
+    count: Annotated[int, Strict(), Field(ge=1, le=10_000_000)]
+
+    def group_key(self) -> tuple[str, str, str]:
+        """Return the key groups are sorted by.
+
+        Returns:
+            ``(src_zone or "", dst_zone or "", direction)``.
+        """
+        return (self.src_zone or "", self.dst_zone or "", self.direction)
+
+
+_EMPTY_IMPACT_STATUSES: Final = frozenset({ImpactStatus.TIMED_OUT, ImpactStatus.ERROR})
+_IMPACT_STATUSES_WITH_REASON: Final = frozenset(
+    {ImpactStatus.TIMED_OUT, ImpactStatus.ERROR, ImpactStatus.INCOMPLETE_INPUT}
+)
+
+
+class UnintendedImpact(_Model):
+    """Changed flows beyond R1 to R6: evidence only, never a verdict (ADR 0007).
+
+    Attributes:
+        status: ``complete``, ``capped``, ``timed_out``, ``incomplete_input`` or ``error``.
+        status_reason: Why the list is not complete (required for ``timed_out``, ``error`` and
+            ``incomplete_input``), or ``None``.
+        flows_found: How many changed flows the query returned.
+        flows: At most :data:`MAX_IMPACT_FLOWS` of them, in the fixed order.
+        groups: Every found flow counted by (source zone, destination zone, direction), sorted.
+    """
+
+    status: ImpactStatus
+    status_reason: Reason | None
+    flows_found: Count
+    flows: tuple[ImpactFlow, ...] = Field(max_length=MAX_IMPACT_FLOWS)
+    groups: tuple[ImpactGroup, ...] = Field(max_length=10_000)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> UnintendedImpact:
+        problems: list[str] = []
+        listed = len(self.flows)
+        if not _strictly_increasing([flow.sort_key() for flow in self.flows]):
+            problems.append("flows must be sorted and listed once each")
+        if not _strictly_increasing([group.group_key() for group in self.groups]):
+            problems.append("groups must be sorted and listed once each")
+        if listed > self.flows_found:
+            problems.append(f"{listed} flows listed but flows_found is {self.flows_found}")
+        if sum(group.count for group in self.groups) != self.flows_found:
+            problems.append("the group counts must add up to flows_found")
+        known_groups = {group.group_key() for group in self.groups}
+        if any(flow.group_key() not in known_groups for flow in self.flows):
+            problems.append("every listed flow needs its group in groups")
+        if self.status == ImpactStatus.COMPLETE and listed != self.flows_found:
+            problems.append("status complete needs every found flow listed")
+        if self.status == ImpactStatus.CAPPED and not (
+            listed == MAX_IMPACT_FLOWS < self.flows_found
+        ):
+            problems.append(f"status capped needs {MAX_IMPACT_FLOWS} flows listed and more found")
+        if self.status in _EMPTY_IMPACT_STATUSES and self.flows_found != 0:
+            problems.append(f"status {self.status} lists and counts no flows")
+        if self.status in _IMPACT_STATUSES_WITH_REASON and self.status_reason is None:
+            problems.append(f"status {self.status} needs a status_reason")
+        _raise_if(problems)
+        return self
+
+
+# ---------------------------------------------------------------- rollback (ADR 0013 item 4)
+
+
+class RollbackRule(_Model):
+    """The rollback verdict for one rule: does backing the change out keep the rule?
+
+    Attributes:
+        rule: Rule id.
+        verdict: PASS, FAIL or UNKNOWN (UNKNOWN when the gate failed for the rule).
+        reason: One line explaining the verdict.
+    """
+
+    rule: RuleId
+    verdict: Verdict
+    reason: Reason
+
+
+class Rollback(_Model):
+    """The rollback check: the same rules and gate with the snapshots swapped (ADR 0013 item 4).
+
+    It models the end state (the old configs), not the order of rollback commands, and never
+    changes the forward verdict.
+
+    Attributes:
+        status: ``restores_all`` (every rule PASS), ``breaks_rules`` (any FAIL) or ``unknown``
+            (any UNKNOWN and no FAIL).
+        rules: One entry per rule, R1 to R6 in order.
+    """
+
+    status: RollbackStatus
+    rules: tuple[RollbackRule, ...] = Field(min_length=len(RULE_IDS), max_length=len(RULE_IDS))
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Rollback:
+        problems: list[str] = []
+        ids = tuple(entry.rule for entry in self.rules)
+        if ids != RULE_IDS:
+            problems.append(f"rollback rules must be R1 to R6 in order, found {_join(ids)}")
+        verdicts = {entry.verdict for entry in self.rules}
+        if Verdict.FAIL in verdicts:
+            expected = RollbackStatus.BREAKS_RULES
+        elif Verdict.UNKNOWN in verdicts:
+            expected = RollbackStatus.UNKNOWN
+        else:
+            expected = RollbackStatus.RESTORES_ALL
+        if self.status != expected:
+            problems.append(f"rollback status must be {expected} for these verdicts")
+        _raise_if(problems)
+        return self
+
+
+# ---------------------------------------------------------------- ACL lint (ADR 0013 item 9)
+
+
+class LintFinding(_Model):
+    """One advisory finding on the ACL diff. It never changes a verdict (ADR 0013 item 9).
+
+    Attributes:
+        code: The finding's fixed code.
+        device: The device.
+        file: Config path inside the snapshot.
+        block: The ACL block.
+        line: 1-based line number (in the old file for a removed line, otherwise the new file).
+        text: The config line (untrusted, plain text only).
+        message: The fixed-template message.
+        batfish_confirmed: Whether ``filterLineReachability`` confirmed it, or ``None`` if not
+            checked.
+    """
+
+    code: LintCode
+    device: DeviceName
+    file: WarningFile
+    block: BlockName
+    line: LineNumber
+    text: ConfigText
+    message: Reason
+    batfish_confirmed: StrictBoolean | None
+
+    def sort_key(self) -> tuple[str, str, int, str, str, str, str, int]:
+        """Return the key results use to sort findings; it orders every field, so ties are equal.
+
+        Returns:
+            ``(device, file, line, code, block, text, message, confirmed)`` with ``confirmed``
+            -1 for ``None``, 0 for false and 1 for true.
+        """
+        confirmed = -1 if self.batfish_confirmed is None else int(self.batfish_confirmed)
+        return (
+            self.device,
+            self.file,
+            self.line,
+            self.code,
+            self.block,
+            self.text,
+            self.message,
+            confirmed,
+        )
+
+
 class RuleResult(_Model):
     """The result for one rule.
 
@@ -830,6 +1461,10 @@ class RuleResult(_Model):
         unrelated_warnings: Warnings outside it, sorted; each has a block.
         batfish: Batfish facts.
         priority: Ranking output (High/Medium/Low) for a ChangeTwin FAIL, otherwise ``None``.
+        root_cause: Required on every ``changetwin`` FAIL, ``None`` everywhere else (ADRs 0006,
+            0012).
+        dependency_coverage: ``changetwin`` only (ADR 0013 item 8); ``ratio`` 1 on a PASS or FAIL.
+            ``None`` (or left out) in the baseline workflows and in results from before Phase 2.
     """
 
     rule: RuleId
@@ -846,6 +1481,8 @@ class RuleResult(_Model):
     unrelated_warnings: tuple[ConfigWarning, ...] = Field(max_length=1000)
     batfish: BatfishFacts
     priority: Priority | None
+    root_cause: RootCause | None = None
+    dependency_coverage: DependencyCoverage | None = None
 
     @model_validator(mode="after")
     def _consistent(self) -> RuleResult:
@@ -913,11 +1550,62 @@ def _workflow_problems(workflow: Workflow, entry: RuleResult) -> list[str]:
             problems.append(f"{where}: workflow {workflow} runs no gate checks (all 'skipped')")
         if workflow == Workflow.BATFISH_ONLY and entry.verdict == Verdict.UNKNOWN:
             problems.append(f"{where}: workflow batfish_only never answers UNKNOWN")
-    if entry.priority is not None and (
-        workflow != Workflow.CHANGETWIN or entry.verdict != Verdict.FAIL
-    ):
+    changetwin_fail = workflow == Workflow.CHANGETWIN and entry.verdict == Verdict.FAIL
+    if entry.priority is not None and not changetwin_fail:
         problems.append(f"{where}: priority is set only for a changetwin FAIL")
+    problems.extend(_explanation_problems(workflow, entry))
     return problems
+
+
+def _explanation_problems(workflow: Workflow, entry: RuleResult) -> list[str]:
+    """Check where ``root_cause`` and ``dependency_coverage`` may appear (ADRs 0012, 0013)."""
+    where = f"rule {entry.rule}"
+    problems: list[str] = []
+    changetwin_fail = workflow == Workflow.CHANGETWIN and entry.verdict == Verdict.FAIL
+    if changetwin_fail and entry.root_cause is None:
+        problems.append(f"{where}: a changetwin FAIL needs a root_cause (ADR 0012)")
+    if entry.root_cause is not None and not changetwin_fail:
+        problems.append(f"{where}: root_cause is set only for a changetwin FAIL")
+    coverage = entry.dependency_coverage
+    if coverage is not None:
+        if workflow != Workflow.CHANGETWIN:
+            problems.append(f"{where}: dependency_coverage is set only in the changetwin workflow")
+        elif entry.verdict != Verdict.UNKNOWN and coverage.ratio != 1:
+            problems.append(f"{where}: {entry.verdict} needs dependency_coverage ratio 1")
+    return problems
+
+
+def _rollback_problems(rules: tuple[RuleResult, ...], rollback: Rollback) -> list[str]:
+    """Check each rollback verdict against the forward entry: same gate, swapped snapshots."""
+    problems: list[str] = []
+    for entry, back in zip(rules, rollback.rules, strict=True):
+        where = f"rollback rule {back.rule}"
+        if (entry.verdict == Verdict.UNKNOWN) != (back.verdict == Verdict.UNKNOWN):
+            problems.append(f"{where}: UNKNOWN exactly when the forward verdict is UNKNOWN")
+        elif back.verdict != Verdict.UNKNOWN:
+            # Rolling back runs the change from new to old: old_ok and new_ok swap roles.
+            expected = _batfish_verdict(entry.expect, entry.batfish.new_ok, entry.batfish.old_ok)
+            if back.verdict != expected:
+                problems.append(
+                    f"{where}: verdict {back.verdict} contradicts the swapped Batfish facts "
+                    f"(gives {expected})"
+                )
+    return problems
+
+
+def _impact_problems(rules: tuple[RuleResult, ...], impact: UnintendedImpact) -> list[str]:
+    """A failed gate check anywhere means the impact list may be missing flows (ADR 0007)."""
+    gate_failed = any(CheckStatus.FAIL in entry.checks.statuses() for entry in rules)
+    if gate_failed and impact.status in {ImpactStatus.COMPLETE, ImpactStatus.CAPPED}:
+        return [
+            "unintended_impact: a failed gate check needs status incomplete_input, "
+            "timed_out or error"
+        ]
+    return []
+
+
+_CHANGETWIN_ONLY_FIELDS: Final = ("rollback", "unintended_impact", "lint")
+"""Top-level :class:`ResultBody` fields that only the ``changetwin`` workflow sets."""
 
 
 class ResultBody(_Model):
@@ -929,6 +1617,13 @@ class ResultBody(_Model):
         change_type: ACL, ROUTE or MIXED (ADR 0004).
         tool_versions: Batfish image digest and pybatfish version.
         rules: One entry per rule, R1 to R6 in order.
+        rollback: The rollback check (ADR 0013 item 4).
+        unintended_impact: Changed flows beyond R1 to R6 (ADR 0007).
+        lint: Advisory ACL findings, sorted (ADR 0013 item 9).
+
+    The last three are set only in the ``changetwin`` workflow and are ``None`` (or left out) in
+    the baseline workflows and in results from before Phase 2, so older results still load.
+    :func:`check_result_complete` checks that a ``changetwin`` result has all of them.
     """
 
     case_id: Identifier
@@ -936,6 +1631,9 @@ class ResultBody(_Model):
     change_type: ChangeType
     tool_versions: ToolVersions
     rules: tuple[RuleResult, ...] = Field(min_length=len(RULE_IDS), max_length=len(RULE_IDS))
+    rollback: Rollback | None = None
+    unintended_impact: UnintendedImpact | None = None
+    lint: tuple[LintFinding, ...] | None = Field(default=None, max_length=1000)
 
     @model_validator(mode="after")
     def _consistent(self) -> ResultBody:
@@ -945,6 +1643,21 @@ class ResultBody(_Model):
             problems.append(f"rules must be R1 to R6 in order, found {_join(ids)}")
         for entry in self.rules:
             problems.extend(_workflow_problems(self.workflow, entry))
+        if self.workflow != Workflow.CHANGETWIN:
+            problems.extend(
+                f"{field} is set only in the changetwin workflow"
+                for field in _CHANGETWIN_ONLY_FIELDS
+                if getattr(self, field) is not None
+            )
+        else:
+            if self.rollback is not None and ids == RULE_IDS:
+                problems.extend(_rollback_problems(self.rules, self.rollback))
+            if self.unintended_impact is not None:
+                problems.extend(_impact_problems(self.rules, self.unintended_impact))
+        if self.lint is not None and not _strictly_increasing(
+            [finding.sort_key() for finding in self.lint]
+        ):
+            problems.append("lint must be sorted and listed once each")
         _raise_if(problems)
         return self
 
@@ -1046,6 +1759,32 @@ def check_result_against_case(result: ResultBody, case: CaseSpec) -> None:
         problems.append(f"change_type is {result.change_type}, case.yaml has {case.change_type}")
     if problems:
         raise SchemaError("result does not match case.yaml: " + "; ".join(problems))
+
+
+def check_result_complete(result: ResultBody) -> None:
+    """Check that a ``changetwin`` result carries every Phase 2 section.
+
+    The model lets these sections be left out so that results written before Phase 2 still load.
+    The pipeline and the golden files of Phase 2 on must have them: ``rollback``,
+    ``unintended_impact`` and ``lint`` (ADRs 0007 and 0013), and ``dependency_coverage`` on every
+    rule (ADR 0013 item 8). The baseline workflows carry none of them, so they always pass.
+
+    Args:
+        result: A validated result (or golden result body).
+
+    Raises:
+        SchemaError: If a ``changetwin`` result lacks one of these sections.
+    """
+    if result.workflow != Workflow.CHANGETWIN:
+        return
+    missing = [field for field in _CHANGETWIN_ONLY_FIELDS if getattr(result, field) is None]
+    missing.extend(
+        f"rules[{index}].dependency_coverage"
+        for index, entry in enumerate(result.rules)
+        if entry.dependency_coverage is None
+    )
+    if missing:
+        raise SchemaError(f"result {result.case_id} is missing: " + ", ".join(missing))
 
 
 # ---------------------------------------------------------------- loaders

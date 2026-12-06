@@ -7,6 +7,11 @@
  * - at test time, `result.schema.test.ts` compares every reader's description (fields, enums,
  *   patterns, limits, nullability) with the exported JSON Schema.
  *
+ * Phase 2 (ADRs 0006, 0007, 0012, 0013) added `rules[*].root_cause`, `rules[*].dependency_coverage`,
+ * `rollback`, `unintended_impact` and `lint`. They are optional (`?:`): results written before
+ * Phase 2 leave them out, and the baseline workflows set them to `null`. All text in them (config
+ * lines, block and ACL names, reasons) is untrusted and is rendered as plain text only.
+ *
  * `parseResult` adds two cross-field checks the web page relies on (rules R1 to R6 in order, and
  * a priority only on a `changetwin` FAIL). The other cross-field rules are enforced by the Pydantic
  * models on the server; the page does not repeat them.
@@ -18,7 +23,9 @@ import {
   integer,
   InvalidResultError,
   nullable,
+  number,
   objectOf,
+  optional,
   string,
   type Reader,
 } from "./reader";
@@ -43,6 +50,26 @@ export const DISPOSITIONS = [
   "LOOP",
   "INSUFFICIENT_INFO",
 ] as const;
+export const RESPONSIBLE_KINDS = ["ACL_LINE", "ROUTE"] as const;
+export const LINE_CHANGES = ["added", "removed", "changed", "unchanged"] as const;
+export const FIX_ACTIONS = ["remove_line", "restore_line", "restore_route", "move_line"] as const;
+export const FIX_STATUSES = ["verified", "not_verified"] as const;
+export const IMPACT_DIRECTIONS = ["newly_allowed", "newly_blocked"] as const;
+export const IMPACT_STATUSES = [
+  "complete",
+  "capped",
+  "timed_out",
+  "incomplete_input",
+  "error",
+] as const;
+export const ROLLBACK_STATUSES = ["restores_all", "breaks_rules", "unknown"] as const;
+export const LINT_CODES = [
+  "PERMIT_IP_ANY_ANY",
+  "DENY_REMOVED_ABOVE_PERMIT",
+  "SHADOWED_LINE",
+  "SHADOWING_LINE",
+  "DENY_WITHOUT_LOG",
+] as const;
 
 export type RuleId = (typeof RULE_IDS)[number];
 export type Verdict = (typeof VERDICTS)[number];
@@ -53,6 +80,14 @@ export type Snapshot = (typeof SNAPSHOTS)[number];
 export type Workflow = (typeof WORKFLOWS)[number];
 export type ChangeType = (typeof CHANGE_TYPES)[number];
 export type Disposition = (typeof DISPOSITIONS)[number];
+export type ResponsibleKind = (typeof RESPONSIBLE_KINDS)[number];
+export type LineChange = (typeof LINE_CHANGES)[number];
+export type FixAction = (typeof FIX_ACTIONS)[number];
+export type FixStatus = (typeof FIX_STATUSES)[number];
+export type ImpactDirection = (typeof IMPACT_DIRECTIONS)[number];
+export type ImpactStatus = (typeof IMPACT_STATUSES)[number];
+export type RollbackStatus = (typeof ROLLBACK_STATUSES)[number];
+export type LintCode = (typeof LINT_CODES)[number];
 
 /** Outcome of the coverage-gate checks C1 (device), C2 (link) and C3 (warning). */
 export interface Checks {
@@ -89,6 +124,94 @@ export interface BatfishFacts {
   readonly trace_hops: number;
 }
 
+/** One concrete packet (ADR 0006). */
+export interface Flow {
+  readonly src_ip: string;
+  readonly dst_ip: string;
+  readonly protocol: string;
+  readonly dst_port: number | null;
+  readonly start_location: string;
+}
+
+/** One device on a flow's path, from a Batfish trace (ADRs 0006, 0009). */
+export interface TraceHop {
+  readonly device: string;
+  readonly in_interface: string | null;
+  readonly out_interface: string | null;
+  readonly action: string;
+  readonly filter: string | null;
+}
+
+/** The config line that decides the failing flow's new outcome. `text` is untrusted. */
+export interface ResponsibleLine {
+  readonly kind: ResponsibleKind;
+  readonly change: LineChange;
+  readonly device: string;
+  readonly file: string;
+  readonly block: string;
+  readonly old_line: number | null;
+  readonly new_line: number | null;
+  readonly text: string;
+}
+
+/** The proposed fix: advice only, never applied. `lines` are untrusted. */
+export interface FixSuggestion {
+  readonly action: FixAction;
+  readonly device: string;
+  readonly file: string;
+  readonly block: string;
+  readonly lines: readonly string[];
+  readonly status: FixStatus;
+  readonly status_reason: string | null;
+}
+
+/** Why a `changetwin` FAIL happened (ADRs 0006, 0012). */
+export interface RootCause {
+  readonly flow: Flow;
+  readonly old_path: readonly TraceHop[];
+  readonly new_path: readonly TraceHop[];
+  readonly old_disposition: Disposition;
+  readonly new_disposition: Disposition;
+  readonly responsible: ResponsibleLine | null;
+  readonly not_found_reason: string | null;
+  readonly fix: FixSuggestion | null;
+}
+
+/** Dependency devices with a usable file (C1). */
+export interface DeviceCoverage {
+  readonly ok: number;
+  readonly total: number;
+  readonly missing: readonly string[];
+}
+
+/** Dependency links found in `layer3Edges` (C2). */
+export interface LinkCoverage {
+  readonly ok: number;
+  readonly total: number;
+  readonly missing: readonly Link[];
+}
+
+/** One config block of one device. */
+export interface BlockRef {
+  readonly device: string;
+  readonly block: string;
+}
+
+/** Dependency blocks with no related warning (C3). */
+export interface BlockCoverage {
+  readonly ok: number;
+  readonly total: number;
+  readonly not_understood: readonly BlockRef[];
+}
+
+/** How much of a rule's dependency set is present and understood (ADR 0013 item 8). */
+export interface DependencyCoverage {
+  readonly devices: DeviceCoverage;
+  readonly links: LinkCoverage;
+  readonly blocks: BlockCoverage;
+  readonly ratio: number;
+}
+
 /** The result for one rule. */
 export interface RuleResult {
   readonly rule: RuleId;
@@ -105,6 +228,61 @@ export interface RuleResult {
   readonly unrelated_warnings: readonly ConfigWarning[];
   readonly batfish: BatfishFacts;
   readonly priority: Priority | null;
+  readonly root_cause?: RootCause | null;
+  readonly dependency_coverage?: DependencyCoverage | null;
+}
+
+/** The rollback verdict for one rule (ADR 0013 item 4). */
+export interface RollbackRule {
+  readonly rule: RuleId;
+  readonly verdict: Verdict;
+  readonly reason: string;
+}
+
+/** The rollback check: same rules and gate, snapshots swapped. */
+export interface Rollback {
+  readonly status: RollbackStatus;
+  readonly rules: readonly RollbackRule[];
+}
+
+/** One changed flow beyond the rule checks (ADR 0007). */
+export interface ImpactFlow {
+  readonly flow: Flow;
+  readonly src_zone: string | null;
+  readonly dst_zone: string | null;
+  readonly direction: ImpactDirection;
+  readonly old_dispositions: readonly Disposition[];
+  readonly new_dispositions: readonly Disposition[];
+  readonly covered_by: RuleId | null;
+}
+
+/** Changed flows counted by source zone, destination zone and direction. */
+export interface ImpactGroup {
+  readonly src_zone: string | null;
+  readonly dst_zone: string | null;
+  readonly direction: ImpactDirection;
+  readonly count: number;
+}
+
+/** Changed flows beyond R1 to R6: evidence only, never a verdict (ADR 0007). */
+export interface UnintendedImpact {
+  readonly status: ImpactStatus;
+  readonly status_reason: string | null;
+  readonly flows_found: number;
+  readonly flows: readonly ImpactFlow[];
+  readonly groups: readonly ImpactGroup[];
+}
+
+/** One advisory ACL lint finding (ADR 0013 item 9). `text` is untrusted. */
+export interface LintFinding {
+  readonly code: LintCode;
+  readonly device: string;
+  readonly file: string;
+  readonly block: string;
+  readonly line: number;
+  readonly text: string;
+  readonly message: string;
+  readonly batfish_confirmed: boolean | null;
 }
 
 /** Versions of the analysis tools used for a result. */
@@ -120,6 +298,9 @@ export interface Result {
   readonly change_type: ChangeType;
   readonly tool_versions: ToolVersions;
   readonly rules: readonly RuleResult[];
+  readonly rollback?: Rollback | null;
+  readonly unintended_impact?: UnintendedImpact | null;
+  readonly lint?: readonly LintFinding[] | null;
   readonly git_commit: string;
   readonly created_at: string;
 }
@@ -130,6 +311,18 @@ const ONE_LINE_TAB = String.raw`^[^\x00-\x08\x0a-\x1f\x7f]+$`;
 const DEVICE = "^[a-z0-9][a-z0-9-]{0,62}$";
 const INTERFACE =
   "^(GigabitEthernet|FastEthernet|TenGigabitEthernet|Ethernet|Loopback|Serial|Tunnel|Vlan|Port-channel)[0-9]+(/[0-9]+){0,2}(\\.[0-9]+)?$";
+
+const ZONE = "^[a-z][a-z0-9_]{0,31}$";
+const CONFIG_FILE = String.raw`^configs/[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.(cfg|txt)$`;
+const lineNumber = integer(1, COUNT_MAX);
+const coverageCount = integer(0, COUNT_MAX);
+const configText = string({ pattern: ONE_LINE_TAB, maxLength: 1000 });
+const blockName = string({ pattern: ONE_LINE_TAB, maxLength: 300 });
+const reasonText = string({ pattern: ONE_LINE, maxLength: 500 });
+const deviceName = string({ pattern: DEVICE });
+const interfaceName = string({ pattern: INTERFACE, maxLength: 64 });
+const configFile = string({ pattern: CONFIG_FILE });
+const zoneOrNull = nullable(string({ pattern: ZONE }));
 
 const checksReader = objectOf<Checks>("Checks", {
   C1: enumOf("CheckStatus", CHECK_STATUSES),
@@ -162,6 +355,124 @@ const batfishReader = objectOf<BatfishFacts>("BatfishFacts", {
   trace_hops: integer(0, COUNT_MAX),
 });
 
+const flowReader = objectOf<Flow>("Flow", {
+  src_ip: string({ format: "ipv4" }),
+  dst_ip: string({ format: "ipv4" }),
+  protocol: string({ pattern: "^[A-Z][A-Z0-9_]{0,31}$" }),
+  dst_port: nullable(integer(0, 65535)),
+  start_location: string({ pattern: ONE_LINE, maxLength: 200 }),
+});
+
+const traceHopReader = objectOf<TraceHop>("TraceHop", {
+  device: deviceName,
+  in_interface: nullable(interfaceName),
+  out_interface: nullable(interfaceName),
+  action: string({ pattern: "^[A-Z][A-Z_]{0,63}$" }),
+  filter: nullable(string({ pattern: "^[!-~]{1,128}$" })),
+});
+
+const responsibleLineReader = objectOf<ResponsibleLine>("ResponsibleLine", {
+  kind: enumOf("ResponsibleKind", RESPONSIBLE_KINDS),
+  change: enumOf("LineChange", LINE_CHANGES),
+  device: deviceName,
+  file: configFile,
+  block: blockName,
+  old_line: nullable(lineNumber),
+  new_line: nullable(lineNumber),
+  text: configText,
+});
+
+const fixSuggestionReader = objectOf<FixSuggestion>("FixSuggestion", {
+  action: enumOf("FixAction", FIX_ACTIONS),
+  device: deviceName,
+  file: configFile,
+  block: blockName,
+  lines: arrayOf(configText, { minItems: 1, maxItems: 64 }),
+  status: enumOf("FixStatus", FIX_STATUSES),
+  status_reason: nullable(reasonText),
+});
+
+const rootCauseReader = objectOf<RootCause>("RootCause", {
+  flow: flowReader,
+  old_path: arrayOf(traceHopReader, { minItems: 1, maxItems: 64 }),
+  new_path: arrayOf(traceHopReader, { minItems: 1, maxItems: 64 }),
+  old_disposition: enumOf("Disposition", DISPOSITIONS),
+  new_disposition: enumOf("Disposition", DISPOSITIONS),
+  responsible: nullable(responsibleLineReader),
+  not_found_reason: nullable(reasonText),
+  fix: nullable(fixSuggestionReader),
+});
+
+const dependencyCoverageReader = objectOf<DependencyCoverage>("DependencyCoverage", {
+  devices: objectOf<DeviceCoverage>("DeviceCoverage", {
+    ok: coverageCount,
+    total: coverageCount,
+    missing: arrayOf(deviceName, { maxItems: 64 }),
+  }),
+  links: objectOf<LinkCoverage>("LinkCoverage", {
+    ok: coverageCount,
+    total: coverageCount,
+    missing: arrayOf(linkReader, { maxItems: 256 }),
+  }),
+  blocks: objectOf<BlockCoverage>("BlockCoverage", {
+    ok: coverageCount,
+    total: coverageCount,
+    not_understood: arrayOf(
+      objectOf<BlockRef>("BlockRef", { device: deviceName, block: blockName }),
+      { maxItems: 1000 },
+    ),
+  }),
+  ratio: number(0, 1),
+});
+
+const rollbackReader = objectOf<Rollback>("Rollback", {
+  status: enumOf("RollbackStatus", ROLLBACK_STATUSES),
+  rules: arrayOf(
+    objectOf<RollbackRule>("RollbackRule", {
+      rule: enumOf("RuleId", RULE_IDS),
+      verdict: enumOf("Verdict", VERDICTS),
+      reason: reasonText,
+    }),
+    { minItems: 6, maxItems: 6 },
+  ),
+});
+
+const impactFlowReader = objectOf<ImpactFlow>("ImpactFlow", {
+  flow: flowReader,
+  src_zone: zoneOrNull,
+  dst_zone: zoneOrNull,
+  direction: enumOf("ImpactDirection", IMPACT_DIRECTIONS),
+  old_dispositions: arrayOf(enumOf("Disposition", DISPOSITIONS), { minItems: 1, maxItems: 10 }),
+  new_dispositions: arrayOf(enumOf("Disposition", DISPOSITIONS), { minItems: 1, maxItems: 10 }),
+  covered_by: nullable(enumOf("RuleId", RULE_IDS)),
+});
+
+const impactGroupReader = objectOf<ImpactGroup>("ImpactGroup", {
+  src_zone: zoneOrNull,
+  dst_zone: zoneOrNull,
+  direction: enumOf("ImpactDirection", IMPACT_DIRECTIONS),
+  count: integer(1, COUNT_MAX),
+});
+
+const unintendedImpactReader = objectOf<UnintendedImpact>("UnintendedImpact", {
+  status: enumOf("ImpactStatus", IMPACT_STATUSES),
+  status_reason: nullable(reasonText),
+  flows_found: integer(0, COUNT_MAX),
+  flows: arrayOf(impactFlowReader, { maxItems: 50 }),
+  groups: arrayOf(impactGroupReader, { maxItems: 10_000 }),
+});
+
+const lintFindingReader = objectOf<LintFinding>("LintFinding", {
+  code: enumOf("LintCode", LINT_CODES),
+  device: deviceName,
+  file: configFile,
+  block: blockName,
+  line: lineNumber,
+  text: configText,
+  message: reasonText,
+  batfish_confirmed: nullable(boolean),
+});
+
 const ruleResultReader = objectOf<RuleResult>("RuleResult", {
   rule: enumOf("RuleId", RULE_IDS),
   name: string({ pattern: ONE_LINE, maxLength: 80 }),
@@ -177,6 +488,8 @@ const ruleResultReader = objectOf<RuleResult>("RuleResult", {
   unrelated_warnings: arrayOf(warningReader, { maxItems: 1000 }),
   batfish: batfishReader,
   priority: nullable(enumOf("Priority", PRIORITIES)),
+  root_cause: optional(nullable(rootCauseReader)),
+  dependency_coverage: optional(nullable(dependencyCoverageReader)),
 });
 
 const toolVersionsReader = objectOf<ToolVersions>("ToolVersions", {
@@ -191,6 +504,9 @@ export const resultReader: Reader<Result> = objectOf<Result>("Result", {
   change_type: enumOf("ChangeType", CHANGE_TYPES),
   tool_versions: toolVersionsReader,
   rules: arrayOf(ruleResultReader, { minItems: 6, maxItems: 6 }),
+  rollback: optional(nullable(rollbackReader)),
+  unintended_impact: optional(nullable(unintendedImpactReader)),
+  lint: optional(nullable(arrayOf(lintFindingReader, { maxItems: 1000 }))),
   git_commit: string({ pattern: "^[0-9a-f]{7,40}$" }),
   created_at: string({ format: "date-time" }),
 });

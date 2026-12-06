@@ -88,10 +88,19 @@ def result_data() -> Data:
     return read_example("result.json")
 
 
+def fail_example() -> Data:
+    return read_example("result-fail.json")
+
+
 def passing_result() -> Data:
-    """A valid changetwin result where nothing changed: every check passes, every rule PASSes."""
+    """A valid changetwin result where nothing changed: every check passes, every rule PASSes.
+
+    The Phase 2 sections are consistent with that: full dependency coverage (copied from the FAIL
+    example, where every check passes), a rollback that restores every rule, and no impact.
+    """
     data = result_data()
-    for entry in data["rules"]:
+    full_coverage = [entry["dependency_coverage"] for entry in fail_example()["rules"]]
+    for entry, coverage in zip(data["rules"], full_coverage, strict=True):
         ok = entry["expect"] == "ALLOW"
         entry["verdict"] = "PASS"
         entry["reason"] = "C1-C3 passed; Batfish verdict PASS"
@@ -100,17 +109,36 @@ def passing_result() -> Data:
         entry["batfish"]["old_ok"] = ok
         entry["batfish"]["new_ok"] = ok
         entry["batfish"]["dispositions"] = ["DELIVERED_TO_SUBNET"] if ok else ["DENIED_IN"]
+        entry["dependency_coverage"] = coverage
+    data["rollback"] = {
+        "status": "restores_all",
+        "rules": [
+            {"rule": entry["rule"], "verdict": "PASS", "reason": "rollback keeps the rule"}
+            for entry in data["rules"]
+        ],
+    }
+    data["unintended_impact"] = {
+        "status": "complete",
+        "status_reason": None,
+        "flows_found": 0,
+        "flows": [],
+        "groups": [],
+    }
     return data
 
 
 def failing_result() -> Data:
-    """A valid changetwin result where R1 (DENY) now lets traffic through: FAIL, ranked High."""
+    """A valid changetwin result where R1 (DENY) now lets traffic through: FAIL, ranked High.
+
+    Its ``root_cause`` (required on a changetwin FAIL, ADR 0012) is the FAIL example's.
+    """
     data = passing_result()
     entry = data["rules"][0]
     entry["verdict"] = "FAIL"
     entry["reason"] = "Batfish verdict FAIL: traffic now delivered"
     entry["batfish"].update(new_ok=True, dispositions=["DELIVERED_TO_SUBNET"], diff_flows=1)
     entry["priority"] = "High"
+    entry["root_cause"] = fail_example()["rules"][0]["root_cause"]
     return data
 
 
@@ -474,11 +502,17 @@ def _top(**changes: Any) -> Mutation:
 
 
 def _baseline(workflow: str) -> Mutation:
+    """Turn a changetwin result into a baseline one: no gate checks and no Phase 2 sections."""
+
     def apply(data: Data) -> None:
         data["workflow"] = workflow
+        for key in ("rollback", "unintended_impact", "lint"):
+            data[key] = None
         for entry in data["rules"]:
             entry["checks"] = {"C1": "skipped", "C2": "skipped", "C3": "skipped"}
             entry["priority"] = None
+            entry["root_cause"] = None
+            entry["dependency_coverage"] = None
 
     return apply
 
@@ -1162,6 +1196,7 @@ def rule_results(draw: st.DrawFn, rule_id: str, workflow: Workflow) -> Data:
     missing_links: list[Data] = []
     related: list[Data] = []
     priority = None
+    root_cause = None
     if workflow == Workflow.CHANGETWIN:
         if draw(st.booleans()):
             verdict = Verdict.UNKNOWN
@@ -1188,6 +1223,7 @@ def rule_results(draw: st.DrawFn, rule_id: str, workflow: Workflow) -> Data:
             dispositions.discard(Disposition.INSUFFICIENT_INFO)
             if verdict == Verdict.FAIL:
                 priority = draw(st.none() | st.sampled_from(Priority))
+                root_cause = fail_example()["rules"][0]["root_cause"]
     else:
         statuses = [CheckStatus.SKIPPED] * 3
         verdict = batfish
@@ -1216,6 +1252,7 @@ def rule_results(draw: st.DrawFn, rule_id: str, workflow: Workflow) -> Data:
             "trace_hops": draw(st.integers(0, 20)),
         },
         "priority": priority,
+        "root_cause": root_cause,
     }
 
 
