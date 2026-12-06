@@ -21,11 +21,13 @@ Decisions written down before any real label exists:
 
 - **Macro-F1** always averages all three classes. A class with no true and no predicted row in a
   fold scores 0 (scikit-learn ``labels=[High, Medium, Low]``, ``zero_division=0``). This is the
-  conservative choice: a fold cannot look better by missing a class.
+  conservative choice: a fold cannot look better by missing a class. It lives in
+  :mod:`ml.metrics` and is re-exported here.
 - **Baseline cut-offs** are searched over every pair ``low <= high`` taken from the training scores
   (plus one value above the largest, so a class may be empty); the pair with the best training
   macro-F1 wins, and ties go to the smallest ``(low, high)``. Predict High if score >= high,
-  Medium if score >= low, else Low.
+  Medium if score >= low, else Low. The baseline lives in :mod:`ml.baseline` (Phase 2 task 6) and
+  is re-exported here.
 - **The margin** is reported three ways: per fold, as the mean over folds, and pooled over every
   held-out prediction. Which one is the Objective 4 target is left to the owner and reviewers.
 """
@@ -38,7 +40,6 @@ import hmac
 import json
 import logging
 import re
-from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -49,8 +50,35 @@ from sklearn.ensemble import RandomForestClassifier
 
 from changetwin.errors import LeakageError, ModelIntegrityError, TrainingError
 from changetwin.schema import Priority
-from ml.rows import FEATURE_NAMES, LEVELS, FeatureRow
+from ml.baseline import BaselineCutoffs, baseline_score, fit_baseline
+from ml.metrics import macro_f1
+from ml.rows import FEATURE_NAMES, FeatureRow
 from ml.synthetic import generate_rows
+
+__all__ = [
+    "MODEL_PARAMS",
+    "BaselineCutoffs",
+    "DryRunOutput",
+    "Evaluation",
+    "Fold",
+    "FoldResult",
+    "baseline_score",
+    "check_no_leak",
+    "dry_run",
+    "evaluate",
+    "fit_baseline",
+    "fit_model",
+    "leave_one_topology_out",
+    "load_model",
+    "macro_f1",
+    "main",
+    "make_model",
+    "predict",
+    "recorded_sha256",
+    "save_model",
+    "sha256_file",
+    "sha256_sidecar",
+]
 
 LOGGER: Final = logging.getLogger(__name__)
 
@@ -73,134 +101,6 @@ METRIC_DIGITS: Final = 4
 
 ModelFactory = Callable[[], RandomForestClassifier]
 """Something that returns a new, untrained classifier (a test can pass a spy)."""
-
-
-# ---------------------------------------------------------------- metrics
-
-
-def _f1(true_positive: int, false_positive: int, false_negative: int) -> float:
-    """F1 of one class, with 0 for every undefined ratio (``zero_division=0``)."""
-    predicted = true_positive + false_positive
-    actual = true_positive + false_negative
-    precision = true_positive / predicted if predicted else 0.0
-    recall = true_positive / actual if actual else 0.0
-    total = precision + recall
-    return 2 * precision * recall / total if total else 0.0
-
-
-def macro_f1(
-    y_true: Sequence[Priority],
-    y_pred: Sequence[Priority],
-    labels: Sequence[Priority] = LEVELS,
-) -> float:
-    """Return macro-F1: the plain mean of the per-class F1 scores over ``labels``.
-
-    Args:
-        y_true: The true classes.
-        y_pred: The predicted classes, in the same order.
-        labels: The classes that count; by default all three, even if a class is absent.
-
-    Returns:
-        A value from 0 to 1.
-
-    Raises:
-        TrainingError: If the two lists differ in length, are empty, or ``labels`` is empty.
-    """
-    if len(y_true) != len(y_pred):
-        msg = f"macro_f1: {len(y_true)} true values but {len(y_pred)} predictions"
-        raise TrainingError(msg)
-    if not y_true or not labels:
-        msg = "macro_f1: nothing to score"
-        raise TrainingError(msg)
-    pairs = Counter(zip(y_true, y_pred, strict=True))
-    true_counts = Counter(y_true)
-    pred_counts = Counter(y_pred)
-    scores = [
-        _f1(
-            pairs[(label, label)],
-            pred_counts[label] - pairs[(label, label)],
-            true_counts[label] - pairs[(label, label)],
-        )
-        for label in labels
-    ]
-    return sum(scores) / len(scores)
-
-
-# ---------------------------------------------------------------- baseline
-
-
-def baseline_score(row: FeatureRow) -> float:
-    """Return the baseline score ``rule_priority`` x ``affected_flows`` (PROJECT_SPEC section 8).
-
-    Args:
-        row: A feature row.
-
-    Returns:
-        The score.
-    """
-    return row.feature("rule_priority") * row.feature("affected_flows")
-
-
-@dataclass(frozen=True, slots=True)
-class BaselineCutoffs:
-    """The two baseline cut-offs: High if score >= ``high``, Medium if score >= ``low``, else Low.
-
-    Attributes:
-        low: Lower cut-off.
-        high: Upper cut-off, at least ``low``.
-    """
-
-    low: float
-    high: float
-
-    def predict(self, rows: Sequence[FeatureRow]) -> list[Priority]:
-        """Classify rows by their baseline score.
-
-        Args:
-            rows: Rows to classify.
-
-        Returns:
-            One class per row.
-        """
-        result = []
-        for row in rows:
-            score = baseline_score(row)
-            if score >= self.high:
-                result.append(Priority.HIGH)
-            elif score >= self.low:
-                result.append(Priority.MEDIUM)
-            else:
-                result.append(Priority.LOW)
-        return result
-
-
-def fit_baseline(train_rows: Sequence[FeatureRow]) -> BaselineCutoffs:
-    """Fit the baseline cut-offs on training rows only (see the module docstring for the search).
-
-    Args:
-        train_rows: The training rows of one fold. Held-out rows must never be passed here.
-
-    Returns:
-        The cut-offs with the best training macro-F1.
-
-    Raises:
-        TrainingError: If there are no training rows.
-    """
-    if not train_rows:
-        msg = "fit_baseline: no training rows"
-        raise TrainingError(msg)
-    truth = [row.label for row in train_rows]
-    scores = sorted({baseline_score(row) for row in train_rows})
-    candidates = [*scores, scores[-1] + 1.0]
-    best_score = -1.0
-    best = BaselineCutoffs(candidates[0], candidates[0])
-    for i, low in enumerate(candidates):
-        for high in candidates[i:]:
-            cutoffs = BaselineCutoffs(low, high)
-            score = macro_f1(truth, cutoffs.predict(train_rows))
-            if score > best_score:
-                best_score, best = score, cutoffs
-    return best
 
 
 # ---------------------------------------------------------------- folds

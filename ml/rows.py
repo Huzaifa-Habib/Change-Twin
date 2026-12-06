@@ -1,6 +1,8 @@
 """The feature row: eight features (``ml/features.md``), a topology and a severity class.
 
-The feature names and their order are fixed by PROJECT_SPEC section 8. A row knows its topology so
+The feature names and their order are fixed by PROJECT_SPEC section 8. They are defined once, in
+:data:`changetwin.features.FEATURE_NAMES`, and re-exported here, so the run-time feature vector and
+the training columns cannot drift apart. A row knows its topology so
 that leave-one-topology-out folds can be built; the topology is never a feature.
 
 Example:
@@ -18,19 +20,10 @@ from dataclasses import dataclass
 from typing import Final
 
 from changetwin.errors import FeatureRowError
+from changetwin.features import FEATURE_NAMES
 from changetwin.schema import Priority
 
-FEATURE_NAMES: Final[tuple[str, ...]] = (
-    "rule_priority",
-    "protected_hit",
-    "affected_flows",
-    "affected_subnets",
-    "change_acl",
-    "trace_length",
-    "coverage_ratio",
-    "unknown_rules",
-)
-"""The eight features of PROJECT_SPEC section 8, in the column order used for training."""
+__all__ = ["FEATURE_NAMES", "LEVELS", "TOPOLOGY_PATTERN", "FeatureRow"]
 
 LEVELS: Final[tuple[Priority, ...]] = (Priority.HIGH, Priority.MEDIUM, Priority.LOW)
 """The three severity classes. All three always count in macro-F1, even if a fold lacks one."""
