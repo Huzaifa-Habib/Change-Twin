@@ -1135,6 +1135,7 @@ ENGINE_MODULES = frozenset(
         "golden",
         "inventory",
         "ios_blocks",
+        "masking",
         "pipeline",
         "ranking",
         "root_cause",
