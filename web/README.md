@@ -2,10 +2,23 @@
 
 **Purpose.** The local user interface: choose a case or upload configs, run the check, read the report.
 
-**Status (Phase 1).** A report-page mock-up (Phase 1, task 8). The page loads the bundled example
-`public/examples/result.json`, checks it at runtime, and renders it. Choosing a case, uploading configs and
-running the check are Phase 2 and Phase 3 work. The example illustrates the format; it is not the output of a
-real run.
+**Status (Phase 2, task 7).** The app loads stored results through the read-only API (`api/`): it lists the
+cases, lets the user choose one, and shows its report. Each step has a loading notice and an error state with
+"Try again". The API serves mock data for now (the example result); a notice says so. Uploading configs and
+running the check are Phase 3 work.
+
+## API client and result browser
+
+| File                | Public names                                                      | What it does                                                                                                                      |
+| ------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `api/client.ts`     | `createApiClient`, `ApiClient`, `ApiError`, `getJson`, `isCaseId` | Typed calls to `/api/results` and `/api/results/{id}`: time limit, size limit, list checked with the readers, safe error messages |
+| `ResultBrowser.tsx` | `ResultBrowser`                                                   | Loads the case list, a labelled case picker, and the `ReportLoader` for the chosen case                                           |
+| `App.tsx`           | `App`                                                             | The page; takes an `ApiClient` so tests pass a fake one                                                                           |
+
+The app calls the API on its own origin under `/api`. `npm run dev` forwards `/api` to the API on
+`127.0.0.1:8000` (`vite.config.ts`), and nginx will do the same in Phase 3, so the strict CSP `default-src 'self'`
+allows the calls. A bad case id is never sent. API error messages are shortened and shown as plain text; any
+other error shows fixed text, never its own message.
 
 ## Report page (`src/report/`)
 
