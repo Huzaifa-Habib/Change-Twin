@@ -264,6 +264,30 @@ UNDEFINED_ACL_EDIT = Edit(
 )
 """Applies an ACL that is never defined on core's interface towards dc (R1 and R4 path)."""
 
+GUEST_IN_R2_WWW = " 20 permit tcp 10.1.10.0 0.0.0.255 any eq www"
+"""The R2 http permit in ``GUEST_IN`` on edge (T1)."""
+
+DENY_WWW = " 15 deny tcp 10.1.10.0 0.0.0.255 any eq www"
+"""An ACL change that breaks ALLOW rule R2 (guest http to the internet)."""
+
+CORE_PAYROLL_ROUTE = "ip route 10.1.200.0 255.255.255.0 10.1.255.6"
+"""Core's static route to the payroll subnet via dc (T1; on the R1 and R4 paths)."""
+
+CORE_PAYROLL_NULL = "ip route 10.1.200.0 255.255.255.0 Null0"
+"""A route change that breaks ALLOW rule R4 (staff to payroll)."""
+
+PRINTER_IN_PERMIT = " 20 permit ip 10.1.30.0 0.0.0.255 any"
+"""The last entry of ``PRINTER_IN`` on edge (T1)."""
+
+PRINTER_DNS_DENY = " 15 deny udp 10.1.30.0 0.0.0.255 10.1.201.0 0.0.0.255 eq domain"
+"""Blocks printer-to-DNS traffic, which no rule R1 to R6 names (ADR 0007's side-effect example)."""
+
+SHADOWED_PERMIT = " 15 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443"
+"""A permit placed below ``GUEST_IN`` line 10, which already denies all of its packets."""
+
+SHADOWING_DENY = " 5 deny ip 10.1.10.0 0.0.0.255 any"
+"""A deny placed above every ``GUEST_IN`` entry; it matches every packet the later lines match."""
+
 FIXTURES: tuple[FixtureSpec, ...] = (
     FixtureSpec(
         "permit",
@@ -286,8 +310,39 @@ FIXTURES: tuple[FixtureSpec, ...] = (
         "T1 with the demo permit written with a log cookie (`log GUESTTAG`).",
         (_permit_edit("log", "GUESTTAG"),),
     ),
+    # ---- Phase 2 task 4 (experiments 8 to 10, and the batfish_client integration tests)
+    FixtureSpec(
+        "deny_www",
+        "T1 with a deny for guest http above the R2 permit in GUEST_IN (an ACL FAIL of ALLOW R2).",
+        (Edit("edge.cfg", "insert_before", GUEST_IN_R2_WWW, (DENY_WWW,)),),
+    ),
+    FixtureSpec(
+        "route_null",
+        "T1 with core's payroll route sent to Null0 (a route FAIL of ALLOW R4).",
+        (Edit("core.cfg", "replace", CORE_PAYROLL_ROUTE, (CORE_PAYROLL_NULL,)),),
+    ),
+    FixtureSpec(
+        "route_removed",
+        "T1 with core's payroll route removed (a route FAIL of ALLOW R4).",
+        (Edit("core.cfg", "replace", CORE_PAYROLL_ROUTE, ()),),
+    ),
+    FixtureSpec(
+        "printer_dns_deny",
+        "T1 with a printer-to-DNS deny in PRINTER_IN (a side effect outside R1 to R6, ADR 0007).",
+        (Edit("edge.cfg", "insert_before", PRINTER_IN_PERMIT, (PRINTER_DNS_DENY,)),),
+    ),
+    FixtureSpec(
+        "shadowed_line",
+        "T1 with a guest-to-payroll permit added below the deny that covers it (ADR 0013 item 9).",
+        (Edit("edge.cfg", "insert_after", GUEST_IN_FIRST_LINE, (SHADOWED_PERMIT,)),),
+    ),
+    FixtureSpec(
+        "shadowing_line",
+        "T1 with a guest deny-any added above every GUEST_IN entry (ADR 0013 item 9).",
+        (Edit("edge.cfg", "insert_before", GUEST_IN_FIRST_LINE, (SHADOWING_DENY,)),),
+    ),
 )
-"""Fixtures shared by experiments 3 to 7. Experiments 1 and 2 add their own."""
+"""Fixtures shared by experiments 3 to 10. Experiments 1 and 2 add their own."""
 
 
 @dataclass(frozen=True)

@@ -1378,3 +1378,335 @@ R6: `LOOP` against the same).
    `differentialReachability`: R1 shows 0 changed flows in case 1 and 2 although its disposition changed.
 5. Regenerating case 1 (`tests/integration/test_evidence.py`) gives the same evidence apart from the run time
    and each answer's `question.instance.instanceName` (`__<question>_<uuid>`), which differs on every run.
+
+## Phase 2 experiments (task 4, 5 and 6 Dec 2026)
+
+Three experiments that measure what the Phase 2 engine (ADRs 0006, 0007 and ADR 0013 item 9) relies on, run
+before `changetwin/batfish_client.py` was written. Image
+`batfish/allinone@sha256:a399e6dbb7cc91c020d0cd1dd0b04cb4e7fdb948643fd477b1fd95cfe67e159b` (the compose pin;
+`docker inspect` of the running container `m2-evidence-batfish-1` gave that image id), service
+`2026.12.02.3951`, pybatfish `2026.09.17.3748`; each script prints both versions on its second line. The
+scripts are `tools/experiments/exp8_root_cause.py`, `exp9_impact.py` and `exp10_filter_lines.py`; their pure
+parts are tested in `tests/unit/test_experiments_phase2.py`.
+
+New fixtures, each T1 plus one declared edit (`tools/experiments/common.py`, checked by
+`tests/unit/test_experiments.py::test_committed_fixtures_equal_t1_plus_declared_edits`), in
+`tests/integration/fixtures/experiments/`:
+
+| Fixture | Edit | Breaks |
+|---|---|---|
+| `deny_www` | ` 15 deny tcp 10.1.10.0 0.0.0.255 any eq www` above `20 permit ... eq www` in `GUEST_IN` (edge) | R2 (ALLOW), by an ACL line |
+| `route_null` | core `ip route 10.1.200.0 255.255.255.0 10.1.255.6` changed to `... Null0` | R4 (ALLOW), by a route |
+| `route_removed` | the same core route removed | R4 (ALLOW), by a route |
+| `printer_dns_deny` | ` 15 deny udp 10.1.30.0 0.0.0.255 10.1.201.0 0.0.0.255 eq domain` in `PRINTER_IN` (edge) | no rule (a side effect) |
+| `shadowed_line` | ` 15 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443` below `GUEST_IN` line 10 | no rule (lint) |
+| `shadowing_line` | ` 5 deny ip 10.1.10.0 0.0.0.255 any` above every `GUEST_IN` entry | R2 (lint fixture) |
+
+The existing `permit` fixture (the demo permit at the top of `GUEST_IN`) is the R1 ACL FAIL fixture.
+
+Each output block below is the script's output exactly as printed, nothing edited. Each script was run twice
+(5 Dec, then 6 Dec on the final code); the outputs of experiments 8 and 10 were identical apart from the
+random network name, and so were the rows of experiment 9 (only its timings differ, see below). The blocks
+are the 6 Dec runs.
+
+### Experiment 8: which output names the responsible line? (`exp8_root_cause.py`, ADR 0006)
+
+**Method.** T1 is the old snapshot. For `permit` (R1), `deny_www` (R2), `route_null` and `route_removed` (R4)
+the script runs `reachability` for the rule with `actions=SUCCESS` and `FAILURE` on both snapshots and prints
+every trace hop by hop (a `Filter` step as `ACTION(filter type)`, a `Routing` step as `ACTION[routes]`). For
+every `Filter` step on the new snapshot it runs `testFilters` on that node and filter with the row's flow on
+both snapshots, printing `Action`, `Line_Content` and the raw `Trace` column. For the route fixtures it runs
+`routes(nodes=..., network=...)` at the first node where the old and new routing steps differ, for the prefix
+the old trace used there.
+
+**Output** (`uv run --group integration python -m tools.experiments.exp8_root_cause`, exit code 0):
+
+```
+network: changetwin-experiments-4d78706d04af
+versions: {'Batfish': '2026.12.02.3951', 'pybatfish': '2026.09.17.3748'}
+=== permit (R1, DENY)
+  exp8-t1 SUCCESS rows=0
+  exp8-t1 FAILURE rows=1
+    flow=edge[GigabitEthernet0/1] 10.1.10.0:49152->10.1.200.10:443 TCP TraceCount=1
+    disposition=DENIED_IN
+      edge: RECEIVED DENIED(GUEST_IN INGRESS_FILTER)
+  exp8-permit SUCCESS rows=1
+    flow=edge[GigabitEthernet0/1] 10.1.10.0:49152->10.1.200.10:443 TCP TraceCount=1
+    disposition=DELIVERED_TO_SUBNET
+      edge: RECEIVED PERMITTED(GUEST_IN INGRESS_FILTER) FORWARDED[static 10.1.200.0/24 via ip 10.1.255.2] TRANSMITTED
+      core: RECEIVED FORWARDED[static 10.1.200.0/24 via ip 10.1.255.6] TRANSMITTED
+      dc: RECEIVED FORWARDED[connected 10.1.200.0/24 via interface GigabitEthernet0/1] TRANSMITTED DELIVERED_TO_SUBNET
+  exp8-permit FAILURE rows=0
+  filter step on exp8-permit SUCCESS: edge PERMITTED GUEST_IN
+    testFilters exp8-t1 edge/GUEST_IN columns: ['Node', 'Filter_Name', 'Flow', 'Action', 'Line_Content', 'Trace']
+    testFilters exp8-t1 Action=DENY Line_Content='10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255'
+    testFilters exp8-t1 Trace=[{"traceElement": {"fragments": [{"class": "org.batfish.datamodel.TraceElement$TextFragment", "text": "Matched line "}, {"class": "org.batfish.datamodel.TraceElement$LinkFragment", "text": "10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255", "vendorStructureId": {"filename": "configs/edge.cfg", "structureName": "GUEST_IN: 10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255", "structureType": "extended ipv4 access-list line"}}]}}]
+    testFilters exp8-permit edge/GUEST_IN columns: ['Node', 'Filter_Name', 'Flow', 'Action', 'Line_Content', 'Trace']
+    testFilters exp8-permit Action=PERMIT Line_Content='5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443'
+    testFilters exp8-permit Trace=[{"traceElement": {"fragments": [{"class": "org.batfish.datamodel.TraceElement$TextFragment", "text": "Matched line "}, {"class": "org.batfish.datamodel.TraceElement$LinkFragment", "text": "5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443", "vendorStructureId": {"filename": "configs/edge.cfg", "structureName": "GUEST_IN: 5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443", "structureType": "extended ipv4 access-list line"}}]}}]
+  routing parts at: None
+=== deny_www (R2, ALLOW)
+  exp8-t1 SUCCESS rows=1
+    flow=edge[GigabitEthernet0/1] 10.1.10.0:49152->198.51.100.10:80 TCP TraceCount=1
+    disposition=EXITS_NETWORK
+      edge: RECEIVED PERMITTED(GUEST_IN INGRESS_FILTER) FORWARDED[static 0.0.0.0/0 via ip 203.0.113.2] TRANSMITTED EXITS_NETWORK
+  exp8-t1 FAILURE rows=0
+  exp8-deny-www SUCCESS rows=1
+    flow=edge[GigabitEthernet0/1] 10.1.10.0:49152->198.51.100.10:443 TCP TraceCount=1
+    disposition=EXITS_NETWORK
+      edge: RECEIVED PERMITTED(GUEST_IN INGRESS_FILTER) FORWARDED[static 0.0.0.0/0 via ip 203.0.113.2] TRANSMITTED EXITS_NETWORK
+  exp8-deny-www FAILURE rows=1
+    flow=edge[GigabitEthernet0/1] 10.1.10.0:49152->198.51.100.10:80 TCP TraceCount=1
+    disposition=DENIED_IN
+      edge: RECEIVED DENIED(GUEST_IN INGRESS_FILTER)
+  filter step on exp8-deny-www SUCCESS: edge PERMITTED GUEST_IN
+    testFilters exp8-t1 edge/GUEST_IN columns: ['Node', 'Filter_Name', 'Flow', 'Action', 'Line_Content', 'Trace']
+    testFilters exp8-t1 Action=PERMIT Line_Content='30 permit tcp 10.1.10.0 0.0.0.255 any eq 443'
+    testFilters exp8-t1 Trace=[{"traceElement": {"fragments": [{"class": "org.batfish.datamodel.TraceElement$TextFragment", "text": "Matched line "}, {"class": "org.batfish.datamodel.TraceElement$LinkFragment", "text": "30 permit tcp 10.1.10.0 0.0.0.255 any eq 443", "vendorStructureId": {"filename": "configs/edge.cfg", "structureName": "GUEST_IN: 30 permit tcp 10.1.10.0 0.0.0.255 any eq 443", "structureType": "extended ipv4 access-list line"}}]}}]
+    testFilters exp8-deny-www edge/GUEST_IN columns: ['Node', 'Filter_Name', 'Flow', 'Action', 'Line_Content', 'Trace']
+    testFilters exp8-deny-www Action=PERMIT Line_Content='30 permit tcp 10.1.10.0 0.0.0.255 any eq 443'
+    testFilters exp8-deny-www Trace=[{"traceElement": {"fragments": [{"class": "org.batfish.datamodel.TraceElement$TextFragment", "text": "Matched line "}, {"class": "org.batfish.datamodel.TraceElement$LinkFragment", "text": "30 permit tcp 10.1.10.0 0.0.0.255 any eq 443", "vendorStructureId": {"filename": "configs/edge.cfg", "structureName": "GUEST_IN: 30 permit tcp 10.1.10.0 0.0.0.255 any eq 443", "structureType": "extended ipv4 access-list line"}}]}}]
+  filter step on exp8-deny-www FAILURE: edge DENIED GUEST_IN
+    testFilters exp8-t1 edge/GUEST_IN columns: ['Node', 'Filter_Name', 'Flow', 'Action', 'Line_Content', 'Trace']
+    testFilters exp8-t1 Action=PERMIT Line_Content='20 permit tcp 10.1.10.0 0.0.0.255 any eq www'
+    testFilters exp8-t1 Trace=[{"traceElement": {"fragments": [{"class": "org.batfish.datamodel.TraceElement$TextFragment", "text": "Matched line "}, {"class": "org.batfish.datamodel.TraceElement$LinkFragment", "text": "20 permit tcp 10.1.10.0 0.0.0.255 any eq www", "vendorStructureId": {"filename": "configs/edge.cfg", "structureName": "GUEST_IN: 20 permit tcp 10.1.10.0 0.0.0.255 any eq www", "structureType": "extended ipv4 access-list line"}}]}}]
+    testFilters exp8-deny-www edge/GUEST_IN columns: ['Node', 'Filter_Name', 'Flow', 'Action', 'Line_Content', 'Trace']
+    testFilters exp8-deny-www Action=DENY Line_Content='15 deny tcp 10.1.10.0 0.0.0.255 any eq www'
+    testFilters exp8-deny-www Trace=[{"traceElement": {"fragments": [{"class": "org.batfish.datamodel.TraceElement$TextFragment", "text": "Matched line "}, {"class": "org.batfish.datamodel.TraceElement$LinkFragment", "text": "15 deny tcp 10.1.10.0 0.0.0.255 any eq www", "vendorStructureId": {"filename": "configs/edge.cfg", "structureName": "GUEST_IN: 15 deny tcp 10.1.10.0 0.0.0.255 any eq www", "structureType": "extended ipv4 access-list line"}}]}}]
+  routing parts at: None
+=== route_null (R4, ALLOW)
+  exp8-t1 SUCCESS rows=1
+    flow=acc[GigabitEthernet0/1] 10.1.20.0:49152->10.1.200.10:443 TCP TraceCount=1
+    disposition=DELIVERED_TO_SUBNET
+      acc: RECEIVED FORWARDED[static 0.0.0.0/0 via ip 10.1.255.9] TRANSMITTED
+      core: RECEIVED FORWARDED[static 10.1.200.0/24 via ip 10.1.255.6] TRANSMITTED
+      dc: RECEIVED FORWARDED[connected 10.1.200.0/24 via interface GigabitEthernet0/1] TRANSMITTED DELIVERED_TO_SUBNET
+  exp8-t1 FAILURE rows=0
+  exp8-route-null SUCCESS rows=0
+  exp8-route-null FAILURE rows=1
+    flow=acc[GigabitEthernet0/1] 10.1.20.0:49152->10.1.200.10:443 TCP TraceCount=1
+    disposition=NULL_ROUTED
+      acc: RECEIVED FORWARDED[static 0.0.0.0/0 via ip 10.1.255.9] TRANSMITTED
+      core: RECEIVED NULL_ROUTED[static 10.1.200.0/24 via discard]
+  routing parts at: RouteStep(node='core', action='FORWARDED', routes=(('static', '10.1.200.0/24', 'ip 10.1.255.6'),))
+    routes exp8-t1 node=core network=10.1.200.0/24 columns: ['Node', 'VRF', 'Network', 'Next_Hop', 'Protocol', 'Metric', 'Admin_Distance', 'Tag']
+    routes exp8-t1 rows=1
+    routes exp8-t1 {'id': 'node-core', 'name': 'core'} 10.1.200.0/24 static Next_Hop={"type": "ip", "ip": "10.1.255.6"} Next_Hop_IP=None
+    routes exp8-route-null node=core network=10.1.200.0/24 columns: ['Node', 'VRF', 'Network', 'Next_Hop', 'Protocol', 'Metric', 'Admin_Distance', 'Tag']
+    routes exp8-route-null rows=1
+    routes exp8-route-null {'id': 'node-core', 'name': 'core'} 10.1.200.0/24 static Next_Hop={"type": "discard"} Next_Hop_IP=None
+=== route_removed (R4, ALLOW)
+  exp8-t1 SUCCESS rows=1
+    flow=acc[GigabitEthernet0/1] 10.1.20.0:49152->10.1.200.10:443 TCP TraceCount=1
+    disposition=DELIVERED_TO_SUBNET
+      acc: RECEIVED FORWARDED[static 0.0.0.0/0 via ip 10.1.255.9] TRANSMITTED
+      core: RECEIVED FORWARDED[static 10.1.200.0/24 via ip 10.1.255.6] TRANSMITTED
+      dc: RECEIVED FORWARDED[connected 10.1.200.0/24 via interface GigabitEthernet0/1] TRANSMITTED DELIVERED_TO_SUBNET
+  exp8-t1 FAILURE rows=0
+  exp8-route-removed SUCCESS rows=0
+  exp8-route-removed FAILURE rows=1
+    flow=acc[GigabitEthernet0/1] 10.1.20.0:49152->10.1.200.10:443 TCP TraceCount=1
+    disposition=LOOP
+      acc: RECEIVED FORWARDED[static 0.0.0.0/0 via ip 10.1.255.9] TRANSMITTED
+      core: RECEIVED FORWARDED[static 0.0.0.0/0 via ip 10.1.255.1] TRANSMITTED
+      edge: RECEIVED FORWARDED[static 10.1.200.0/24 via ip 10.1.255.2] TRANSMITTED
+      core: RECEIVED LOOP
+  routing parts at: RouteStep(node='core', action='FORWARDED', routes=(('static', '10.1.200.0/24', 'ip 10.1.255.6'),))
+    routes exp8-t1 node=core network=10.1.200.0/24 columns: ['Node', 'VRF', 'Network', 'Next_Hop', 'Protocol', 'Metric', 'Admin_Distance', 'Tag']
+    routes exp8-t1 rows=1
+    routes exp8-t1 {'id': 'node-core', 'name': 'core'} 10.1.200.0/24 static Next_Hop={"type": "ip", "ip": "10.1.255.6"} Next_Hop_IP=None
+    routes exp8-route-removed node=core network=10.1.200.0/24 columns: ['Node', 'VRF', 'Network', 'Next_Hop', 'Protocol', 'Metric', 'Admin_Distance', 'Tag']
+    routes exp8-route-removed rows=0
+```
+
+**Conclusions.**
+1. **ACL FAIL: the trace names the ACL, `testFilters` names the line.** A trace's `Filter` step gives the node,
+   the ACL (`GUEST_IN`), its direction (`INGRESS_FILTER`) and the action, but no line. `testFilters` with the
+   trace's flow gives `Line_Content`: `5 permit tcp ... eq 443` for `permit` (R1), `15 deny tcp ... eq www`
+   for `deny_www` (R2). On the old snapshot the same flow matches `10 deny ...` and `20 permit ... eq www`, so
+   the old and new matching lines are both available.
+2. **`testFilters` gives the file and the line text, not a line number.** Its `Trace` column holds a
+   `vendorStructureId` with `filename` (`configs/edge.cfg`) and `structureName`
+   (`GUEST_IN: <line text>`), but no line number. The responsible line must be mapped to a file line by M1's
+   block parser (task 1) from the ACL name and the line text.
+3. **Route FAIL: the trace's `Routing` step shows the route.** On `route_null` the new trace ends at core with
+   `NULL_ROUTED[static 10.1.200.0/24 via discard]`; on `route_removed` core forwards on
+   `static 0.0.0.0/0 via ip 10.1.255.1` and the flow ends in `LOOP` (core, edge, core). The old trace shows the
+   route that was used (`static 10.1.200.0/24 via ip 10.1.255.6` at core). The `routes` question confirms it:
+   columns `Node, VRF, Network, Next_Hop, Protocol, Metric, Admin_Distance, Tag`; `Next_Hop` is
+   `{"type": "ip", "ip": "10.1.255.6"}` in T1, `{"type": "discard"}` with `Null0`, and **no row** when the
+   route was removed. Like `testFilters`, neither gives a config line number; the route is found by
+   comparing the old and new routing steps at the first node where they differ, then mapped to a line by M1.
+4. A changed ALLOW rule can have rows in both action sets: on `deny_www`, R2 still has a SUCCESS row (https,
+   line 30) and a new FAILURE row (http, denied by line 15). Root cause must use the FAILURE row's flow.
+
+### Experiment 9: the bounded impact query (`exp9_impact.py`, ADR 0007)
+
+**Method.** The ADR 0007 bound built from `networks/T1/inventory.json`: `joint` (one question: start at every
+zone interface, sources and destinations limited to the zone subnets) and `per_zone` (one question per source
+zone: start at that zone's interface, that zone's subnet as source, every zone subnet as destination; rows
+pooled). Each change against T1, and T3 against itself for the largest lab network; each question 3 times,
+timed on the client around `answer()` (best and worst). Rows are described (zones, direction, dispositions),
+sorted in ADR 0007's order and cut at 50. Last, the time limit: the `joint` question on `route_removed` sent
+with `answer(background=True)`, polled with `Session.get_work_status` (key `workstatus`) until the work ends or
+a deadline passes, then fetched with `Session.get_answer`; deadlines 0 s and 60 s.
+
+**Output** (`uv run --group integration python -m tools.experiments.exp9_impact`, exit code 0):
+
+```
+network: changetwin-experiments-6a51845d482c
+versions: {'Batfish': '2026.12.02.3951', 'pybatfish': '2026.09.17.3748'}
+joint bound: start=@enter(edge[GigabitEthernet0/1]),@enter(edge[GigabitEthernet0/3]),@enter(edge[GigabitEthernet0/4]),@enter(dc[GigabitEthernet0/1]),@enter(dc[GigabitEthernet0/2]),@enter(acc[GigabitEthernet0/1]),@enter(mgmt[GigabitEthernet0/1]) src=10.1.10.0/24,10.1.30.0/24,203.0.113.0/30,10.1.200.0/24,10.1.201.0/24,10.1.20.0/24,10.1.99.0/24 dst=10.1.10.0/24,10.1.30.0/24,203.0.113.0/30,10.1.200.0/24,10.1.201.0/24,10.1.20.0/24,10.1.99.0/24
+t1 joint: rows=0 kept=0
+t1 per_zone: rows=0 kept=0
+permit joint: rows=1 kept=1
+  guest->payroll newly_allowed start=edge[GigabitEthernet0/1] 10.1.10.0->10.1.200.10 TCP/443 new=['DELIVERED_TO_SUBNET'] old=['DENIED_IN']
+permit per_zone: rows=1 kept=1
+  guest->payroll newly_allowed start=edge[GigabitEthernet0/1] 10.1.10.0->10.1.200.10 TCP/443 new=['DELIVERED_TO_SUBNET'] old=['DENIED_IN']
+deny_www joint: rows=1 kept=1
+  guest->internet newly_blocked start=edge[GigabitEthernet0/1] 10.1.10.0->203.0.113.0 TCP/80 new=['DENIED_IN'] old=['EXITS_NETWORK']
+deny_www per_zone: rows=1 kept=1
+  guest->internet newly_blocked start=edge[GigabitEthernet0/1] 10.1.10.0->203.0.113.0 TCP/80 new=['DENIED_IN'] old=['EXITS_NETWORK']
+printer_dns_deny joint: rows=1 kept=1
+  printer->dns newly_blocked start=edge[GigabitEthernet0/3] 10.1.30.0->10.1.201.0 UDP/53 new=['DENIED_IN'] old=['EXITS_NETWORK']
+printer_dns_deny per_zone: rows=1 kept=1
+  printer->dns newly_blocked start=edge[GigabitEthernet0/3] 10.1.30.0->10.1.201.0 UDP/53 new=['DENIED_IN'] old=['EXITS_NETWORK']
+route_null joint: rows=4 kept=4
+  guest->payroll newly_blocked start=acc[GigabitEthernet0/1] 10.1.10.0->10.1.200.0 ICMP/None new=['NULL_ROUTED'] old=['EXITS_NETWORK']
+  guest->payroll newly_blocked start=edge[GigabitEthernet0/4] 10.1.10.0->10.1.200.0 ICMP/None new=['NULL_ROUTED'] old=['EXITS_NETWORK']
+  guest->payroll newly_blocked start=mgmt[GigabitEthernet0/1] 10.1.10.0->10.1.200.0 ICMP/None new=['NULL_ROUTED'] old=['EXITS_NETWORK']
+  printer->payroll newly_blocked start=edge[GigabitEthernet0/3] 10.1.30.0->10.1.200.0 ICMP/None new=['NULL_ROUTED'] old=['EXITS_NETWORK']
+route_null per_zone: rows=4 kept=4
+  internet->payroll newly_blocked start=edge[GigabitEthernet0/4] 203.0.113.0->10.1.200.0 ICMP/None new=['NULL_ROUTED'] old=['EXITS_NETWORK']
+  mgmt->payroll newly_blocked start=mgmt[GigabitEthernet0/1] 10.1.99.0->10.1.200.0 ICMP/None new=['NULL_ROUTED'] old=['EXITS_NETWORK']
+  printer->payroll newly_blocked start=edge[GigabitEthernet0/3] 10.1.30.0->10.1.200.0 ICMP/None new=['NULL_ROUTED'] old=['EXITS_NETWORK']
+  staff->payroll newly_blocked start=acc[GigabitEthernet0/1] 10.1.20.0->10.1.200.0 ICMP/None new=['NULL_ROUTED'] old=['EXITS_NETWORK']
+route_removed joint: rows=4 kept=4
+  guest->payroll newly_blocked start=acc[GigabitEthernet0/1] 10.1.10.0->10.1.200.0 ICMP/None new=['LOOP'] old=['EXITS_NETWORK']
+  guest->payroll newly_blocked start=edge[GigabitEthernet0/4] 10.1.10.0->10.1.200.0 ICMP/None new=['LOOP'] old=['EXITS_NETWORK']
+  guest->payroll newly_blocked start=mgmt[GigabitEthernet0/1] 10.1.10.0->10.1.200.0 ICMP/None new=['LOOP'] old=['EXITS_NETWORK']
+  printer->payroll newly_blocked start=edge[GigabitEthernet0/3] 10.1.30.0->10.1.200.0 ICMP/None new=['LOOP'] old=['EXITS_NETWORK']
+route_removed per_zone: rows=4 kept=4
+  internet->payroll newly_blocked start=edge[GigabitEthernet0/4] 203.0.113.0->10.1.200.0 ICMP/None new=['LOOP'] old=['EXITS_NETWORK']
+  mgmt->payroll newly_blocked start=mgmt[GigabitEthernet0/1] 10.1.99.0->10.1.200.0 ICMP/None new=['LOOP'] old=['EXITS_NETWORK']
+  printer->payroll newly_blocked start=edge[GigabitEthernet0/3] 10.1.30.0->10.1.200.0 ICMP/None new=['LOOP'] old=['EXITS_NETWORK']
+  staff->payroll newly_blocked start=acc[GigabitEthernet0/1] 10.1.20.0->10.1.200.0 ICMP/None new=['LOOP'] old=['EXITS_NETWORK']
+differentialReachability against exp9-t1 (T3 against itself):
+Change            Bound     Rows  min_s   max_s
+----------------  --------  ----  ------  ------
+t1                joint     0     0.927   9.709
+t1                per_zone  0     5.222   12.722
+permit            joint     1     0.701   4.134
+permit            per_zone  1     11.977  13.757
+deny_www          joint     1     1.384   2.753
+deny_www          per_zone  1     3.679   7.625
+printer_dns_deny  joint     1     0.811   1.295
+printer_dns_deny  per_zone  1     3.308   4.498
+route_null        joint     4     0.404   0.753
+route_null        per_zone  4     3.715   5.88
+route_removed     joint     4     1.007   2.187
+route_removed     per_zone  4     2.163   4.94
+t3 (vs t3)        joint     0     0.391   2.688
+t3 (vs t3)        per_zone  0     2.963   5.939
+background deadline=0.0s: statuses=['ASSIGNED'] stopped_after=0.289s
+background deadline=60.0s: statuses=['UNASSIGNED', 'ASSIGNED', 'TERMINATEDNORMALLY'] stopped_after=1.222s
+background deadline=60.0s: get_answer rows=4
+```
+
+Timing table of the first run (5 Dec 2026, same image and code apart from docstrings; the machine was less
+busy):
+
+```
+Change            Bound     Rows  min_s  max_s
+----------------  --------  ----  -----  -----
+t1                joint     0     0.421  2.689
+t1                per_zone  0     2.36   2.835
+permit            joint     1     0.157  1.02
+permit            per_zone  1     1.914  2.656
+deny_www          joint     1     0.308  0.864
+deny_www          per_zone  1     1.679  1.969
+printer_dns_deny  joint     1     0.302  0.311
+printer_dns_deny  per_zone  1     1.586  2.071
+route_null        joint     4     0.315  0.57
+route_null        per_zone  4     1.503  2.208
+route_removed     joint     4     0.31   1.078
+route_removed     per_zone  4     1.866  3.359
+t3 (vs t3)        joint     0     0.302  0.928
+t3 (vs t3)        per_zone  0     1.1    1.787
+```
+
+**Conclusions.**
+1. **Use one question per source zone.** With the `joint` bound Batfish picked a guest source address
+   (10.1.10.0) entering at acc, mgmt and the ISP interface, flows no real host would send, so their zones are
+   misattributed (`guest->payroll` four times). `per_zone` gives one flow per real source zone
+   (`internet`, `mgmt`, `printer`, `staff` to payroll) with the same row count. `changetwin.batfish_client`
+   uses `per_zone` (`zone_packets`).
+2. **Row counts are small and are example flows.** One row per (start location, changed class): 0 for no
+   change, 1 for each ACL change, 4 for each route change. Far below the 50-flow cap on T1, so the cap is a
+   safety limit, not a normal cut; the report must say "example flows", not packets.
+3. **Side effects are found.** `printer_dns_deny` gives `printer->dns newly_blocked` (`DENIED_IN` against
+   `EXITS_NETWORK`), a change no rule R1 to R6 covers. `deny_www` is found through the internet zone
+   (destination 203.0.113.0), not R2's test host 198.51.100.10, which is outside every zone.
+4. **Time.** Every bounded question answered in under 14 s even on a loaded machine (6 Dec, other agents and
+   tests running; worst `per_zone` 13.757 s on `permit`), and under 3.4 s on the first run. T3 is not slower
+   than T1. The ADR 0007 proposal of 120 s leaves a wide margin.
+5. **A client-side time limit works.** With `background=True` the client gets a work id at once and can stop
+   polling at its deadline (0 s: stopped after one poll with status `ASSIGNED`); with 60 s the work ended
+   `TERMINATEDNORMALLY` after about 1.2 s and `get_answer` returned the same 4 rows. After the abandoned 0 s
+   run the network was still deleted (no warning logged; `list_networks()` afterwards returned `[]`).
+   pybatfish has no call to cancel a running work item, so on timeout the work keeps running in Batfish until
+   the network is deleted. Note also that pybatfish's `Session` has a 30 s default request timeout
+   (`pybatfish/client/session.py`), which applies to each HTTP request, not to the whole question.
+6. The old disposition of the printer-to-DNS flow is `EXITS_NETWORK`, not `DELIVERED_TO_SUBNET`: the
+   destination Batfish picked is 10.1.201.0, the subnet's own network address. This is recorded as returned;
+   the impact report shows dispositions as Batfish gives them.
+
+### Experiment 10: `filterLineReachability` on shadowed and shadowing lines (`exp10_filter_lines.py`, ADR 0013 item 9)
+
+**Method.** `filterLineReachability(nodes="edge")` on T1, `shadowed_line` and `shadowing_line`; every row is
+printed raw and parsed.
+
+**Output** (`uv run --group integration python -m tools.experiments.exp10_filter_lines`, exit code 0):
+
+```
+network: changetwin-experiments-31648511816c
+versions: {'Batfish': '2026.12.02.3951', 'pybatfish': '2026.09.17.3748'}
+exp10-t1 columns: ['Sources', 'Unreachable_Line', 'Unreachable_Line_Action', 'Blocking_Lines', 'Different_Action', 'Reason', 'Additional_Info']
+exp10-t1 rows=0
+exp10-shadowed columns: ['Sources', 'Unreachable_Line', 'Unreachable_Line_Action', 'Blocking_Lines', 'Different_Action', 'Reason', 'Additional_Info']
+exp10-shadowed rows=1
+exp10-shadowed raw row: {"Sources": ["edge: GUEST_IN"], "Unreachable_Line_Action": "PERMIT", "Unreachable_Line": "15 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443", "Blocking_Lines": ["10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255"], "Different_Action": true, "Reason": "BLOCKING_LINES", "Additional_Info": null}
+exp10-shadowed parsed: UnreachableLine(sources=('edge: GUEST_IN',), line='15 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443', action='PERMIT', blocking=('10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255',), different_action=True, reason='BLOCKING_LINES', additional_info='')
+exp10-shadowing columns: ['Sources', 'Unreachable_Line', 'Unreachable_Line_Action', 'Blocking_Lines', 'Different_Action', 'Reason', 'Additional_Info']
+exp10-shadowing rows=3
+exp10-shadowing raw row: {"Sources": ["edge: GUEST_IN"], "Unreachable_Line_Action": "DENY", "Unreachable_Line": "10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255", "Blocking_Lines": ["5 deny ip 10.1.10.0 0.0.0.255 any"], "Different_Action": false, "Reason": "BLOCKING_LINES", "Additional_Info": null}
+exp10-shadowing raw row: {"Sources": ["edge: GUEST_IN"], "Unreachable_Line_Action": "PERMIT", "Unreachable_Line": "20 permit tcp 10.1.10.0 0.0.0.255 any eq www", "Blocking_Lines": ["5 deny ip 10.1.10.0 0.0.0.255 any"], "Different_Action": true, "Reason": "BLOCKING_LINES", "Additional_Info": null}
+exp10-shadowing raw row: {"Sources": ["edge: GUEST_IN"], "Unreachable_Line_Action": "PERMIT", "Unreachable_Line": "30 permit tcp 10.1.10.0 0.0.0.255 any eq 443", "Blocking_Lines": ["5 deny ip 10.1.10.0 0.0.0.255 any"], "Different_Action": true, "Reason": "BLOCKING_LINES", "Additional_Info": null}
+exp10-shadowing parsed: UnreachableLine(sources=('edge: GUEST_IN',), line='10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255', action='DENY', blocking=('5 deny ip 10.1.10.0 0.0.0.255 any',), different_action=False, reason='BLOCKING_LINES', additional_info='')
+exp10-shadowing parsed: UnreachableLine(sources=('edge: GUEST_IN',), line='20 permit tcp 10.1.10.0 0.0.0.255 any eq www', action='PERMIT', blocking=('5 deny ip 10.1.10.0 0.0.0.255 any',), different_action=True, reason='BLOCKING_LINES', additional_info='')
+exp10-shadowing parsed: UnreachableLine(sources=('edge: GUEST_IN',), line='30 permit tcp 10.1.10.0 0.0.0.255 any eq 443', action='PERMIT', blocking=('5 deny ip 10.1.10.0 0.0.0.255 any',), different_action=True, reason='BLOCKING_LINES', additional_info='')
+```
+
+**Conclusions.**
+1. **Columns:** `Sources, Unreachable_Line, Unreachable_Line_Action, Blocking_Lines, Different_Action, Reason,
+   Additional_Info`. T1 has no unreachable line.
+2. **`SHADOWED_LINE` is confirmed directly.** The added line 15 is reported as unreachable with
+   `Blocking_Lines` = line 10 and `Different_Action` true (a permit hidden by a deny), `Reason`
+   `BLOCKING_LINES`.
+3. **`SHADOWING_LINE` is confirmed indirectly.** Batfish reports the lines that became unreachable (10, 20,
+   30), each with the added line 5 in `Blocking_Lines`. So "the added line shadows others" = "the added line
+   appears in `Blocking_Lines` of some row". `Different_Action` tells a harmless overlap (deny under deny,
+   line 10) from a changed outcome (the two permits).
+4. Lines are given as text (`<seq> <entry>`), not line numbers; `Sources` is `node: ACL`. M1's lint (task 11)
+   maps them to blocks and lines by text, as for `testFilters`.
+
+### The client built on these results (`changetwin/batfish_client.py`)
+
+`tests/integration/test_batfish_client.py` (`uv run --group integration pytest -q -m integration
+tests/integration/test_batfish_client.py`, 6 Dec 2026) gave `14 passed in 996.45s (0:16:36)` on a loaded
+machine. It checks that T1, T2 and T3 give every file `PASSED`, no warning, `layer3Edges` equal to the
+inventory in both directions and every rule holding; that the facts collected live for the five demo cases
+equal the facts parsed from the saved `evidence/demo/` answers; the `permit` and `route_null` results of
+experiment 8 and the `printer_dns_deny` result of experiment 9 through the client; and that no
+`changetwin-run-`, `changetwin-it-client-` or `changetwin-it-fail-` network is left, also after a run that
+fails half way (the network existed during the run and was gone afterwards).
