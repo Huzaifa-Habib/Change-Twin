@@ -35,3 +35,37 @@ summary_line(cases, Path("tests/golden"))
 # 'regression: 0 golden cases (tests/golden has no case files yet)'
 ```
 Command line: `uv run python -m changetwin.golden check tests/golden`.
+
+## Secret masking (`masking.py`, M1)
+
+**Purpose.** Mask passwords and community strings in the copies ChangeTwin shares: the evidence files
+and the report (threat model control C34). **Never** call it on a config given to Batfish (control C35): a
+masked line can itself cause a parse warning and change the verdict. The module is pure and imports only
+the standard library (checked by `tests/unit/test_architecture.py`). It was moved here from
+`tools/evidence.py` in Phase 2 task 3 with the same behaviour; `tools/evidence.py` switches to it in task 13.
+The file is not called `secrets.py` (the name in the first plan) because `.gitignore` and the pre-commit
+hook `forbid-secret-files` block that name on purpose.
+
+**What it masks.** The word after `password`, `secret`, `authentication-key`, `key-string` and `md5` (after
+an optional one-digit encryption type), the word after `community`, the community of
+`snmp-server host <addr> [traps|informs] [version <v> [<level>]] <community>`, and server keys
+(`tacacs-server key`, `radius-server key`, and `key <type> <value>` in a server block). Keywords match whole
+words in any case. Each secret becomes `<masked>`; all spacing and line endings stay exactly as they were,
+and masking twice changes nothing.
+
+**Public names**
+- `MASK`: the replacement text, `"<masked>"`.
+- `mask_line(line)`, `mask_text(text)`: return the masked text and the number of values replaced.
+- `mask_value(value)`: masks every string inside a JSON value; keys, numbers, booleans and nulls are kept.
+- `mask_answer(answer)`: masks only `answerElements[i].rows` of a raw Batfish answer and returns a copy.
+- `JsonValue`: the type of a value parsed from JSON.
+
+**Example**
+```python
+from changetwin.masking import mask_line, mask_text
+
+mask_line("enable secret 5 $1$abcd$xyz")
+# ('enable secret 5 <masked>', 1)
+mask_text("hostname edge\nsnmp-server community public RO\n")
+# ('hostname edge\nsnmp-server community <masked> RO\n', 1)
+```
