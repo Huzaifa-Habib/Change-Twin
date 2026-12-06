@@ -16,11 +16,13 @@ Example:
 
 __all__ = [
     "ChangeTwinError",
+    "ConfigTextError",
     "DependencyError",
     "FeatureRowError",
     "GoldenFileError",
     "LeakageError",
     "ModelIntegrityError",
+    "PatchError",
     "SchemaError",
     "TrainingError",
     "UnsafePathError",
@@ -94,4 +96,21 @@ class DependencyError(ChangeTwinError):
 
     Examples: a rule whose source or destination zone, or one of whose destination devices, is not
     in the inventory (module M1, ``changetwin/dependency.py``).
+    """
+
+
+class ConfigTextError(ChangeTwinError):
+    """A config file cannot be split into lines and blocks safely (module M1, ``ios_blocks``).
+
+    Examples: a carriage return without a line feed (Batfish's line numbers for it are not
+    measured), a file over the 20 MB limit, a symbolic link, or a snapshot without ``configs/``.
+    """
+
+
+class PatchError(ChangeTwinError):
+    """A patched copy of a snapshot cannot be built (module M1, ADR 0006).
+
+    Examples: a line edit whose line number is out of range or whose expected text does not match,
+    a file name that could leave the copy's folder, or a work folder inside the input folder. The
+    input folder is never written, so this error never leaves it changed.
     """
