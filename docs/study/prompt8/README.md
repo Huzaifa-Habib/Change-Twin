@@ -77,6 +77,7 @@ Then practise section (e) aloud until you can give it in about a minute.
 | #53 | Hasan (M2) | Baseline rule check for T1, T2 and T3 | [`PR-53.md`](PR-53.md) |
 | #62 | Huzaifa (M5) | ADR 0013, eleven industry upgrades within approved scope | [`PR-62.md`](PR-62.md) |
 | #66 | Owais (M1) | Secret masking moved into `changetwin.masking` (Phase 2 task 3) | [`PR-66.md`](PR-66.md) |
+| #69 | Owais (M1) | Config blocks and line mapping (`ios_blocks.py`) | [`PR-69.md`](PR-69.md) |
 | #71 | Huzaifa (M5) | Phase 2 result format changes (Phase 2 task 5) | [`PR-71.md`](PR-71.md) |
 
 Packs for the other members' merged PRs (#4, #10, #19, #20, #22, #23) are written by their own agents.
