@@ -27,6 +27,12 @@ function rule(doc: Doc, index: number): Doc {
   return entry;
 }
 
+function firstLint(doc: Doc): Doc {
+  const finding = (doc.lint as Doc[])[0];
+  if (finding === undefined) throw new Error("example has no lint finding");
+  return finding;
+}
+
 function rootCause(doc: Doc): Doc {
   return rule(doc, 0).root_cause as Doc;
 }
@@ -132,12 +138,12 @@ describe("Phase 2 result fields", () => {
     ],
     [
       "an unknown lint code",
-      (doc: Doc) => (((doc.lint as Doc[])[0] as Doc).code = "ANY_ANY"),
+      (doc: Doc) => (firstLint(doc).code = "ANY_ANY"),
       "result.lint[0].code: must be one of PERMIT_IP_ANY_ANY, DENY_REMOVED_ABOVE_PERMIT, SHADOWED_LINE, SHADOWING_LINE, DENY_WITHOUT_LOG",
     ],
     [
       "lint text with a line break",
-      (doc: Doc) => (((doc.lint as Doc[])[0] as Doc).text = "deny ip any any\n<b>x</b>"),
+      (doc: Doc) => (firstLint(doc).text = "deny ip any any\n<b>x</b>"),
       "result.lint[0].text: has an invalid format",
     ],
   ])("reject %s", (_label, mutate, problem) => {
