@@ -5,16 +5,25 @@ import pytest
 from changetwin import errors
 from changetwin.errors import (
     ChangeTwinError,
+    DependencyError,
     FeatureRowError,
     GoldenFileError,
     LeakageError,
     ModelIntegrityError,
     SchemaError,
     TrainingError,
+    UnsafePathError,
     UploadRejectedError,
 )
 
-SUBCLASSES = [SchemaError, GoldenFileError, UploadRejectedError, TrainingError]
+SUBCLASSES = [
+    SchemaError,
+    GoldenFileError,
+    UploadRejectedError,
+    TrainingError,
+    UnsafePathError,
+    DependencyError,
+]
 TRAINING_SUBCLASSES = [FeatureRowError, LeakageError, ModelIntegrityError]
 
 
@@ -48,12 +57,14 @@ def test_public_names_match_all() -> None:
     assert sorted(errors.__all__) == sorted(
         [
             "ChangeTwinError",
+            "DependencyError",
             "FeatureRowError",
             "GoldenFileError",
             "LeakageError",
             "ModelIntegrityError",
             "SchemaError",
             "TrainingError",
+            "UnsafePathError",
             "UploadRejectedError",
         ]
     )

@@ -41,6 +41,8 @@ IMPORT_EXCEPTIONS: dict[str, frozenset[str]] = {
 
 ALLOWED_IMPORTS_ONLY: dict[str, frozenset[str]] = {
     "changetwin/schema.py": frozenset({"pydantic", "yaml", "changetwin.errors"}),
+    "changetwin/inventory.py": frozenset({"changetwin.errors", "changetwin.schema"}),
+    "changetwin/dependency.py": frozenset({"networkx", "changetwin.errors", "changetwin.schema"}),
 }
 """File -> the only non-standard-library modules it may import."""
 
