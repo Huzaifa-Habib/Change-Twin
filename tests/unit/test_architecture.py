@@ -41,6 +41,7 @@ IMPORT_EXCEPTIONS: dict[str, frozenset[str]] = {
 
 ALLOWED_IMPORTS_ONLY: dict[str, frozenset[str]] = {
     "changetwin/schema.py": frozenset({"pydantic", "yaml", "changetwin.errors"}),
+    "changetwin/masking.py": frozenset(),
 }
 """File -> the only non-standard-library modules it may import."""
 
@@ -456,6 +457,25 @@ def test_banned_call_checker_catches(snippet: str) -> None:
 )
 def test_banned_call_checker_allows(snippet: str) -> None:
     assert not banned_call_findings(snippet, "x.py")
+
+
+MASKING_FORBIDDEN_TOPS: tuple[str, ...] = ("tools", "api", "web", "ml", "pybatfish")
+"""What ``changetwin/masking.py`` must never import (PHASE-2 task 3); it stays stdlib-only."""
+
+
+def test_masking_imports_only_the_standard_library() -> None:
+    file = "changetwin/masking.py"
+    source = (ROOT / file).read_text(encoding="utf-8")
+    tops = {_top(module) for _, module in imported_modules(ast.parse(source))}
+    assert not tops & set(MASKING_FORBIDDEN_TOPS), sorted(tops & set(MASKING_FORBIDDEN_TOPS))
+    assert not allowed_only_findings(source, file, ALLOWED_IMPORTS_ONLY[file])
+
+
+@pytest.mark.parametrize("top", MASKING_FORBIDDEN_TOPS)
+def test_allowed_only_checker_catches_masking_importing(top: str) -> None:
+    allowed = ALLOWED_IMPORTS_ONLY["changetwin/masking.py"]
+    for snippet in (f"import {top}", f"from {top}.x import y", f"__import__('{top}')"):
+        assert allowed_only_findings(snippet, "changetwin/masking.py", allowed), snippet
 
 
 def test_finding_text() -> None:
