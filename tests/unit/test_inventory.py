@@ -69,7 +69,8 @@ def test_resolve_inside_accepts_a_nested_relative_part(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "part", ["..", "../x", "a/../../x", "/etc/passwd", "C:/Windows", "C:x", "\\\\server\\share"]
+    "part",
+    ["..", "../x", "a/../../x", "/etc/passwd", "C:/Windows", "C:x", r"\\server\share", r"a\..\b"],
 )
 def test_resolve_inside_refuses_escaping_parts(tmp_path: Path, part: str) -> None:
     with pytest.raises(UnsafePathError, match="must be relative"):

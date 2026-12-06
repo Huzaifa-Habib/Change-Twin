@@ -33,7 +33,7 @@ import os
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from pathlib import Path, PurePath
+from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from types import MappingProxyType
 from typing import Final
 
@@ -95,9 +95,17 @@ _DEVICE_RE: Final = re.compile(DEVICE_PATTERN)
 
 
 def _has_unsafe_part(part: str | PurePath) -> bool:
-    """Tell whether a relative path part is absolute, has a drive, or contains ``..``."""
-    pure = PurePath(part)
-    return pure.is_absolute() or bool(pure.drive) or bool(pure.root) or ".." in pure.parts
+    r"""Tell whether a path part is absolute, has a drive or root, or contains ``..``.
+
+    The part is read both as a POSIX and as a Windows path, so ``C:/x``, ``C:x``,
+    ``\\server\share`` and ``a\..\b`` are refused on every operating system.
+    """
+    text = str(part)
+    for flavour in (PurePosixPath, PureWindowsPath):
+        pure = flavour(text)
+        if pure.is_absolute() or pure.drive or pure.root or ".." in pure.parts:
+            return True
+    return False
 
 
 def resolve_inside(base: Path, *parts: str | PurePath) -> Path:
