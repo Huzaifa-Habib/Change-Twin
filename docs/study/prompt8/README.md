@@ -82,6 +82,7 @@ Then practise section (e) aloud until you can give it in about a minute.
 | #71 | Huzaifa (M5) | Phase 2 result format changes (Phase 2 task 5) | [`PR-71.md`](PR-71.md) |
 | #72 | Huzaifa (M5) | Read-only API and web app on mock data (Phase 2 task 7) | [`PR-72.md`](PR-72.md) |
 | #70 | Jahanzaib (M4) | ML features and the rule-based baseline (Phase 2 task 6) | [`PR-70.md`](PR-70.md) |
+| #75 | Hasan (M2) | Batfish client and Phase 2 experiments (Phase 2 task 4) | [`PR-75.md`](PR-75.md) |
 
 Packs for the other members' merged PRs (#4, #10, #19, #20, #22, #23) are written by their own agents.
 

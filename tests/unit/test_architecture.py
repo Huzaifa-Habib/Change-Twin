@@ -3,8 +3,8 @@
 The rules are data, so later phases extend them by adding rows, not code:
 
 - :data:`IMPORT_BOUNDARIES`: a package must not import certain top-level modules. An exception is
-  allowed only for a file named in :data:`IMPORT_EXCEPTIONS` (empty for now; M2's
-  ``changetwin/batfish_client.py`` is the expected first entry for ``pybatfish``).
+  allowed only for a file named in :data:`IMPORT_EXCEPTIONS` (M2's
+  ``changetwin/batfish_client.py`` for ``pybatfish``).
 - :data:`ALLOWED_IMPORTS_ONLY`: a file may import only the listed modules plus the standard library.
 - :data:`ALLOWED_CHANGETWIN_MODULES`: the only ``changetwin`` modules a package may import (``api/``
   uses the formats and errors, never engine internals).
@@ -43,7 +43,8 @@ ALLOWED_CHANGETWIN_MODULES: dict[str, frozenset[str]] = {
 """Package folder -> the only ``changetwin`` modules it may import (Phase 2 task 7)."""
 
 IMPORT_EXCEPTIONS: dict[str, frozenset[str]] = {
-    "pybatfish": frozenset(),
+    # The M2 edge; tests/unit/test_batfish_client.py checks the imports sit in its edge functions.
+    "pybatfish": frozenset({"changetwin/batfish_client.py"}),
 }
 """Forbidden module -> repository-relative files that may still import it."""
 

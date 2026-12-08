@@ -4,6 +4,10 @@ import pytest
 
 from changetwin import errors
 from changetwin.errors import (
+    BatfishAnswerError,
+    BatfishError,
+    BatfishInputError,
+    BatfishServiceError,
     ChangeTwinError,
     ConfigTextError,
     DependencyError,
@@ -60,6 +64,10 @@ def test_subclasses_are_distinct() -> None:
 def test_public_names_match_all() -> None:
     assert sorted(errors.__all__) == sorted(
         [
+            "BatfishAnswerError",
+            "BatfishError",
+            "BatfishInputError",
+            "BatfishServiceError",
             "ChangeTwinError",
             "ConfigTextError",
             "DependencyError",
@@ -95,3 +103,24 @@ def test_training_subclasses_are_distinct_and_not_other_errors() -> None:
             if first is not second:
                 assert not issubclass(first, second)
     assert not issubclass(TrainingError, FeatureRowError)
+
+
+BATFISH_SUBCLASSES = [BatfishInputError, BatfishServiceError, BatfishAnswerError]
+
+
+@pytest.mark.parametrize("error_class", BATFISH_SUBCLASSES)
+def test_batfish_errors_derive_from_batfish_error(error_class: type[BatfishError]) -> None:
+    assert issubclass(error_class, BatfishError)
+    assert issubclass(error_class, ChangeTwinError)
+    with pytest.raises(BatfishError, match="layer3Edges"):
+        raise error_class("layer3Edges: column Interface is missing")
+
+
+def test_batfish_errors_are_distinct_and_not_other_errors() -> None:
+    assert not issubclass(BatfishError, SchemaError)
+    for first in BATFISH_SUBCLASSES:
+        for other in [SchemaError, GoldenFileError, UploadRejectedError, TrainingError]:
+            assert not issubclass(first, other)
+        for second in BATFISH_SUBCLASSES:
+            if first is not second:
+                assert not issubclass(first, second)
