@@ -1,8 +1,8 @@
 # ChangeTwin progress
 
 **Current phase:** 2 (Core engine), plan approved 5 Dec 2026, in progress
-**Active:** Phase 2 round 1 in parallel: Owais (owais-m1) tasks 1–3 · Hasan (hasan-m2-m3) task 4 · Huzaifa (huzaifa-m5) tasks 5 and 7 · Jahanzaib (jahanzaib-m4) task 6. Master tracker: `docs/TRACKER.md`.
-**Last updated:** 5 Dec 2026
+**Active:** Phase 2 round 2 in parallel: Hasan (hasan-m2-m3) task 8 coverage gate · Owais (owais-m1) task 11 ACL lint and task 12 change_type. Round 1 (tasks 1–7) merged. Master tracker: `docs/TRACKER.md`.
+**Last updated:** 8 Dec 2026
 
 | Phase | Status | Tag | Evidence |
 |---|---|---|---|
@@ -15,7 +15,7 @@
 | 6 Report & defence | not started | | |
 
 ## Next step
-Phase 2 round 1 (tasks 1–7); task 5 (schema, four-member review) merges first among them. Then rounds 2 and 3.
+Phase 2 round 1 done (7 / 14: #66, #68, #69, #70, #71, #72, #75). Round 2: tasks 8, 11, 12 running; then task 9 after 8 and task 10 after 9; then round 3 (tasks 13, 14).
 
 ## Open questions
 - Licence (D8): no licence file for now, so all rights are reserved. Revisit with the supervisor in Phase 6.

@@ -13,18 +13,18 @@ decision or new item.
   rows and supervisor records are done by people.
 - Dates are real dates. "Days left" is counted from the "Last updated" date.
 
-**Last updated:** 5 Dec 2026 · **Current phase:** 2 (Core engine), planning · **Next tag:** `v0.3-engine`
+**Last updated:** 8 Dec 2026 · **Current phase:** 2 (Core engine), round 2 · **Next tag:** `v0.3-engine`
 
 ## 1. Countdown
 
 | Milestone | Date | Days left |
 |---|---|---|
-| Objective 1 (Phase 1 closed) | 31 Jan 2027 | 58 |
-| Objective 2 (pilot, Phase 3 closed) | 31 Mar 2027 | 117 |
-| Objective 3 (150 cases + ML, Phase 4 closed) | 30 Apr 2027 | 147 |
-| Engine freeze | 31 May 2027 | 178 |
-| **Production-ready release `v1.0` (Phase 5 closed)** | **15 Jun 2027** | **193** |
-| Report & defence (Phase 6) | 30 Jun 2027 (department dates may move it) | 208 |
+| Objective 1 (Phase 1 closed) | 31 Jan 2027 | 54 |
+| Objective 2 (pilot, Phase 3 closed) | 31 Mar 2027 | 113 |
+| Objective 3 (150 cases + ML, Phase 4 closed) | 30 Apr 2027 | 143 |
+| Engine freeze | 31 May 2027 | 174 |
+| **Production-ready release `v1.0` (Phase 5 closed)** | **15 Jun 2027** | **189** |
+| Report & defence (Phase 6) | 30 Jun 2027 (department dates may move it) | 204 |
 
 ## 2. Phases at a glance
 
@@ -32,7 +32,7 @@ decision or new item.
 |---|---|---|---|---|
 | 0 Setup & foundations | to 7 Dec 2026 | `v0.0-foundation` | ✅ closed 1 Dec 2026 (#31) | 9 / 9 |
 | 1 Lab networks & proof | to 31 Jan 2027 | `v0.1-labs` | ✅ closed 5 Dec 2026 | 9 / 9 |
-| 2 Core engine M1–M3 | 1 Feb – 10 Mar 2027 | `v0.3-engine` | 🔄 in progress (plan approved 5 Dec 2026, #65) | 0 / 14 |
+| 2 Core engine M1–M3 | 1 Feb – 10 Mar 2027 | `v0.3-engine` | 🔄 in progress (plan approved 5 Dec 2026, #65) | 7 / 14 |
 | 3 Product & pilot | 1 – 31 Mar 2027 | `v0.5-pilot` | ⏳ not started | 0 |
 | 4 150 cases & ML | 15 Mar – 30 Apr 2027 | `v0.9-dataset` | ⏳ not started | 0 |
 | 5 Evaluation & hardening | 1 May – 15 Jun 2027 | `v1.0` | ⏳ not started | 0 |
@@ -82,6 +82,25 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | `nox -s verify` + `nox -s integration` green; CI green on main | ✅ at `8fec3aa`: 916 + 59 passed, CI success |
 | CHANGELOG, progress, tag `v0.1-labs` proposed and confirmed | ✅ confirmed by the user 5 Dec 2026 |
 
+## 4a. Phase 2: Core engine 🔄
+
+| # | Task | Owner | Status | PR / branch | Merged |
+|---|---|---|---|---|---|
+| 1 | Config blocks and line mapping | Owais | ✅ | #69 | 8 Dec 2026 |
+| 2 | Inventory loader and dependency sets | Owais | ✅ | #68 | 8 Dec 2026 |
+| 3 | Secret masking in M1 (`changetwin/masking.py`) | Owais | ✅ | #66 | 8 Dec 2026 |
+| 4 | Batfish client and experiments 8–10 | Hasan | ✅ | #75 | 8 Dec 2026 |
+| 5 | Result format changes (four-member review) | Huzaifa | ✅ approval relayed by the lead | #71 | 8 Dec 2026 |
+| 6 | ML features and rule-based baseline | Jahanzaib | ✅ | #70 | 8 Dec 2026 |
+| 7 | API and web app on mock data | Huzaifa | ✅ | #72 | 8 Dec 2026 |
+| 8 | Coverage gate C1–C4, dependency coverage | Hasan | 🔄 | `m3/gate` | |
+| 9 | Verdicts, workflows, rollback | Hasan | ⏳ after 8 | `m3/verdict` | |
+| 10 | Root cause, verified fix, impact | Hasan | ⏳ after 9 | `m3/root-cause` | |
+| 11 | ACL lint (advisory) | Owais | 🔄 | `m1/acl-lint` | |
+| 12 | `change_type` from the diff (issue #5) | Owais | 🔄 | `m1/change-type` | |
+| 13 | Pipeline, CLI, evidence hash chain | Hasan | ⏳ round 3 | `m3/pipeline-cli` | |
+| 14 | Golden regression for the demo cases | Huzaifa | ⏳ round 3 | `m5/golden-demo` | |
+
 ## 5. Work in flight (outside the task list)
 
 | Item | Owner | Status | Where |
@@ -97,7 +116,7 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | ADR 0009 base value and consistency wording | Huzaifa | ✅ 4 Dec 2026 | #52 (closes #29) |
 | Records for #46–#53 | Huzaifa | ✅ 4 Dec 2026 | #54 |
 | Records for #52, #54, #56 and the team approvals | Huzaifa | ✅ 4 Dec 2026 | #55 |
-| Records for #35, #55, #57 | Huzaifa | 🔍 | `m5/records-5` |
+| Records for #35, #55, #57 | Huzaifa | ✅ 5 Dec 2026 | #59 |
 | `ml/experiments/` in `ml/README.md`; ADR 0009 study notes resolved | Jahanzaib | ✅ 4 Dec 2026 | #56 |
 | Industry upgrades plan (ADR 0013, items 1–11), `docs/compliance_mapping.md`, draft practitioner study | Huzaifa | ✅ | #62 |
 
@@ -126,6 +145,7 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 | `.trivyignore` entry for setuptools CVE-2025-47273 | Huzaifa | ✅ approved by the lead 4 Dec 2026 (#35) |
 | Demo-case expected verdicts (task 5) | a member | ✅ confirmed by Huzaifa for the team, 4 Dec 2026 (`cases/demo/LOG.md`) |
 | Review of #57 code | Owais | ⏳ |
+| Four-member review of the Phase 2 result format (#71), `docs/approvals/phase-2-formats.md` | all four, recorded by the lead | ✅ relayed by the lead ("we all are okay"), recorded by the coordinator on his instruction, 8 Dec 2026 |
 | Review of #52 (ADR 0009 amendment) and `ml/experiments/` placement | Huzaifa, Jahanzaib | ✅ 4 Dec 2026 |
 | Review of #47, #48, #53 | Hasan | ✅ team approval reported by the lead, 4 Dec 2026 |
 | Review of #50 | Owais | ✅ team approval reported by the lead, 4 Dec 2026 |
@@ -161,6 +181,10 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 | 5 Dec 2026 | Industry upgrades 1–11 (change record, compliance mapping, JUnit/SARIF, rollback, practitioner study, evidence hash chain, rollout order, dependency coverage, ACL lint, plain-English summary, trend dashboard), within approved scope; the lead reported the supervisor's agreement (relayed, not recorded from the supervisor directly) | lead | ADR 0013 |
 | 5 Dec 2026 | Supervisor saw the Phase 1 evidence ("good keep it up"); close Phase 1 and tag `v0.1-labs`; start the Phase 2 plan | lead | `docs/supervisor/phase-1-evidence.md`, `docs/phases/PHASE-1.md` |
 | 5 Dec 2026 | Phase 2 plan approved; masking moves to `changetwin/secrets.py`; CLI exit codes 0/1/2/3 defined in Phase 2; draft workflow verdicts for the demo cases confirmed by the lead for the team | lead | `docs/phases/PHASE-2.md`, #65 |
+| 8 Dec 2026 | Masking module named `changetwin/masking.py`, not `secrets.py`: the `.gitignore` and secret-file guards block `secrets.*` and are kept | coordinator | #66 |
+| 8 Dec 2026 | Four-member approval of the Phase 2 result format conveyed by the lead; coordinator authorised to record it | lead | `docs/approvals/phase-2-formats.md`, #71 |
+| 8 Dec 2026 | Every line and feature from now on is checked against an explicit threat checklist (OWASP Top 10 and API Top 10, injection/XSS, zip slip, ReDoS, size/time/rate limits, untrusted config and Batfish text); finish quickly to a production-ready standard | lead | this file |
+| 8 Dec 2026 | Dependabot #73 (Batfish image back to `54cb0ed`) not merged: the pinned test build `a399e6d` is required by ADR 0010 and #48 | coordinator | #73 |
 
 ## 9. Added scope (all within the approved proposal)
 
