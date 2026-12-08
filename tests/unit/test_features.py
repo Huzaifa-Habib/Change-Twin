@@ -10,7 +10,7 @@ from __future__ import annotations
 import ast
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import pytest
 from hypothesis import given
@@ -60,6 +60,43 @@ FACTS: dict[tuple[str, Verdict], tuple[bool, bool]] = {
 }
 
 
+# A minimal root cause that the Phase 2 format requires on every changetwin FAIL (ADR 0012). It is
+# hand-made and says no line was found, so it proposes no fix. It is not a feature: the vector never
+# reads it.
+ROOT_CAUSE: Final[dict[str, Any]] = {
+    "flow": {
+        "src_ip": "10.1.10.10",
+        "dst_ip": "10.1.200.10",
+        "protocol": "TCP",
+        "dst_port": 443,
+        "start_location": "@enter(edge[GigabitEthernet0/1])",
+    },
+    "old_path": [
+        {
+            "device": "edge",
+            "in_interface": "GigabitEthernet0/1",
+            "out_interface": None,
+            "action": "DENIED",
+            "filter": "GUEST_IN",
+        }
+    ],
+    "new_path": [
+        {
+            "device": "edge",
+            "in_interface": "GigabitEthernet0/1",
+            "out_interface": "GigabitEthernet0/0",
+            "action": "FORWARDED",
+            "filter": "GUEST_IN",
+        }
+    ],
+    "old_disposition": "DENIED_IN",
+    "new_disposition": "DELIVERED_TO_SUBNET",
+    "responsible": None,
+    "not_found_reason": "hand-made root cause for a unit test",
+    "fix": None,
+}
+
+
 # ---------------------------------------------------------------- hand-made results
 
 
@@ -82,6 +119,7 @@ def entry(
         old_ok, new_ok = FACTS[(rule.expect.value, verdict)]
         status = "pass" if workflow == Workflow.CHANGETWIN else "skipped"
         checks = {"C1": status, "C2": status, "C3": status}
+    root_cause = ROOT_CAUSE if workflow == Workflow.CHANGETWIN and verdict == FAIL else None
     return {
         "rule": rule_id.value,
         "name": rule.name,
@@ -104,6 +142,7 @@ def entry(
             "trace_hops": hops,
         },
         "priority": None,
+        "root_cause": root_cause,
     }
 
 

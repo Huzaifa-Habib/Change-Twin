@@ -51,6 +51,62 @@
       "title": "BatfishFacts",
       "type": "object"
     },
+    "BlockCoverage": {
+      "additionalProperties": false,
+      "description": "Dependency config blocks with no related warning (C3).\n\nAttributes:\n    ok: Blocks understood.\n    total: Blocks in the rule's dependency set.\n    not_understood: The blocks with a related warning, sorted by device then block.",
+      "properties": {
+        "not_understood": {
+          "items": {
+            "$ref": "#/$defs/BlockRef"
+          },
+          "maxItems": 1000,
+          "title": "Not Understood",
+          "type": "array"
+        },
+        "ok": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "title": "Ok",
+          "type": "integer"
+        },
+        "total": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ok",
+        "total",
+        "not_understood"
+      ],
+      "title": "BlockCoverage",
+      "type": "object"
+    },
+    "BlockRef": {
+      "additionalProperties": false,
+      "description": "One config block of one device.\n\nAttributes:\n    device: The device.\n    block: The block's first line, as M1's block parser names it.",
+      "properties": {
+        "block": {
+          "maxLength": 300,
+          "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f]+$",
+          "title": "Block",
+          "type": "string"
+        },
+        "device": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+          "title": "Device",
+          "type": "string"
+        }
+      },
+      "required": [
+        "device",
+        "block"
+      ],
+      "title": "BlockRef",
+      "type": "object"
+    },
     "ChangeType": {
       "description": "What a change touches: ``case.yaml`` uses ACL or ROUTE, a result may say MIXED (ADR 0004).",
       "enum": [
@@ -161,6 +217,69 @@
       "title": "ConfigWarning",
       "type": "object"
     },
+    "DependencyCoverage": {
+      "additionalProperties": false,
+      "description": "How much of a rule's dependency set is present and understood (ADR 0013 item 8).\n\nEvidence only: it never changes a verdict. ``ratio`` is all ``ok`` divided by all ``total``,\nrounded to four places. It is not the ML feature ``coverage_ratio``.\n\nAttributes:\n    devices: Device coverage (C1).\n    links: Link coverage (C2).\n    blocks: Block coverage (C3).\n    ratio: Overall share present and understood, 0 to 1.",
+      "properties": {
+        "blocks": {
+          "$ref": "#/$defs/BlockCoverage"
+        },
+        "devices": {
+          "$ref": "#/$defs/DeviceCoverage"
+        },
+        "links": {
+          "$ref": "#/$defs/LinkCoverage"
+        },
+        "ratio": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Ratio",
+          "type": "number"
+        }
+      },
+      "required": [
+        "devices",
+        "links",
+        "blocks",
+        "ratio"
+      ],
+      "title": "DependencyCoverage",
+      "type": "object"
+    },
+    "DeviceCoverage": {
+      "additionalProperties": false,
+      "description": "Dependency devices with a usable file (C1).\n\nAttributes:\n    ok: Devices present.\n    total: Devices in the rule's dependency set.\n    missing: The devices not present, sorted.",
+      "properties": {
+        "missing": {
+          "items": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Missing",
+          "type": "array"
+        },
+        "ok": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "title": "Ok",
+          "type": "integer"
+        },
+        "total": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ok",
+        "total",
+        "missing"
+      ],
+      "title": "DeviceCoverage",
+      "type": "object"
+    },
     "Disposition": {
       "description": "Batfish flow dispositions (pybatfish \"Disposition Specifier\": Success and Failure groups).",
       "enum": [
@@ -185,6 +304,292 @@
         "DENY"
       ],
       "title": "Expect",
+      "type": "string"
+    },
+    "FixAction": {
+      "description": "The fixed set of edits a fix suggestion may propose (ADR 0006). Advice only.",
+      "enum": [
+        "remove_line",
+        "restore_line",
+        "restore_route",
+        "move_line"
+      ],
+      "title": "FixAction",
+      "type": "string"
+    },
+    "FixStatus": {
+      "description": "Whether Batfish confirmed a fix on a patched copy (ADR 0006).",
+      "enum": [
+        "verified",
+        "not_verified"
+      ],
+      "title": "FixStatus",
+      "type": "string"
+    },
+    "FixSuggestion": {
+      "additionalProperties": false,
+      "description": "The smallest edit that would restore the rule: advice only, never applied (ADR 0006).\n\nAttributes:\n    action: One of the fixed edit actions.\n    device: The device to edit.\n    file: Config path inside the snapshot.\n    block: The config block to edit.\n    lines: The config lines the action works on (untrusted, plain text only).\n    status: ``verified`` only if Batfish confirmed the fix on a patched copy.\n    status_reason: Why the fix is not verified (required then), or a note, or ``None``.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/FixAction"
+        },
+        "block": {
+          "maxLength": 300,
+          "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f]+$",
+          "title": "Block",
+          "type": "string"
+        },
+        "device": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+          "title": "Device",
+          "type": "string"
+        },
+        "file": {
+          "pattern": "^configs/[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\.(cfg|txt)$",
+          "title": "File",
+          "type": "string"
+        },
+        "lines": {
+          "items": {
+            "maxLength": 1000,
+            "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f]+$",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "Lines",
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/FixStatus"
+        },
+        "status_reason": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Status Reason"
+        }
+      },
+      "required": [
+        "action",
+        "device",
+        "file",
+        "block",
+        "lines",
+        "status",
+        "status_reason"
+      ],
+      "title": "FixSuggestion",
+      "type": "object"
+    },
+    "Flow": {
+      "additionalProperties": false,
+      "description": "One concrete packet: the failing flow of a rule, or a flow in the impact list.\n\nAttributes:\n    src_ip: Source address.\n    dst_ip: Destination address.\n    protocol: IP protocol as Batfish names it, e.g. ``TCP``, ``UDP`` or ``ICMP``.\n    dst_port: Destination port, or ``None`` when the protocol has none.\n    start_location: Where Batfish started the flow, e.g. ``@enter(edge[GigabitEthernet0/1])``.",
+      "properties": {
+        "dst_ip": {
+          "format": "ipv4",
+          "title": "Dst Ip",
+          "type": "string"
+        },
+        "dst_port": {
+          "anyOf": [
+            {
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dst Port"
+        },
+        "protocol": {
+          "pattern": "^[A-Z][A-Z0-9_]{0,31}$",
+          "title": "Protocol",
+          "type": "string"
+        },
+        "src_ip": {
+          "format": "ipv4",
+          "title": "Src Ip",
+          "type": "string"
+        },
+        "start_location": {
+          "maxLength": 200,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Start Location",
+          "type": "string"
+        }
+      },
+      "required": [
+        "src_ip",
+        "dst_ip",
+        "protocol",
+        "dst_port",
+        "start_location"
+      ],
+      "title": "Flow",
+      "type": "object"
+    },
+    "ImpactDirection": {
+      "description": "How a flow outside the rule checks changed between old and new (ADR 0007).",
+      "enum": [
+        "newly_allowed",
+        "newly_blocked"
+      ],
+      "title": "ImpactDirection",
+      "type": "string"
+    },
+    "ImpactFlow": {
+      "additionalProperties": false,
+      "description": "One changed flow found by the bounded ``differentialReachability`` query.\n\nAttributes:\n    flow: The flow.\n    src_zone: Its source zone, or ``None``.\n    dst_zone: Its destination zone, or ``None`` (e.g. a router loopback).\n    direction: ``newly_allowed`` or ``newly_blocked``.\n    old_dispositions: Its dispositions in the old snapshot, sorted, each once.\n    new_dispositions: Its dispositions in the new snapshot, sorted, each once.\n    covered_by: The rule whose traffic it is, or ``None`` for a side effect.",
+      "properties": {
+        "covered_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "direction": {
+          "$ref": "#/$defs/ImpactDirection"
+        },
+        "dst_zone": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,31}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dst Zone"
+        },
+        "flow": {
+          "$ref": "#/$defs/Flow"
+        },
+        "new_dispositions": {
+          "items": {
+            "$ref": "#/$defs/Disposition"
+          },
+          "maxItems": 10,
+          "minItems": 1,
+          "title": "New Dispositions",
+          "type": "array"
+        },
+        "old_dispositions": {
+          "items": {
+            "$ref": "#/$defs/Disposition"
+          },
+          "maxItems": 10,
+          "minItems": 1,
+          "title": "Old Dispositions",
+          "type": "array"
+        },
+        "src_zone": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,31}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Src Zone"
+        }
+      },
+      "required": [
+        "flow",
+        "src_zone",
+        "dst_zone",
+        "direction",
+        "old_dispositions",
+        "new_dispositions",
+        "covered_by"
+      ],
+      "title": "ImpactFlow",
+      "type": "object"
+    },
+    "ImpactGroup": {
+      "additionalProperties": false,
+      "description": "How many changed flows share a source zone, destination zone and direction.\n\nAttributes:\n    src_zone: Source zone, or ``None``.\n    dst_zone: Destination zone, or ``None``.\n    direction: ``newly_allowed`` or ``newly_blocked``.\n    count: Flows in the group (at least one).",
+      "properties": {
+        "count": {
+          "maximum": 10000000,
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "direction": {
+          "$ref": "#/$defs/ImpactDirection"
+        },
+        "dst_zone": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,31}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dst Zone"
+        },
+        "src_zone": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,31}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Src Zone"
+        }
+      },
+      "required": [
+        "src_zone",
+        "dst_zone",
+        "direction",
+        "count"
+      ],
+      "title": "ImpactGroup",
+      "type": "object"
+    },
+    "ImpactStatus": {
+      "description": "How complete the unintended-impact list is (ADR 0007).",
+      "enum": [
+        "complete",
+        "capped",
+        "timed_out",
+        "incomplete_input",
+        "error"
+      ],
+      "title": "ImpactStatus",
+      "type": "string"
+    },
+    "LineChange": {
+      "description": "How the responsible line differs between the old and new config (ADR 0006).",
+      "enum": [
+        "added",
+        "removed",
+        "changed",
+        "unchanged"
+      ],
+      "title": "LineChange",
       "type": "string"
     },
     "Link": {
@@ -223,6 +628,117 @@
       "title": "Link",
       "type": "object"
     },
+    "LinkCoverage": {
+      "additionalProperties": false,
+      "description": "Dependency links found in ``layer3Edges`` (C2).\n\nAttributes:\n    ok: Links present.\n    total: Links in the rule's dependency set.\n    missing: The links not present, sorted.",
+      "properties": {
+        "missing": {
+          "items": {
+            "$ref": "#/$defs/Link"
+          },
+          "maxItems": 256,
+          "title": "Missing",
+          "type": "array"
+        },
+        "ok": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "title": "Ok",
+          "type": "integer"
+        },
+        "total": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ok",
+        "total",
+        "missing"
+      ],
+      "title": "LinkCoverage",
+      "type": "object"
+    },
+    "LintCode": {
+      "description": "Advisory ACL lint codes (ADR 0013 item 9). A finding never changes a verdict.",
+      "enum": [
+        "PERMIT_IP_ANY_ANY",
+        "DENY_REMOVED_ABOVE_PERMIT",
+        "SHADOWED_LINE",
+        "SHADOWING_LINE",
+        "DENY_WITHOUT_LOG"
+      ],
+      "title": "LintCode",
+      "type": "string"
+    },
+    "LintFinding": {
+      "additionalProperties": false,
+      "description": "One advisory finding on the ACL diff. It never changes a verdict (ADR 0013 item 9).\n\nAttributes:\n    code: The finding's fixed code.\n    device: The device.\n    file: Config path inside the snapshot.\n    block: The ACL block.\n    line: 1-based line number (in the old file for a removed line, otherwise the new file).\n    text: The config line (untrusted, plain text only).\n    message: The fixed-template message.\n    batfish_confirmed: Whether ``filterLineReachability`` confirmed it, or ``None`` if not\n        checked.",
+      "properties": {
+        "batfish_confirmed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Batfish Confirmed"
+        },
+        "block": {
+          "maxLength": 300,
+          "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f]+$",
+          "title": "Block",
+          "type": "string"
+        },
+        "code": {
+          "$ref": "#/$defs/LintCode"
+        },
+        "device": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+          "title": "Device",
+          "type": "string"
+        },
+        "file": {
+          "pattern": "^configs/[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\.(cfg|txt)$",
+          "title": "File",
+          "type": "string"
+        },
+        "line": {
+          "maximum": 10000000,
+          "minimum": 1,
+          "title": "Line",
+          "type": "integer"
+        },
+        "message": {
+          "maxLength": 500,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Message",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 1000,
+          "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f]+$",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "device",
+        "file",
+        "block",
+        "line",
+        "text",
+        "message",
+        "batfish_confirmed"
+      ],
+      "title": "LintFinding",
+      "type": "object"
+    },
     "Priority": {
       "description": "Ranking output for a confirmed FAIL (M4). Not the rule's own priority.",
       "enum": [
@@ -232,6 +748,224 @@
       ],
       "title": "Priority",
       "type": "string"
+    },
+    "ResponsibleKind": {
+      "description": "What kind of config line decides a failing flow's new outcome (ADR 0006).",
+      "enum": [
+        "ACL_LINE",
+        "ROUTE"
+      ],
+      "title": "ResponsibleKind",
+      "type": "string"
+    },
+    "ResponsibleLine": {
+      "additionalProperties": false,
+      "description": "The config line that decides a failing flow's new outcome, mapped to both files (ADR 0006).\n\nAttributes:\n    kind: An ACL line or a route.\n    change: How the line differs between the old and new config.\n    device: The device the line is on.\n    file: Config path inside the snapshot, e.g. ``configs/edge.cfg``.\n    block: The config block that holds the line.\n    old_line: 1-based line number in the old file, or ``None`` if the line is not there.\n    new_line: 1-based line number in the new file, or ``None`` if the line is not there.\n    text: The line (untrusted, plain text only; masked in report copies only).",
+      "properties": {
+        "block": {
+          "maxLength": 300,
+          "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f]+$",
+          "title": "Block",
+          "type": "string"
+        },
+        "change": {
+          "$ref": "#/$defs/LineChange"
+        },
+        "device": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+          "title": "Device",
+          "type": "string"
+        },
+        "file": {
+          "pattern": "^configs/[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\.(cfg|txt)$",
+          "title": "File",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ResponsibleKind"
+        },
+        "new_line": {
+          "anyOf": [
+            {
+              "maximum": 10000000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "New Line"
+        },
+        "old_line": {
+          "anyOf": [
+            {
+              "maximum": 10000000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Old Line"
+        },
+        "text": {
+          "maxLength": 1000,
+          "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f]+$",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "change",
+        "device",
+        "file",
+        "block",
+        "old_line",
+        "new_line",
+        "text"
+      ],
+      "title": "ResponsibleLine",
+      "type": "object"
+    },
+    "Rollback": {
+      "additionalProperties": false,
+      "description": "The rollback check: the same rules and gate with the snapshots swapped (ADR 0013 item 4).\n\nIt models the end state (the old configs), not the order of rollback commands, and never\nchanges the forward verdict.\n\nAttributes:\n    status: ``restores_all`` (every rule PASS), ``breaks_rules`` (any FAIL) or ``unknown``\n        (any UNKNOWN and no FAIL).\n    rules: One entry per rule, R1 to R6 in order.",
+      "properties": {
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/RollbackRule"
+          },
+          "maxItems": 6,
+          "minItems": 6,
+          "title": "Rules",
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/RollbackStatus"
+        }
+      },
+      "required": [
+        "status",
+        "rules"
+      ],
+      "title": "Rollback",
+      "type": "object"
+    },
+    "RollbackRule": {
+      "additionalProperties": false,
+      "description": "The rollback verdict for one rule: does backing the change out keep the rule?\n\nAttributes:\n    rule: Rule id.\n    verdict: PASS, FAIL or UNKNOWN (UNKNOWN when the gate failed for the rule).\n    reason: One line explaining the verdict.",
+      "properties": {
+        "reason": {
+          "maxLength": 500,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Reason",
+          "type": "string"
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleId"
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        }
+      },
+      "required": [
+        "rule",
+        "verdict",
+        "reason"
+      ],
+      "title": "RollbackRule",
+      "type": "object"
+    },
+    "RollbackStatus": {
+      "description": "Summary of the rollback check over the six rules (ADR 0013 item 4).",
+      "enum": [
+        "restores_all",
+        "breaks_rules",
+        "unknown"
+      ],
+      "title": "RollbackStatus",
+      "type": "string"
+    },
+    "RootCause": {
+      "additionalProperties": false,
+      "description": "Why a ``changetwin`` FAIL happened: the flow, its paths, the line and the fix (ADR 0006).\n\nExactly one of ``responsible`` and ``not_found_reason`` is set: the tool never guesses a line\n(ADR 0012). A fix is proposed only for a found line, on the same device and file.\n\nAttributes:\n    flow: The failing flow (the first in the fixed sort order when several fail).\n    old_path: Its hops in the old snapshot.\n    new_path: Its hops in the new snapshot.\n    old_disposition: Its Batfish disposition in the old snapshot.\n    new_disposition: Its Batfish disposition in the new snapshot.\n    responsible: The responsible config line, or ``None`` if none was found.\n    not_found_reason: Why no line was found, or ``None`` if one was.\n    fix: The proposed fix, or ``None``.",
+      "properties": {
+        "fix": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FixSuggestion"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "flow": {
+          "$ref": "#/$defs/Flow"
+        },
+        "new_disposition": {
+          "$ref": "#/$defs/Disposition"
+        },
+        "new_path": {
+          "items": {
+            "$ref": "#/$defs/TraceHop"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "New Path",
+          "type": "array"
+        },
+        "not_found_reason": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Not Found Reason"
+        },
+        "old_disposition": {
+          "$ref": "#/$defs/Disposition"
+        },
+        "old_path": {
+          "items": {
+            "$ref": "#/$defs/TraceHop"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "Old Path",
+          "type": "array"
+        },
+        "responsible": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ResponsibleLine"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "flow",
+        "old_path",
+        "new_path",
+        "old_disposition",
+        "new_disposition",
+        "responsible",
+        "not_found_reason",
+        "fix"
+      ],
+      "title": "RootCause",
+      "type": "object"
     },
     "RuleId": {
       "description": "The six rule ids, the same in every network (PROJECT_SPEC section 3).",
@@ -248,13 +982,24 @@
     },
     "RuleResult": {
       "additionalProperties": false,
-      "description": "The result for one rule.\n\n``name``, ``expect``, ``rule_priority`` and ``protected`` are copies of the rule in\n``rules.yaml`` (the single source of truth); :func:`check_result_against_rules` verifies them\n(ADR 0004).\n\nAttributes:\n    rule: Rule id.\n    name: Copy of the rule name.\n    expect: Copy of the rule's ``expect``.\n    rule_priority: Copy of the rule's ``priority`` (1 to 3).\n    protected: Copy of the rule's ``protected`` flag.\n    verdict: PASS, FAIL or UNKNOWN.\n    reason: One line explaining the verdict.\n    checks: Coverage-gate outcomes.\n    missing_devices: Dependency devices without a usable file, sorted.\n    missing_links: Dependency links missing from ``layer3Edges``, sorted.\n    related_warnings: Warnings inside the dependency set (or unmapped), sorted.\n    unrelated_warnings: Warnings outside it, sorted; each has a block.\n    batfish: Batfish facts.\n    priority: Ranking output (High/Medium/Low) for a ChangeTwin FAIL, otherwise ``None``.",
+      "description": "The result for one rule.\n\n``name``, ``expect``, ``rule_priority`` and ``protected`` are copies of the rule in\n``rules.yaml`` (the single source of truth); :func:`check_result_against_rules` verifies them\n(ADR 0004).\n\nAttributes:\n    rule: Rule id.\n    name: Copy of the rule name.\n    expect: Copy of the rule's ``expect``.\n    rule_priority: Copy of the rule's ``priority`` (1 to 3).\n    protected: Copy of the rule's ``protected`` flag.\n    verdict: PASS, FAIL or UNKNOWN.\n    reason: One line explaining the verdict.\n    checks: Coverage-gate outcomes.\n    missing_devices: Dependency devices without a usable file, sorted.\n    missing_links: Dependency links missing from ``layer3Edges``, sorted.\n    related_warnings: Warnings inside the dependency set (or unmapped), sorted.\n    unrelated_warnings: Warnings outside it, sorted; each has a block.\n    batfish: Batfish facts.\n    priority: Ranking output (High/Medium/Low) for a ChangeTwin FAIL, otherwise ``None``.\n    root_cause: Required on every ``changetwin`` FAIL, ``None`` everywhere else (ADRs 0006,\n        0012).\n    dependency_coverage: ``changetwin`` only (ADR 0013 item 8); ``ratio`` 1 on a PASS or FAIL.\n        ``None`` (or left out) in the baseline workflows and in results from before Phase 2.",
       "properties": {
         "batfish": {
           "$ref": "#/$defs/BatfishFacts"
         },
         "checks": {
           "$ref": "#/$defs/Checks"
+        },
+        "dependency_coverage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DependencyCoverage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "expect": {
           "$ref": "#/$defs/Expect"
@@ -309,6 +1054,17 @@
           "maxItems": 1000,
           "title": "Related Warnings",
           "type": "array"
+        },
+        "root_cause": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RootCause"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "rule": {
           "$ref": "#/$defs/RuleId"
@@ -382,6 +1138,122 @@
       "title": "ToolVersions",
       "type": "object"
     },
+    "TraceHop": {
+      "additionalProperties": false,
+      "description": "One device on a flow's path, from a Batfish trace (ADRs 0006 and 0009).\n\nAttributes:\n    device: The device (Batfish node name).\n    in_interface: Interface the flow entered on, or ``None`` (for example, it started here).\n    out_interface: Interface the flow left by, or ``None`` (dropped or delivered here).\n    action: The deciding Batfish step type on this hop, e.g. ``FORWARDED`` or ``DENIED``.\n    filter: Name of the ACL that acted on the flow at this hop, or ``None``.",
+      "properties": {
+        "action": {
+          "pattern": "^[A-Z][A-Z_]{0,63}$",
+          "title": "Action",
+          "type": "string"
+        },
+        "device": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+          "title": "Device",
+          "type": "string"
+        },
+        "filter": {
+          "anyOf": [
+            {
+              "pattern": "^[!-~]{1,128}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Filter"
+        },
+        "in_interface": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^(GigabitEthernet|FastEthernet|TenGigabitEthernet|Ethernet|Loopback|Serial|Tunnel|Vlan|Port-channel)[0-9]+(/[0-9]+){0,2}(\\.[0-9]+)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "In Interface"
+        },
+        "out_interface": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "pattern": "^(GigabitEthernet|FastEthernet|TenGigabitEthernet|Ethernet|Loopback|Serial|Tunnel|Vlan|Port-channel)[0-9]+(/[0-9]+){0,2}(\\.[0-9]+)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Out Interface"
+        }
+      },
+      "required": [
+        "device",
+        "in_interface",
+        "out_interface",
+        "action",
+        "filter"
+      ],
+      "title": "TraceHop",
+      "type": "object"
+    },
+    "UnintendedImpact": {
+      "additionalProperties": false,
+      "description": "Changed flows beyond R1 to R6: evidence only, never a verdict (ADR 0007).\n\nAttributes:\n    status: ``complete``, ``capped``, ``timed_out``, ``incomplete_input`` or ``error``.\n    status_reason: Why the list is not complete (required for ``timed_out``, ``error`` and\n        ``incomplete_input``), or ``None``.\n    flows_found: How many changed flows the query returned.\n    flows: At most :data:`MAX_IMPACT_FLOWS` of them, in the fixed order.\n    groups: Every found flow counted by (source zone, destination zone, direction), sorted.",
+      "properties": {
+        "flows": {
+          "items": {
+            "$ref": "#/$defs/ImpactFlow"
+          },
+          "maxItems": 50,
+          "title": "Flows",
+          "type": "array"
+        },
+        "flows_found": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "title": "Flows Found",
+          "type": "integer"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/ImpactGroup"
+          },
+          "maxItems": 10000,
+          "title": "Groups",
+          "type": "array"
+        },
+        "status": {
+          "$ref": "#/$defs/ImpactStatus"
+        },
+        "status_reason": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Status Reason"
+        }
+      },
+      "required": [
+        "status",
+        "status_reason",
+        "flows_found",
+        "flows",
+        "groups"
+      ],
+      "title": "UnintendedImpact",
+      "type": "object"
+    },
     "Verdict": {
       "description": "The answer for one rule. Values equal the names: ``\"PASS\"``, ``\"FAIL\"``, ``\"UNKNOWN\"``.",
       "enum": [
@@ -425,6 +1297,33 @@
       "title": "Git Commit",
       "type": "string"
     },
+    "lint": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/LintFinding"
+          },
+          "maxItems": 1000,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Lint"
+    },
+    "rollback": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Rollback"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "rules": {
       "items": {
         "$ref": "#/$defs/RuleResult"
@@ -436,6 +1335,17 @@
     },
     "tool_versions": {
       "$ref": "#/$defs/ToolVersions"
+    },
+    "unintended_impact": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UnintendedImpact"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "workflow": {
       "$ref": "#/$defs/Workflow"

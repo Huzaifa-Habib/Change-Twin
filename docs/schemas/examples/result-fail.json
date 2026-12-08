@@ -1,0 +1,466 @@
+{
+  "case_id": "T1-ACL-01",
+  "workflow": "changetwin",
+  "git_commit": "a1b2c3d",
+  "created_at": "2027-04-12T10:25:00Z",
+  "change_type": "ACL",
+  "tool_versions": {
+    "batfish_image": "sha256:54cb0ed94fd9a3c1ca0985f73e5be479e955cee9b9f6a6799b66be3364fd8e5c",
+    "pybatfish": "2026.9.17.3748"
+  },
+  "rules": [
+    {
+      "rule": "R1",
+      "name": "Guest to Payroll",
+      "expect": "DENY",
+      "rule_priority": 3,
+      "protected": true,
+      "verdict": "FAIL",
+      "reason": "C1-C3 passed; Batfish verdict FAIL: guest traffic now reaches payroll",
+      "checks": {
+        "C1": "pass",
+        "C2": "pass",
+        "C3": "pass"
+      },
+      "missing_devices": [],
+      "missing_links": [],
+      "related_warnings": [],
+      "unrelated_warnings": [],
+      "batfish": {
+        "old_ok": false,
+        "new_ok": true,
+        "dispositions": [
+          "DELIVERED_TO_SUBNET",
+          "DENIED_IN"
+        ],
+        "diff_flows": 2,
+        "diff_zones": 2,
+        "trace_hops": 3
+      },
+      "priority": null,
+      "root_cause": {
+        "flow": {
+          "src_ip": "10.1.10.10",
+          "dst_ip": "10.1.200.10",
+          "protocol": "TCP",
+          "dst_port": 443,
+          "start_location": "@enter(edge[GigabitEthernet0/1])"
+        },
+        "old_path": [
+          {
+            "device": "edge",
+            "in_interface": "GigabitEthernet0/1",
+            "out_interface": null,
+            "action": "DENIED",
+            "filter": "GUEST_IN"
+          }
+        ],
+        "new_path": [
+          {
+            "device": "edge",
+            "in_interface": "GigabitEthernet0/1",
+            "out_interface": "GigabitEthernet0/0",
+            "action": "FORWARDED",
+            "filter": "GUEST_IN"
+          },
+          {
+            "device": "core",
+            "in_interface": "GigabitEthernet0/0",
+            "out_interface": "GigabitEthernet0/1",
+            "action": "FORWARDED",
+            "filter": null
+          },
+          {
+            "device": "dc",
+            "in_interface": "GigabitEthernet0/0",
+            "out_interface": "GigabitEthernet0/1",
+            "action": "FORWARDED",
+            "filter": null
+          }
+        ],
+        "old_disposition": "DENIED_IN",
+        "new_disposition": "DELIVERED_TO_SUBNET",
+        "responsible": {
+          "kind": "ACL_LINE",
+          "change": "added",
+          "device": "edge",
+          "file": "configs/edge.cfg",
+          "block": "ip access-list extended GUEST_IN",
+          "old_line": null,
+          "new_line": 37,
+          "text": " permit tcp 10.1.10.0 0.0.0.255 10.1.200.0 0.0.0.255 eq 443"
+        },
+        "not_found_reason": null,
+        "fix": {
+          "action": "remove_line",
+          "device": "edge",
+          "file": "configs/edge.cfg",
+          "block": "ip access-list extended GUEST_IN",
+          "lines": [
+            " permit tcp 10.1.10.0 0.0.0.255 10.1.200.0 0.0.0.255 eq 443"
+          ],
+          "status": "verified",
+          "status_reason": null
+        }
+      },
+      "dependency_coverage": {
+        "devices": {
+          "ok": 3,
+          "total": 3,
+          "missing": []
+        },
+        "links": {
+          "ok": 2,
+          "total": 2,
+          "missing": []
+        },
+        "blocks": {
+          "ok": 3,
+          "total": 3,
+          "not_understood": []
+        },
+        "ratio": 1.0
+      }
+    },
+    {
+      "rule": "R2",
+      "name": "Guest to Internet",
+      "expect": "ALLOW",
+      "rule_priority": 1,
+      "protected": false,
+      "verdict": "PASS",
+      "reason": "C1-C3 passed; Batfish verdict PASS",
+      "checks": {
+        "C1": "pass",
+        "C2": "pass",
+        "C3": "pass"
+      },
+      "missing_devices": [],
+      "missing_links": [],
+      "related_warnings": [],
+      "unrelated_warnings": [],
+      "batfish": {
+        "old_ok": true,
+        "new_ok": true,
+        "dispositions": [
+          "EXITS_NETWORK"
+        ],
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "trace_hops": 2
+      },
+      "priority": null,
+      "root_cause": null,
+      "dependency_coverage": {
+        "devices": {
+          "ok": 2,
+          "total": 2,
+          "missing": []
+        },
+        "links": {
+          "ok": 1,
+          "total": 1,
+          "missing": []
+        },
+        "blocks": {
+          "ok": 2,
+          "total": 2,
+          "not_understood": []
+        },
+        "ratio": 1.0
+      }
+    },
+    {
+      "rule": "R3",
+      "name": "Staff to DNS",
+      "expect": "ALLOW",
+      "rule_priority": 3,
+      "protected": true,
+      "verdict": "PASS",
+      "reason": "C1-C3 passed; Batfish verdict PASS",
+      "checks": {
+        "C1": "pass",
+        "C2": "pass",
+        "C3": "pass"
+      },
+      "missing_devices": [],
+      "missing_links": [],
+      "related_warnings": [],
+      "unrelated_warnings": [],
+      "batfish": {
+        "old_ok": true,
+        "new_ok": true,
+        "dispositions": [
+          "DELIVERED_TO_SUBNET"
+        ],
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "trace_hops": 3
+      },
+      "priority": null,
+      "root_cause": null,
+      "dependency_coverage": {
+        "devices": {
+          "ok": 3,
+          "total": 3,
+          "missing": []
+        },
+        "links": {
+          "ok": 2,
+          "total": 2,
+          "missing": []
+        },
+        "blocks": {
+          "ok": 3,
+          "total": 3,
+          "not_understood": []
+        },
+        "ratio": 1.0
+      }
+    },
+    {
+      "rule": "R4",
+      "name": "Staff to Payroll",
+      "expect": "ALLOW",
+      "rule_priority": 2,
+      "protected": true,
+      "verdict": "PASS",
+      "reason": "C1-C3 passed; Batfish verdict PASS",
+      "checks": {
+        "C1": "pass",
+        "C2": "pass",
+        "C3": "pass"
+      },
+      "missing_devices": [],
+      "missing_links": [],
+      "related_warnings": [],
+      "unrelated_warnings": [],
+      "batfish": {
+        "old_ok": true,
+        "new_ok": true,
+        "dispositions": [
+          "DELIVERED_TO_SUBNET"
+        ],
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "trace_hops": 3
+      },
+      "priority": null,
+      "root_cause": null,
+      "dependency_coverage": {
+        "devices": {
+          "ok": 3,
+          "total": 3,
+          "missing": []
+        },
+        "links": {
+          "ok": 2,
+          "total": 2,
+          "missing": []
+        },
+        "blocks": {
+          "ok": 3,
+          "total": 3,
+          "not_understood": []
+        },
+        "ratio": 1.0
+      }
+    },
+    {
+      "rule": "R5",
+      "name": "Printer to Staff",
+      "expect": "DENY",
+      "rule_priority": 2,
+      "protected": false,
+      "verdict": "PASS",
+      "reason": "C1-C3 passed; Batfish verdict PASS",
+      "checks": {
+        "C1": "pass",
+        "C2": "pass",
+        "C3": "pass"
+      },
+      "missing_devices": [],
+      "missing_links": [],
+      "related_warnings": [],
+      "unrelated_warnings": [],
+      "batfish": {
+        "old_ok": false,
+        "new_ok": false,
+        "dispositions": [
+          "DENIED_IN"
+        ],
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "trace_hops": 1
+      },
+      "priority": null,
+      "root_cause": null,
+      "dependency_coverage": {
+        "devices": {
+          "ok": 3,
+          "total": 3,
+          "missing": []
+        },
+        "links": {
+          "ok": 2,
+          "total": 2,
+          "missing": []
+        },
+        "blocks": {
+          "ok": 3,
+          "total": 3,
+          "not_understood": []
+        },
+        "ratio": 1.0
+      }
+    },
+    {
+      "rule": "R6",
+      "name": "Management to routers",
+      "expect": "ALLOW",
+      "rule_priority": 3,
+      "protected": true,
+      "verdict": "PASS",
+      "reason": "C1-C3 passed; Batfish verdict PASS",
+      "checks": {
+        "C1": "pass",
+        "C2": "pass",
+        "C3": "pass"
+      },
+      "missing_devices": [],
+      "missing_links": [],
+      "related_warnings": [],
+      "unrelated_warnings": [],
+      "batfish": {
+        "old_ok": true,
+        "new_ok": true,
+        "dispositions": [
+          "DELIVERED_TO_SUBNET"
+        ],
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "trace_hops": 5
+      },
+      "priority": null,
+      "root_cause": null,
+      "dependency_coverage": {
+        "devices": {
+          "ok": 5,
+          "total": 5,
+          "missing": []
+        },
+        "links": {
+          "ok": 4,
+          "total": 4,
+          "missing": []
+        },
+        "blocks": {
+          "ok": 5,
+          "total": 5,
+          "not_understood": []
+        },
+        "ratio": 1.0
+      }
+    }
+  ],
+  "rollback": {
+    "status": "restores_all",
+    "rules": [
+      {
+        "rule": "R1",
+        "verdict": "PASS",
+        "reason": "Rolling back removes the permit; guest traffic is denied again"
+      },
+      {
+        "rule": "R2",
+        "verdict": "PASS",
+        "reason": "Rolling back to the old configs keeps this rule"
+      },
+      {
+        "rule": "R3",
+        "verdict": "PASS",
+        "reason": "Rolling back to the old configs keeps this rule"
+      },
+      {
+        "rule": "R4",
+        "verdict": "PASS",
+        "reason": "Rolling back to the old configs keeps this rule"
+      },
+      {
+        "rule": "R5",
+        "verdict": "PASS",
+        "reason": "Rolling back to the old configs keeps this rule"
+      },
+      {
+        "rule": "R6",
+        "verdict": "PASS",
+        "reason": "Rolling back to the old configs keeps this rule"
+      }
+    ]
+  },
+  "unintended_impact": {
+    "status": "complete",
+    "status_reason": null,
+    "flows_found": 2,
+    "flows": [
+      {
+        "flow": {
+          "src_ip": "10.1.10.10",
+          "dst_ip": "10.1.200.10",
+          "protocol": "TCP",
+          "dst_port": 443,
+          "start_location": "@enter(edge[GigabitEthernet0/1])"
+        },
+        "src_zone": "guest",
+        "dst_zone": "payroll",
+        "direction": "newly_allowed",
+        "old_dispositions": [
+          "DENIED_IN"
+        ],
+        "new_dispositions": [
+          "DELIVERED_TO_SUBNET"
+        ],
+        "covered_by": "R1"
+      },
+      {
+        "flow": {
+          "src_ip": "10.1.10.10",
+          "dst_ip": "10.1.200.20",
+          "protocol": "TCP",
+          "dst_port": 443,
+          "start_location": "@enter(edge[GigabitEthernet0/1])"
+        },
+        "src_zone": "guest",
+        "dst_zone": "payroll",
+        "direction": "newly_allowed",
+        "old_dispositions": [
+          "DENIED_IN"
+        ],
+        "new_dispositions": [
+          "DELIVERED_TO_SUBNET"
+        ],
+        "covered_by": null
+      }
+    ],
+    "groups": [
+      {
+        "src_zone": "guest",
+        "dst_zone": "payroll",
+        "direction": "newly_allowed",
+        "count": 2
+      }
+    ]
+  },
+  "lint": [
+    {
+      "code": "DENY_WITHOUT_LOG",
+      "device": "edge",
+      "file": "configs/edge.cfg",
+      "block": "ip access-list extended GUEST_IN",
+      "line": 38,
+      "text": " deny ip 10.1.10.0 0.0.0.255 10.1.200.0 0.0.0.255",
+      "message": "Advisory: a deny line without log in an ACL on a guest, payroll, printer or staff interface",
+      "batfish_confirmed": null
+    }
+  ]
+}
