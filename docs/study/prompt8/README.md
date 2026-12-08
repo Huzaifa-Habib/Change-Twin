@@ -79,6 +79,7 @@ Then practise section (e) aloud until you can give it in about a minute.
 | #66 | Owais (M1) | Secret masking moved into `changetwin.masking` (Phase 2 task 3) | [`PR-66.md`](PR-66.md) |
 | #69 | Owais (M1) | Config blocks and line mapping (`ios_blocks.py`) | [`PR-69.md`](PR-69.md) |
 | #68 | Owais (M1) | Inventory loader and dependency sets (Phase 2 task 2) | [`PR-68.md`](PR-68.md) |
+| #72 | Huzaifa (M5) | Read-only API and web app on mock data (Phase 2 task 7) | [`PR-72.md`](PR-72.md) |
 
 Packs for the other members' merged PRs (#4, #10, #19, #20, #22, #23) are written by their own agents.
 
