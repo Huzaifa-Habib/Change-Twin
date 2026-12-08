@@ -17,6 +17,7 @@ Example:
 __all__ = [
     "ChangeTwinError",
     "ConfigTextError",
+    "DependencyError",
     "FeatureRowError",
     "GoldenFileError",
     "LeakageError",
@@ -24,6 +25,7 @@ __all__ = [
     "PatchError",
     "SchemaError",
     "TrainingError",
+    "UnsafePathError",
     "UploadRejectedError",
 ]
 
@@ -78,6 +80,22 @@ class ModelIntegrityError(TrainingError):
     """A model file is missing its SHA-256 record, or its SHA-256 does not match the record.
 
     The model is never unpickled in this case: joblib files are pickles and can run code.
+    """
+
+
+class UnsafePathError(ChangeTwinError):
+    """A path or folder name would leave its base folder or is not an accepted name.
+
+    Examples: a case name that breaks the identifier rule, ``..`` in a path, a symlink, or a path
+    that resolves outside the base folder (module M1, ``changetwin/inventory.py``).
+    """
+
+
+class DependencyError(ChangeTwinError):
+    """A dependency set cannot be built because a rule and the inventory do not agree.
+
+    Examples: a rule whose source or destination zone, or one of whose destination devices, is not
+    in the inventory (module M1, ``changetwin/dependency.py``).
     """
 
 
