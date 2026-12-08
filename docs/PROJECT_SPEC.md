@@ -149,7 +149,7 @@ Both are changes to the format that all four members approved in Phase 0, so eac
 ## 5. Modules
 | Module | Package files | Owner |
 |---|---|---|
-| M1 Input & Inventory | `ios_blocks.py`, `inventory.py`, `dependency.py`, `secrets.py` | Owais |
+| M1 Input & Inventory | `ios_blocks.py`, `inventory.py`, `dependency.py`, `masking.py` | Owais |
 | M2 Batfish Verification | `batfish_client.py` | Hasan |
 | M3 Coverage Gate | `gate.py`, `verdict.py`, `pipeline.py`, `cli.py` | Hasan |
 | M4 Failure Ranking | `features.py`, `ranking.py`, `ml/` | Jahanzaib |

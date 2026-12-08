@@ -58,7 +58,7 @@ below depends on them; none of them is re-guessed here.
 
 ### Round 1 (no shared files; run in parallel)
 
-#### 1. [ ] Config blocks and line mapping
+#### 1. [x] Config blocks and line mapping (done by owais-m1, review: Owais; #69)
 - **Owner:** Owais (`owais-m1`) · **Branch:** `m1/ios-blocks` · **Depends on:** nothing
 - **Files:** `changetwin/ios_blocks.py`, `tests/unit/test_ios_blocks.py`, `changetwin/README.md` section.
 - **What it does:** splits a config into blocks (PROJECT_SPEC §6: a block starts at an unindented line and owns
@@ -72,7 +72,7 @@ below depends on them; none of them is re-guessed here.
   demo cases (block names and line ranges match the Phase 1 warnings, e.g. demo case 3 line 37 is in
   `GUEST_IN`).
 
-#### 2. [ ] Inventory loader and dependency sets
+#### 2. [x] Inventory loader and dependency sets (done by owais-m1, review: Owais; #68)
 - **Owner:** Owais (`owais-m1`) · **Branch:** `m1/dependency-sets` · **Depends on:** nothing (uses task 1's
   block names through a small interface agreed in the PR)
 - **Files:** `changetwin/inventory.py`, `changetwin/dependency.py`, their unit tests.
@@ -84,17 +84,17 @@ below depends on them; none of them is re-guessed here.
   (every returned link lies on a simple path; the source and destination devices are always included);
   rejection of a rule whose zone or device is not in the inventory.
 
-#### 3. [ ] Secret masking moved into M1
+#### 3. [x] Secret masking moved into M1 (done by owais-m1, review: Owais; #66)
 - **Owner:** Owais (`owais-m1`) · **Branch:** `m1/secrets` · **Depends on:** nothing
-- **Files:** `changetwin/secrets.py`, its tests. `tools/evidence.py` keeps working unchanged in this task;
-  Hasan switches it to import from `changetwin.secrets` in task 13 (issue opened by Owais).
+- **Files:** `changetwin/masking.py`, its tests. `tools/evidence.py` keeps working unchanged in this task;
+  Hasan switches it to import from `changetwin.masking` in task 13 (issue opened by Owais).
 - **What it does:** the masking of passwords and community strings for evidence and report copies only
   (threat model C35), moved from `tools/evidence.py` into the spec's M1 module so the API and the report use the
   same code. Never applied to files given to Batfish.
 - **Tests:** the Phase 1 masking tests carried over, plus Hypothesis (idempotent, spacing kept, an injected
   secret never survives, text without trigger words unchanged).
 
-#### 4. [ ] Batfish client and the Phase 2 experiments
+#### 4. [x] Batfish client and the Phase 2 experiments (done by hasan-m2-m3, review: Hasan; #75)
 - **Owner:** Hasan (`hasan-m2-m3`) · **Branch:** `m2/batfish-client` · **Depends on:** nothing
 - **Files:** `changetwin/batfish_client.py`, unit and integration tests, `docs/batfish_notes.md` (new sections),
   `tools/experiments/` (new scripts).
@@ -108,7 +108,7 @@ below depends on them; none of them is re-guessed here.
 - **Tests:** unit tests on the saved `evidence/demo/` answers; integration on T1–T3 and the demo cases; a
   test that no Batfish network is left behind.
 
-#### 5. [ ] Result format changes for Phase 2 (one schema PR, four-member review)
+#### 5. [x] Result format changes for Phase 2 (one schema PR, four-member review) (done by huzaifa-m5, review: all four members; #71)
 - **Owner:** Huzaifa (`huzaifa-m5`) · **Branch:** `m5/schema-phase-2` · **Depends on:** nothing
 - **Files:** `changetwin/schema.py`, `docs/schemas/`, `docs/schemas/examples/`, `web/src/report/result.ts`
   types, tests.
@@ -123,7 +123,7 @@ below depends on them; none of them is re-guessed here.
   approvals in `docs/approvals/phase-2-formats.md`. Tasks 8 to 13 write these fields, so this PR is merged
   before them.
 
-#### 6. [ ] ML features and the rule-based baseline
+#### 6. [x] ML features and the rule-based baseline (done by jahanzaib-m4, review: Jahanzaib; #70)
 - **Owner:** Jahanzaib (`jahanzaib-m4`) · **Branch:** `m4/features-baseline` · **Depends on:** nothing (reads
   the Phase 0 `result.json` fields; `MIXED` from task 5 is handled when it lands)
 - **Files:** `changetwin/features.py`, `ml/baseline.py`, their tests.
@@ -133,7 +133,7 @@ below depends on them; none of them is re-guessed here.
 - **Tests:** each feature on hand-made results; Hypothesis on value ranges; the baseline's rules on fixed
   examples; an architecture test that `changetwin/features.py` imports nothing from `ml/`.
 
-#### 7. [ ] API and web app on mock data
+#### 7. [x] API and web app on mock data (done by huzaifa-m5, review: Huzaifa; #72)
 - **Owner:** Huzaifa (`huzaifa-m5`) · **Branch:** `m5/api-mock` · **Depends on:** nothing (uses the existing
   example results; switches to task 5's examples when merged)
 - **Files:** `api/` (FastAPI app, routes, settings), `web/src/` (fetch from the API), tests,
@@ -206,7 +206,7 @@ below depends on them; none of them is re-guessed here.
 #### 13. [ ] Pipeline, CLI and the evidence hash chain
 - **Owner:** Hasan (`hasan-m2-m3`) · **Branch:** `m3/pipeline-cli` · **Depends on:** 3, 8–12
 - **Files:** `changetwin/pipeline.py`, `changetwin/cli.py`, `tools/evidence.py` (hash chain, import of
-  `changetwin.secrets`), tests.
+  `changetwin.masking`), tests.
 - **What it does:** runs a case end to end under a chosen workflow (or all three) and writes one
   `result.json` per workflow; the evidence manifest gains `result_sha256` and `prev_manifest_sha256`, and
   `python -m tools.evidence verify <case>` reports any mismatch (ADR 0013 item 6). The CLI refuses unsafe paths
@@ -273,7 +273,7 @@ below depends on them; none of them is re-guessed here.
 | Scope creep from the added items | delays | every item is already in an ADR; anything new needs an ADR and the user's approval |
 
 ## Decisions (answered by the user on 5 Dec 2026: "yes to all three")
-1. **Masking in M1 (task 3):** the masking moves from `tools/evidence.py` into `changetwin/secrets.py`, and
+1. **Masking in M1 (task 3):** the masking moves from `tools/evidence.py` into `changetwin/masking.py` (named `masking`, not `secrets`, because `.gitignore` and the secret-file pre-commit guard block any `secrets.*` file; the guards were kept), and
    `tools/evidence.py` imports it in task 13.
 2. **CLI exit codes, defined in this phase (task 13):** 0 = every rule PASS, 1 = any FAIL, 2 = any UNKNOWN (and
    no FAIL), 3 = input error. ADR 0012 item 5 and ADR 0013 item 3 reuse them; ADR 0013 open question 2 is
