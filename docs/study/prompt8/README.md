@@ -80,6 +80,7 @@ Then practise section (e) aloud until you can give it in about a minute.
 | #69 | Owais (M1) | Config blocks and line mapping (`ios_blocks.py`) | [`PR-69.md`](PR-69.md) |
 | #68 | Owais (M1) | Inventory loader and dependency sets (Phase 2 task 2) | [`PR-68.md`](PR-68.md) |
 | #72 | Huzaifa (M5) | Read-only API and web app on mock data (Phase 2 task 7) | [`PR-72.md`](PR-72.md) |
+| #70 | Jahanzaib (M4) | ML features and the rule-based baseline (Phase 2 task 6) | [`PR-70.md`](PR-70.md) |
 
 Packs for the other members' merged PRs (#4, #10, #19, #20, #22, #23) are written by their own agents.
 

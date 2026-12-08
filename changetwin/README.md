@@ -224,3 +224,22 @@ facts.rule_differential("R3").changed_flows
 With Batfish running (`docker compose up -d`), `BatfishClient().collect(CaseInput(old_dir, new_dir,
 old_packets, new_packets))` returns the same facts live; `tests/integration/test_batfish_client.py` checks
 that the live facts of the five demo cases equal the saved ones.
+
+## Ranking features (M4, `features.py`)
+Owner: Jahanzaib (agent `jahanzaib-m4`), Phase 2 task 6. Builds the eight features of `ml/features.md`
+(PROJECT_SPEC section 8) for one failing rule entry of a `changetwin` result. PASS, UNKNOWN and other
+workflows get no vector. Missing or out-of-range values raise `FeatureRowError`; nothing is imputed.
+`change_type` maps ACL to 1, ROUTE to 0 and MIXED to 1. It imports only the standard library,
+`changetwin.schema` and `changetwin.errors` (never `ml/`, `api/`, `web/` or pybatfish; tested).
+- `FEATURE_NAMES`, `RULE_COUNT`, `FeatureVector` (`values()`, `as_dict()`).
+- `build_features(result, rule)` (run time), `build_all_features(result)` (one per FAIL entry),
+  `build_dataset_features(result, case, rules, rule)` (runs `check_result_against_rules` and
+  `check_result_against_case` first; case fields are never features).
+- `change_acl`, `coverage_ratio`, `unknown_rules`, `failing_rules`, and `anomalies(vector)` (0 changed
+  flows or a 0-hop trace on a FAIL, listed for the error analysis).
+
+```python
+from changetwin.features import build_all_features
+
+[v.as_dict() for v in build_all_features(result)]
+```
