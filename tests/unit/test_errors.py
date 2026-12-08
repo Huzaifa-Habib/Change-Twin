@@ -10,6 +10,7 @@ from changetwin.errors import (
     BatfishServiceError,
     ChangeTwinError,
     ConfigTextError,
+    DependencyError,
     FeatureRowError,
     GoldenFileError,
     LeakageError,
@@ -17,6 +18,7 @@ from changetwin.errors import (
     PatchError,
     SchemaError,
     TrainingError,
+    UnsafePathError,
     UploadRejectedError,
 )
 
@@ -25,6 +27,8 @@ SUBCLASSES = [
     GoldenFileError,
     UploadRejectedError,
     TrainingError,
+    UnsafePathError,
+    DependencyError,
     ConfigTextError,
     PatchError,
 ]
@@ -66,6 +70,7 @@ def test_public_names_match_all() -> None:
             "BatfishServiceError",
             "ChangeTwinError",
             "ConfigTextError",
+            "DependencyError",
             "FeatureRowError",
             "GoldenFileError",
             "LeakageError",
@@ -73,6 +78,7 @@ def test_public_names_match_all() -> None:
             "PatchError",
             "SchemaError",
             "TrainingError",
+            "UnsafePathError",
             "UploadRejectedError",
         ]
     )

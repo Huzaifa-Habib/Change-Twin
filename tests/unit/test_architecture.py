@@ -6,6 +6,8 @@ The rules are data, so later phases extend them by adding rows, not code:
   allowed only for a file named in :data:`IMPORT_EXCEPTIONS` (M2's
   ``changetwin/batfish_client.py`` for ``pybatfish``).
 - :data:`ALLOWED_IMPORTS_ONLY`: a file may import only the listed modules plus the standard library.
+- :data:`ALLOWED_CHANGETWIN_MODULES`: the only ``changetwin`` modules a package may import (``api/``
+  uses the formats and errors, never engine internals).
 - :data:`BANNED_CALLS`: calls that must never appear in the listed packages.
 - :data:`FORBIDDEN_PATH_SEGMENTS`: folder names a package must not name in a string literal (so
   ``ml/`` cannot open ``cases/``, where case specs and, from Phase 4, label sheets live).
@@ -31,8 +33,14 @@ ROOT = Path(__file__).parents[2]
 IMPORT_BOUNDARIES: dict[str, frozenset[str]] = {
     "changetwin": frozenset({"api", "web", "tools", "pybatfish"}),
     "ml": frozenset({"api", "web", "tools", "pybatfish"}),
+    "api": frozenset({"ml", "web", "tools", "pybatfish"}),
 }
 """Package folder -> top-level modules it must not import."""
+
+ALLOWED_CHANGETWIN_MODULES: dict[str, frozenset[str]] = {
+    "api": frozenset({"changetwin.schema", "changetwin.errors"}),
+}
+"""Package folder -> the only ``changetwin`` modules it may import (Phase 2 task 7)."""
 
 IMPORT_EXCEPTIONS: dict[str, frozenset[str]] = {
     # The M2 edge; tests/unit/test_batfish_client.py checks the imports sit in its edge functions.
@@ -43,6 +51,8 @@ IMPORT_EXCEPTIONS: dict[str, frozenset[str]] = {
 ALLOWED_IMPORTS_ONLY: dict[str, frozenset[str]] = {
     "changetwin/schema.py": frozenset({"pydantic", "yaml", "changetwin.errors"}),
     "changetwin/masking.py": frozenset(),
+    "changetwin/inventory.py": frozenset({"changetwin.errors", "changetwin.schema"}),
+    "changetwin/dependency.py": frozenset({"networkx", "changetwin.errors", "changetwin.schema"}),
 }
 """File -> the only non-standard-library modules it may import."""
 
@@ -166,6 +176,32 @@ def allowed_only_findings(source: str, file: str, allowed: frozenset[str]) -> li
     return findings
 
 
+def changetwin_module_findings(source: str, file: str, allowed: frozenset[str]) -> list[Finding]:
+    """Flag every ``changetwin`` module imported by ``file`` that is not in ``allowed``.
+
+    ``from changetwin import x`` counts as importing ``changetwin.x``; a bare ``import changetwin``
+    is flagged, because it gives access to every module.
+    """
+    modules: list[tuple[int, str]] = []
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module == "changetwin":
+            modules.extend((node.lineno, f"changetwin.{alias.name}") for alias in node.names)
+    plain = [(line, module) for line, module in imported_modules(tree) if module != "changetwin"]
+    bare = [
+        (node.lineno, alias.name)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import)
+        for alias in node.names
+        if alias.name == "changetwin"
+    ]
+    return [
+        Finding(file, line, f"imports '{module}', not in its allowed list")
+        for line, module in [*modules, *plain, *bare]
+        if _top(module) == "changetwin" and module not in allowed
+    ]
+
+
 def banned_call_findings(source: str, file: str) -> list[Finding]:
     tree = ast.parse(source)
     findings = []
@@ -261,6 +297,20 @@ def test_allowed_imports_only(file: str) -> None:
     assert not findings, "\n".join(map(str, findings))
 
 
+@pytest.mark.parametrize("package", sorted(ALLOWED_CHANGETWIN_MODULES))
+def test_allowed_changetwin_modules(package: str) -> None:
+    files = python_files(package)
+    assert files, f"{package}/ has no Python files"
+    findings = [
+        finding
+        for path in files
+        for finding in changetwin_module_findings(
+            path.read_text(encoding="utf-8"), rel(path), ALLOWED_CHANGETWIN_MODULES[package]
+        )
+    ]
+    assert not findings, "\n".join(map(str, findings))
+
+
 @pytest.mark.parametrize("package", SCANNED_PACKAGES)
 def test_no_banned_calls(package: str) -> None:
     files = python_files(package)
@@ -335,6 +385,39 @@ def test_import_boundary_checker_catches(snippet: str) -> None:
 )
 def test_import_boundary_checker_catches_ml(snippet: str) -> None:
     assert import_boundary_findings(snippet, "ml/x.py", "ml")
+
+
+@pytest.mark.parametrize(
+    "snippet",
+    [
+        "import ml.train",
+        "from tools.evidence import main",
+        "from pybatfish.client.session import Session",
+        "import web",
+    ],
+)
+def test_import_boundary_checker_catches_api(snippet: str) -> None:
+    assert import_boundary_findings(snippet, "api/x.py", "api")
+
+
+@pytest.mark.parametrize(
+    ("snippet", "bad"),
+    [
+        ("from changetwin.schema import Result", False),
+        ("from changetwin.errors import ChangeTwinError", False),
+        ("import changetwin.schema", False),
+        ("from changetwin import schema, errors", False),
+        ("import fastapi\nfrom api.store import ResultStore", False),
+        ("import changetwin", True),
+        ("from changetwin.golden import load_golden_dir", True),
+        ("from changetwin import gate", True),
+        ("import changetwin.batfish_client", True),
+        ("import importlib\nimportlib.import_module('changetwin.pipeline')", True),
+    ],
+)
+def test_changetwin_module_checker(snippet: str, bad: bool) -> None:
+    allowed = ALLOWED_CHANGETWIN_MODULES["api"]
+    assert bool(changetwin_module_findings(snippet, "api/x.py", allowed)) is bad
 
 
 def test_import_boundary_checker_lets_ml_use_changetwin() -> None:
