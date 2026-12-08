@@ -128,4 +128,49 @@ mask_line("enable secret 5 $1$abcd$xyz")
 # ('enable secret 5 <masked>', 1)
 mask_text("hostname edge\nsnmp-server community public RO\n")
 # ('hostname edge\nsnmp-server community <masked> RO\n', 1)
+
+## Inventory loader and dependency sets (M1, Phase 2 task 2)
+
+**`inventory.py`** is the file edge of M1. It finds the inputs of a lab network folder (`inventory.json`,
+`rules.yaml`, `configs/`) or a case folder (`inventory_old.json`, `inventory_new.json`, `rules.yaml`,
+`old/configs/`, `new/configs/`), keeps every path inside a base folder, and validates through `schema.py`
+(YAML only through `yaml.safe_load`).
+- `resolve_inside(base, *parts)`: joins relative parts; refuses absolute parts, `..`, symlinks and anything that
+  resolves outside `base` (`UnsafePathError`). `resolve_named_dir(base, name)` also checks the identifier rule.
+- `load_network(folder, base=...)` → `NetworkInputs`; `load_case_inputs(folder, base=...)` → `CaseInputs`
+  (both inventories, same topology, every rule zone and device in each inventory; otherwise `SchemaError`).
+- `read_configs(snapshot_folder, base=...)` → `ConfigFiles`: device name → text for readable `.cfg`/`.txt`
+  files, and `unreadable` (file, reason) for files over 20 MB, not UTF-8, badly named or duplicated. A missing
+  file is not an error here: the coverage gate (C1) reports it.
+
+**`dependency.py`** builds the dependency set of PROJECT_SPEC section 6 for each rule in one snapshot.
+- `build_graph(inventory)`: a NetworkX multigraph, one edge per inventory link (key = link index).
+- `path_elements(graph, source, targets)`: devices and links on any simple path. It does not list paths; it
+  uses the biconnected components (block-cut tree), which gives the same answer in polynomial time. A
+  Hypothesis test compares it with a brute-force listing of every simple path.
+- `dependency_set(inventory, rule, configs)` → `DependencySet` with `devices`, `links`, `interfaces` (link
+  interfaces plus source and destination zone interfaces), `acl_blocks`, `undefined_acls`, `routing_blocks`
+  (`router …` and each `ip route …` line on the path devices), `devices_without_config`, and `blocks` (interface,
+  ACL and routing blocks, for gate check C3). `dependency_sets(inventory, rules, configs)` does all six rules.
+- Blocks are named by `BlockRef(device, header)`, the block's first line as written (`ip access-list extended
+  GUEST_IN`, `router ospf 1`, `ip route 0.0.0.0 0.0.0.0 203.0.113.2`; numbered ACLs `access-list N`).
+  `read_config_summary` is a minimal reader of block headers and `ip access-group` lines. Switching it to
+  `ios_blocks.py` (its block kinds and ACL blocks) is a planned round-2 follow-up; the `BlockRef` names stay.
+- A rule naming a zone or device that is not in the inventory raises `DependencyError`.
+
+Note on T2: edge, core1, core2, floor1, floor2 and dc form one biconnected component, so every simple path
+between two of them may pass through any other (for example floor1–core1–floor2–core2–dc). Every T2 rule
+except R6 therefore depends on all six of these devices and their nine links.
+
+**Example**
+```python
+from pathlib import Path
+from changetwin.dependency import dependency_sets
+from changetwin.inventory import load_case_inputs, read_configs
+
+case = load_case_inputs(Path("cases/demo/case1"), base=Path("cases"))
+configs = read_configs(Path("cases/demo/case1/new"), base=Path("cases"))
+r1 = dependency_sets(case.inventory_new, case.rules, configs.texts)["R1"]
+r1.devices, r1.devices_without_config
+# (('core', 'dc', 'edge'), ('core',))
 ```

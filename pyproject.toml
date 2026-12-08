@@ -7,6 +7,7 @@ requires-python = ">=3.12,<3.13"
 authors = [{ name = "ChangeTwin team (SSUET FYDP group CNS-14)" }]
 dependencies = [
     "fastapi>=0.165.2",
+    "networkx>=3.7",
     "pydantic>=2.14.4",
     "pyyaml>=6.0.4",
     "uvicorn>=0.55.0",
@@ -23,6 +24,7 @@ dev = [
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
+    "types-networkx>=3.6.1.20261204",
     "types-pyyaml>=6.0.12.20261122",
     # The ml group (scikit-learn, joblib) is part of dev so tests, mypy and pip-audit cover ml/;
     # the core install (`dependencies`) stays light.
