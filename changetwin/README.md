@@ -36,6 +36,100 @@ summary_line(cases, Path("tests/golden"))
 ```
 Command line: `uv run python -m changetwin.golden check tests/golden`.
 
+## `ios_blocks.py`: config blocks and line mapping (M1, Phase 2 task 1)
+
+**Purpose.** Pure text handling of Cisco IOS configs for the rest of the engine. No Batfish, no
+`api`/`web`/`ml` imports (checked by `tests/unit/test_ios_blocks.py`).
+
+**Block rules** (PROJECT_SPEC section 6, with the measured Batfish behaviour of
+`docs/batfish_notes.md` experiments 1 and 2):
+- A block starts at a line with no leading whitespace and owns the indented lines under it.
+- A blank line or a `!` in column 0 ends a block and belongs to no block. An indented ` !` stays inside
+  the open block. An indented line with no open block belongs to no block.
+- Consecutive numbered `access-list N` lines with the same `N` are one block named `access-list N`.
+- A multi-line `banner motd ^C ... ^C` is one block up to its closing delimiter.
+- Block names are the header with whitespace runs made single; kinds are `acl`, `routing` (`router ...`
+  and each `ip route ...` line), `interface`, `banner` and `other`.
+- Lines are numbered from 1 and only `\n` breaks a line (`\r\n` counts once), the numbering Batfish uses
+  for `parseWarning.Line` on LF and CRLF files (experiment 2). A carriage return without a line feed is
+  refused with `ConfigTextError`, because Batfish's numbering for it was never measured.
+
+**Line mapping.** `ParsedConfig.map_line(line)` and `locate(snapshot, file, line)` return a
+`LineMapping` with the containing block and, by Phase 1 finding 4, the block that ends on the line just
+before (a warning on the first line after a block counts against that block too, because Batfish reports
+`ip inspect` on the next line). Two blocks that touch, such as consecutive `ip route` lines, therefore
+both count for a warning on the second one. A line outside every block, or a file not in the snapshot, is
+`mapped == False`; the coverage gate must count such a warning as related (C3).
+
+**Block diff.** `diff_configs(old, new)` and `diff_snapshots(old, new)` compare blocks by name (all
+blocks of one name together) and give `BlockChange` items (`added`, `removed`, `modified`) with the
+removed and added lines and their own line numbers. Trailing whitespace and LF/CRLF are not changes.
+
+**Patched copy (ADR 0006).** `apply_edits(config, edits)` is the pure text edit; `build_patched_copy`
+copies a snapshot into a fresh `tempfile.mkdtemp` folder inside a work folder (outside the input) and
+applies `LineEdit`s (`remove`, `insert_before`, `replace`, addressed by original line number, with an
+optional `expected` text guard). `patched_copy` is the context manager that deletes the copy afterwards.
+The input folder is only read; symbolic links and unsafe file names raise `PatchError`.
+
+**Public interface**
+- Types: `ConfigLine`, `Block` (`name`, `kind`, `lines`, `start`, `end`, `acl_name`, `interface_name`),
+  `BlockKind`, `ParsedConfig` (`text()`, `line()`, `block_at()`, `map_line()`, `blocks_named()`,
+  `acl_blocks()`), `LineMapping` (`block`, `previous`, `blocks`, `block_names`, `mapped`),
+  `BlockChange`, `ChangeStatus`, `FileDiff`, `LineEdit`, `EditAction`.
+- Functions: `split_lines`, `parse_config`, `read_config`, `read_snapshot`, `locate`, `diff_configs`,
+  `diff_snapshots`, `apply_edits`, `build_patched_copy`, `patched_copy`.
+- Errors (in `errors.py`): `ConfigTextError`, `PatchError`.
+
+**Example** (demo case 3)
+```python
+from pathlib import Path
+from changetwin.ios_blocks import diff_snapshots, locate, read_snapshot
+
+new = read_snapshot(Path("cases/demo/case3/new"))
+locate(new, "configs/edge.cfg", 37).block_names
+# ('ip access-list extended GUEST_IN',)
+old = read_snapshot(Path("cases/demo/case3/old"))
+[
+    (c.name, c.status.value, [l.number for l in c.added_lines])
+    for d in diff_snapshots(old, new)
+    for c in d.changes
+]
+# [('ip access-list extended GUEST_IN', 'modified', [37])]
+
+## Secret masking (`masking.py`, M1)
+
+**Purpose.** Mask passwords and community strings in the copies ChangeTwin shares: the evidence files
+and the report (threat model control C34). **Never** call it on a config given to Batfish (control C35): a
+masked line can itself cause a parse warning and change the verdict. The module is pure and imports only
+the standard library (checked by `tests/unit/test_architecture.py`). It was moved here from
+`tools/evidence.py` in Phase 2 task 3 with the same behaviour; `tools/evidence.py` switches to it in task 13.
+The file is not called `secrets.py` (the name in the first plan) because `.gitignore` and the pre-commit
+hook `forbid-secret-files` block that name on purpose.
+
+**What it masks.** The word after `password`, `secret`, `authentication-key`, `key-string` and `md5` (after
+an optional one-digit encryption type), the word after `community`, the community of
+`snmp-server host <addr> [traps|informs] [version <v> [<level>]] <community>`, and server keys
+(`tacacs-server key`, `radius-server key`, and `key <type> <value>` in a server block). Keywords match whole
+words in any case. Each secret becomes `<masked>`; all spacing and line endings stay exactly as they were,
+and masking twice changes nothing.
+
+**Public names**
+- `MASK`: the replacement text, `"<masked>"`.
+- `mask_line(line)`, `mask_text(text)`: return the masked text and the number of values replaced.
+- `mask_value(value)`: masks every string inside a JSON value; keys, numbers, booleans and nulls are kept.
+- `mask_answer(answer)`: masks only `answerElements[i].rows` of a raw Batfish answer and returns a copy.
+- `JsonValue`: the type of a value parsed from JSON.
+
+**Example**
+```python
+from changetwin.masking import mask_line, mask_text
+
+mask_line("enable secret 5 $1$abcd$xyz")
+# ('enable secret 5 <masked>', 1)
+mask_text("hostname edge\nsnmp-server community public RO\n")
+# ('hostname edge\nsnmp-server community <masked> RO\n', 1)
+```
+
 ## `batfish_client.py` (M2, Batfish client; owner Hasan)
 
 **Purpose.** Loads the old and new snapshots of a case into Batfish and returns the PROJECT_SPEC section 6

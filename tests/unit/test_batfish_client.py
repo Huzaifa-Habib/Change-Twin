@@ -849,6 +849,13 @@ def _imports_with_owner(tree: ast.Module) -> Iterator[tuple[str, str, int]]:
             elif isinstance(child, ast.ImportFrom) and child.module and child.level == 0:
                 yield child.module, func, child.lineno
             else:
+                if (
+                    isinstance(child, ast.Call)
+                    and ast.unparse(child.func) in {"importlib.import_module", "import_module"}
+                    and child.args
+                    and isinstance(child.args[0], ast.Constant)
+                ):
+                    yield str(child.args[0].value), func, child.lineno
                 yield from visit(child, cls, func)
 
     yield from visit(tree, "", "")
@@ -859,9 +866,15 @@ def test_import_walker_names_owners() -> None:
         "import json\n"
         "class A:\n    def m(self):\n        import pybatfish\n"
         "def f():\n    def g():\n        from pybatfish.x import y\n"
+        "def h():\n    m = importlib.import_module('pybatfish.z')\n"
     )
     found = [(m, o) for m, o, _ in _imports_with_owner(ast.parse(source))]
-    assert found == [("json", ""), ("pybatfish", "A.m"), ("pybatfish.x", "f")]
+    assert found == [
+        ("json", ""),
+        ("pybatfish", "A.m"),
+        ("pybatfish.x", "f"),
+        ("pybatfish.z", "h"),
+    ]
 
 
 def test_pybatfish_is_imported_only_inside_the_edge() -> None:

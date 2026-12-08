@@ -13,10 +13,11 @@ them as frozen dataclasses (:class:`CaseFacts`). It has three layers, kept apart
    are asked of which snapshot, against a :class:`BatfishBackend`. No pybatfish here either, so
    the same code runs on the saved demo evidence in unit tests.
 3. **The Batfish I/O edge** (:class:`PybatfishBackend`, :class:`BatfishClient`,
-   :func:`temporary_network`). Only this layer imports pybatfish, and only inside its functions,
-   so the rest of the package works without the ``integration`` dependency group. Every run uses
-   its own network ``<prefix>-<12 hex digits>`` that is deleted when the run ends, also on
-   failure (``docs/batfish_notes.md``, "Per-run network names").
+   :func:`temporary_network`). Only this layer imports pybatfish, and only inside its functions
+   (through :func:`importlib.import_module`, so ``mypy --strict`` passes with and without
+   pybatfish installed), so the rest of the package works without the ``integration`` group.
+   Every run uses its own network ``<prefix>-<12 hex digits>`` that is deleted when the run
+   ends, also on failure (``docs/batfish_notes.md``, "Per-run network names").
 
 Behaviour this module relies on, each measured and recorded in ``docs/batfish_notes.md``:
 ``reachability`` returns example flows, so an ALLOW rule holds when there is no ``FAILURE`` row
@@ -50,6 +51,7 @@ Example:
 
 from __future__ import annotations
 
+import importlib
 import ipaddress
 import json
 import logging
@@ -1446,14 +1448,13 @@ class PybatfishBackend:
     @staticmethod
     def _constraints(packets: PacketSpec) -> tuple[Any, Any]:
         """Build pybatfish ``PathConstraints`` and ``HeaderConstraints`` for packets."""
-        from pybatfish.datamodel.flow import HeaderConstraints, PathConstraints  # noqa: PLC0415
-
-        headers = HeaderConstraints(
+        flow = importlib.import_module("pybatfish.datamodel.flow")
+        headers = flow.HeaderConstraints(
             srcIps=packets.src_ips,
             dstIps=packets.dst_ips,
             applications=list(packets.applications) or None,
         )
-        return PathConstraints(startLocation=packets.start), headers
+        return flow.PathConstraints(startLocation=packets.start), headers
 
     def reachability(self, snapshot: str, packets: PacketSpec, action: str) -> object:
         """Run ``reachability`` for one set of packets and one action.
@@ -1493,8 +1494,7 @@ class PybatfishBackend:
         Returns:
             The versions.
         """
-        import pybatfish  # noqa: PLC0415
-
+        pybatfish = importlib.import_module("pybatfish")
         reported = self._session.get_component_versions()
         return BatfishVersions(
             batfish=str(reported.get("Batfish")),
@@ -1505,17 +1505,16 @@ class PybatfishBackend:
 
 def _open_session(host: str, port: int) -> Any:
     """Open a pybatfish session (no network chosen yet)."""
-    from pybatfish.client.session import Session  # noqa: PLC0415
-
+    session = importlib.import_module("pybatfish.client.session")
     logging.getLogger("pybatfish").setLevel(logging.WARNING)
-    return Session(host=host, port=port)
+    return session.Session(host=host, port=port)
 
 
 def _service_errors() -> tuple[type[BaseException], ...]:
     """Return the exception types that mean "the Batfish service failed"."""
-    from pybatfish.exception import BatfishException  # noqa: PLC0415
-
-    return (OSError, BatfishException)
+    exception = importlib.import_module("pybatfish.exception")
+    batfish_exception: type[BaseException] = exception.BatfishException
+    return (OSError, batfish_exception)
 
 
 @dataclass(frozen=True)

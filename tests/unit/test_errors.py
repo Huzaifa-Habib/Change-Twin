@@ -9,16 +9,25 @@ from changetwin.errors import (
     BatfishInputError,
     BatfishServiceError,
     ChangeTwinError,
+    ConfigTextError,
     FeatureRowError,
     GoldenFileError,
     LeakageError,
     ModelIntegrityError,
+    PatchError,
     SchemaError,
     TrainingError,
     UploadRejectedError,
 )
 
-SUBCLASSES = [SchemaError, GoldenFileError, UploadRejectedError, TrainingError]
+SUBCLASSES = [
+    SchemaError,
+    GoldenFileError,
+    UploadRejectedError,
+    TrainingError,
+    ConfigTextError,
+    PatchError,
+]
 TRAINING_SUBCLASSES = [FeatureRowError, LeakageError, ModelIntegrityError]
 
 
@@ -56,10 +65,12 @@ def test_public_names_match_all() -> None:
             "BatfishInputError",
             "BatfishServiceError",
             "ChangeTwinError",
+            "ConfigTextError",
             "FeatureRowError",
             "GoldenFileError",
             "LeakageError",
             "ModelIntegrityError",
+            "PatchError",
             "SchemaError",
             "TrainingError",
             "UploadRejectedError",
