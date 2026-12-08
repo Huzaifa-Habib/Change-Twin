@@ -15,6 +15,10 @@ Example:
 """
 
 __all__ = [
+    "BatfishAnswerError",
+    "BatfishError",
+    "BatfishInputError",
+    "BatfishServiceError",
     "ChangeTwinError",
     "ConfigTextError",
     "DependencyError",
@@ -113,4 +117,31 @@ class PatchError(ChangeTwinError):
     Examples: a line edit whose line number is out of range or whose expected text does not match,
     a file name that could leave the copy's folder, or a work folder inside the input folder. The
     input folder is never written, so this error never leaves it changed.
+    """
+
+
+class BatfishError(ChangeTwinError):
+    """Base class for the errors of the Batfish client (M2, ``changetwin/batfish_client.py``)."""
+
+
+class BatfishInputError(BatfishError):
+    """A snapshot folder or a network-name prefix given to the Batfish client is not acceptable.
+
+    Examples: the folder does not exist, has no ``configs/`` folder, holds a link, or the prefix
+    does not match the allowed pattern. Nothing is sent to Batfish in this case.
+    """
+
+
+class BatfishServiceError(BatfishError):
+    """The Batfish service could not be reached, or it failed while loading or answering.
+
+    The message names the step that failed; the details go to the log.
+    """
+
+
+class BatfishAnswerError(BatfishError):
+    """A Batfish answer does not have the shape the client relies on.
+
+    Examples: the status is not ``SUCCESS``, a column measured in ``docs/batfish_notes.md`` is
+    missing, or a value has the wrong type. The client never guesses a missing value.
     """
