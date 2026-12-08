@@ -26,6 +26,7 @@ __all__ = [
     "GoldenFileError",
     "LeakageError",
     "ModelIntegrityError",
+    "OutOfScopeChangeError",
     "PatchError",
     "SchemaError",
     "TrainingError",
@@ -117,6 +118,16 @@ class PatchError(ChangeTwinError):
     Examples: a line edit whose line number is out of range or whose expected text does not match,
     a file name that could leave the copy's folder, or a work folder inside the input folder. The
     input folder is never written, so this error never leaves it changed.
+    """
+
+
+class OutOfScopeChangeError(ChangeTwinError):
+    """An upload's change cannot be checked, so it is refused at the input boundary (issue #5).
+
+    Examples: the old and new configs do not differ; the change touches neither ACL nor routing
+    configuration; or a changed line is out of scope (NAT, VPN, Wi-Fi, IPv6, a routing protocol
+    other than OSPF) or not understood (module M1, ``changetwin/change_type.py``). The message
+    never repeats config text beyond a command keyword.
     """
 
 

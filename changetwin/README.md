@@ -175,6 +175,56 @@ r1.devices, r1.devices_without_config
 # (('core', 'dc', 'edge'), ('core',))
 ```
 
+## `change_type.py`: change type of a user upload (M1, Phase 2 task 12, issue #5)
+
+**Purpose.** A dataset case states its `change_type` in `case.yaml`; a user upload has none, so this module
+derives it from the block diff of the old and new snapshots (ADR 0004, PROJECT_SPEC section 4): `ACL`,
+`ROUTE` or `MIXED`. A change it cannot check is refused with `OutOfScopeChangeError` (in
+`changetwin/errors.py`). The API message for it comes with the upload endpoint (Phase 3, M5). Pure text
+handling: it imports only the standard library, `errors`, `ios_blocks`, `masking` and `schema` (tested).
+
+**What each added or removed line counts as.** The module fails closed: a line is accepted only when it is
+on one of these lists.
+
+| Class | Lines |
+|---|---|
+| ACL | entries of `ip access-list standard\|extended NAME` (`[seq] permit\|deny\|remark`); numbered IPv4 `access-list N permit\|deny\|remark` (N in 1-199, 1300-2699); `ip access-group NAME in\|out` on an interface (applying an ACL is an ACL change) |
+| ROUTE | `router ospf N` and its sub-commands in `OSPF_COMMANDS` (`redistribute` only of `static`, `connected`, `ospf`); IPv4 static routes `ip route PREFIX MASK ...`; `ip ospf ...` on an interface |
+| Neutral (accepted, sets no type) | `hostname`, `version`, `end`, a closed `banner`, an indented `!`; the header of an Ethernet or loopback interface and its `description`, `ip address`, `shutdown` (with or without `no`) |
+| Out of scope (refused) | NAT, VPN (`crypto`, tunnel, dialer, virtual-template interfaces), Wi-Fi, IPv6, VRFs, routing protocols other than OSPF and static routes (`OUT_OF_SCOPE_COMMANDS`) |
+| Unknown (refused) | everything else, for example `ntp server`, `ip helper-address`, a subinterface, or an indented line under a command with no sub-mode |
+
+**Decision.** Any out-of-scope or unknown line refuses the whole change, even next to a valid ACL edit. Then:
+ACL lines only give `ACL`, routing lines only give `ROUTE`, both give `MIXED`, and neither (an empty diff, or
+only interface descriptions, addresses, host names or banners) is refused.
+
+**Extra fail-closed checks.** A changed indented line outside every block (the block diff cannot see it, but
+Batfish may read it) is refused; so is a change in a banner that is never closed (it would hide later lines as
+banner text). A file that is only in the old snapshot is not classified: it is missing input, which the
+coverage gate reports (C1); it is listed in `missing_from_new`. A file only in the new snapshot is classified
+line by line.
+
+**Messages.** Plain text. They name the file (only when it is a plain path), line number, snapshot and a fixed
+reason, plus at most two keyword-shaped words of the masked line (`ip nat`), never names, addresses or
+secrets; at most `MAX_LISTED_FINDINGS` lines are listed and the rest counted. All checks are word-based and
+linear; a 1 MB line is classified in milliseconds (tested).
+
+**Public interface.** `classify_change(old, new)` -> `ChangeClassification` (`change_type`, `acl_blocks`,
+`routing_blocks`, `missing_from_new`); `derive_change_type(old, new)` -> `ChangeType`;
+`classify_snapshots(old_dir, new_dir)` reads two snapshot folders; `classify_line(kind, block_name, text)` ->
+`LineVerdict` (`line_class`, `reason`); `LineClass`, `BlockRef`, `ScopeFinding`, `OSPF_COMMANDS`,
+`OUT_OF_SCOPE_COMMANDS`, `MAX_LISTED_FINDINGS`.
+
+**Example** (demo case 1: an ACL entry added, `core.cfg` left out of the new snapshot)
+```python
+from pathlib import Path
+from changetwin.change_type import classify_snapshots
+
+result = classify_snapshots(Path("cases/demo/case1/old"), Path("cases/demo/case1/new"))
+result.change_type, result.missing_from_new
+# (<ChangeType.ACL: 'ACL'>, ('configs/core.cfg',))
+```
+
 ## `batfish_client.py` (M2, Batfish client; owner Hasan)
 
 **Purpose.** Loads the old and new snapshots of a case into Batfish and returns the PROJECT_SPEC section 6
