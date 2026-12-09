@@ -84,6 +84,7 @@ Then practise section (e) aloud until you can give it in about a minute.
 | #70 | Jahanzaib (M4) | ML features and the rule-based baseline (Phase 2 task 6) | [`PR-70.md`](PR-70.md) |
 | #75 | Hasan (M2) | Batfish client and Phase 2 experiments (Phase 2 task 4) | [`PR-75.md`](PR-75.md) |
 | #77 | Hasan (M3) | Coverage gate C1 to C4 and dependency coverage (Phase 2 task 8) | [`PR-77.md`](PR-77.md) |
+| #82 | Hasan (M3) | Verdicts, three workflows and the rollback check (Phase 2 task 9) | [`PR-82.md`](PR-82.md) |
 
 Packs for the other members' merged PRs (#4, #10, #19, #20, #22, #23) are written by their own agents.
 
