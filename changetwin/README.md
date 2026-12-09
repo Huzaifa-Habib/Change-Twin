@@ -310,6 +310,68 @@ result.coverage.devices.missing, result.coverage.ratio
 # (('core',), 0.9167)
 ```
 
+## `verdict.py` (M3, verdicts, the three workflows and the rollback check; owner Hasan)
+
+**Purpose.** Turns the Batfish facts (M2) and the gate result (task 8) into one verdict per rule, PASS, FAIL or
+UNKNOWN, with a one-line plain-text reason (PROJECT_SPEC section 6, ADR 0008), and gives the rollback check
+(ADR 0013 item 4). Pure: no Batfish call, no file read.
+
+**"ok"** means the rule's traffic got through: any destination for DENY, every destination for ALLOW. Because
+`reachability` returns example flows (Phase 1 experiment 4), DENY is ok with at least one `SUCCESS` row and
+ALLOW is ok with no `FAILURE` row. A rule with no row for either action was not analysed: that raises
+`BatfishAnswerError` instead of reading an empty `FAILURE` run as "every destination reached".
+
+**Batfish verdict.** DENY: FAIL if `new_ok and not old_ok`. ALLOW: FAIL if `old_ok and not new_ok`. Otherwise
+PASS. A DENY rule whose traffic already got through in the old snapshot is a PASS by this definition (the change
+did not cause it); the reason says "already got through in old".
+
+**Workflows**
+| Workflow | Verdict | Checks |
+|---|---|---|
+| `batfish_only` (B1) | the Batfish verdict; never UNKNOWN | all `skipped` |
+| `any_warning` (B2) | UNKNOWN if either snapshot has any `parseWarning`, `initIssues` or `undefinedReferences` row, or any file not `PASSED`; otherwise the Batfish verdict | all `skipped` |
+| `changetwin` | UNKNOWN with the gate's reason if a gate check failed; otherwise the Batfish verdict | the gate's |
+
+**Rollback** (`changetwin` only). The reverse change, new to old, through the same gate: UNKNOWN with the
+forward reason exactly when the forward gate failed, otherwise the Batfish verdict with `old_ok` and `new_ok`
+swapped. Summary: `restores_all`, `breaks_rules` (any FAIL) or `unknown` (any UNKNOWN, no FAIL). It never
+changes a forward verdict (a test runs the forward verdicts with the rollback check on and off).
+
+**Fail closed.** A `changetwin` PASS or FAIL needs a gate result for the same rule with C1, C2 and C3 all
+`pass`, no reason and dependency coverage 1; a failed gate needs a `fail` and a reason. Anything else raises
+`GateError`. Batfish file names and statuses in a B2 reason are escaped (control characters and tabs shown as
+`\xNN`), at most five are named, and every reason is cut to 500 characters. A Hypothesis test checks the core
+property: `changetwin` never gives PASS or FAIL when any gate check failed.
+
+**Demo cases** (saved evidence; R1 matches the table in `docs/phases/PHASE-2.md` task 14). Letters are R1 to
+R6: P = PASS, F = FAIL, U = UNKNOWN.
+
+| Case | `batfish_only` | `any_warning` | `changetwin` | rollback |
+|---|---|---|---|---|
+| 1 missing device | PPFFPF | PPFFPF | UPUUUU | UPUUUU, `unknown` |
+| 2 missing link | PPFFPF | PPFFPF | UPUUPU | UPUUPU, `unknown` |
+| 3 `log GUESTTAG` | PPPPPP | UUUUUU | UUPPPP | UUPPPP, `unknown` |
+| 4 `log-input` | PPPPPP | UUUUUU | UUPPPP | UUPPPP, `unknown` |
+| 5 safe, unrelated warning | PPPPPP | UUUUUU | PPPPUP | PPPPUP, `unknown` |
+
+**Public API.** `traffic_ok(expect, reach, snapshot)`, `batfish_verdict(expect, old_ok, new_ok)`,
+`traffic_facts(rule, facts)` giving `TrafficFacts` (`verdict`, `rollback_verdict`), `snapshot_noise(facts,
+snapshot)` giving `SnapshotNoise`, `verdict_batfish_only`, `verdict_any_warning`, `verdict_changetwin` giving a
+`RuleVerdict`, `decide(workflow, rules, facts, gates)` for R1 to R6, `rollback_rule`, `rollback_status`,
+`rollback_check(rules, facts, gates)` giving the schema's `Rollback`. Errors: `BatfishAnswerError`, `GateError`.
+
+**Example**
+```python
+from changetwin.schema import Workflow
+from changetwin.verdict import decide, rollback_check
+
+# rules, facts and the gate results as in the gate.py example above (evaluate_gate(RULE_IDS, views))
+[v.verdict.value for v in decide(Workflow.CHANGETWIN, case.rules, facts, gates)]
+# ['UNKNOWN', 'PASS', 'UNKNOWN', 'UNKNOWN', 'UNKNOWN', 'UNKNOWN']
+rollback_check(case.rules, facts, gates).status
+# <RollbackStatus.UNKNOWN: 'unknown'>
+```
+
 ## Ranking features (M4, `features.py`)
 Owner: Jahanzaib (agent `jahanzaib-m4`), Phase 2 task 6. Builds the eight features of `ml/features.md`
 (PROJECT_SPEC section 8) for one failing rule entry of a `changetwin` result. PASS, UNKNOWN and other
