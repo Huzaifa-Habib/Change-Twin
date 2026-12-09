@@ -6,6 +6,13 @@ All notable changes to ChangeTwin are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Phase 2 round 1 (8 Dec 2026): `changetwin/masking.py` (#66), `changetwin/ios_blocks.py` (#69),
+  `changetwin/inventory.py` and `changetwin/dependency.py` (#68), `changetwin/batfish_client.py` with
+  experiments 8–10 (#75), the Phase 2 result format: root cause, dependency coverage, rollback, unintended
+  impact and lint (#71), `changetwin/features.py` and `ml/baseline.py` (#70), and a read-only API and web app
+  on mock data with security tests and rate limits (#72).
+
 ## [v0.1-labs] - 2026-12-05
 
 Phase 1 (Lab networks & proof) closed. Verification evidence is in `docs/phases/PHASE-1.md`; the supervisor
