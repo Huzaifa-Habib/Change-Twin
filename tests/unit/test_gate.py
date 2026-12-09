@@ -19,7 +19,9 @@ from typing import TypedDict, Unpack
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from pydantic import TypeAdapter
 
+from changetwin import gate
 from changetwin.batfish_client import (
     FileStatus,
     Flow,
@@ -41,6 +43,7 @@ from changetwin.dependency import DependencySet, dependency_set, dependency_sets
 from changetwin.errors import ChangeTwinError, GateError
 from changetwin.gate import (
     MAX_LISTED_WARNINGS,
+    MAX_REASON_CHARS,
     MAX_SNAPSHOT_WARNINGS,
     MAX_TEXT_CHARS,
     NO_TEXT,
@@ -54,6 +57,7 @@ from changetwin.gate import (
     evaluate_gate,
     evaluate_rule,
     place_warning,
+    reason_text,
     snapshot_warnings,
 )
 from changetwin.inventory import load_case_inputs, read_configs
@@ -64,10 +68,12 @@ from changetwin.schema import (
     ChangeType,
     CheckStatus,
     ConfigWarning,
+    DependencyCoverage,
     Disposition,
     Expect,
     Inventory,
     Link,
+    Reason,
     ResultBody,
     Rollback,
     RollbackRule,
@@ -581,15 +587,71 @@ def test_gate_refuses_more_warnings_than_a_result_can_list() -> None:
         _gate(_view(parse_warnings=warnings))
 
 
-@pytest.mark.parametrize("header", ["ip route 10.0.0.0  bad", "ip route " + "9" * 400])
-def test_gate_refuses_a_dependency_block_name_the_result_cannot_hold(header: str) -> None:
+@pytest.mark.parametrize(
+    ("header", "stored"),
+    [
+        ("ip route 10.0.0.0 \x01 bad", "ip route 10.0.0.0 \\x01 bad"),
+        ("ip route 10.0.0.0\tbad", "ip route 10.0.0.0 bad"),
+        ("ip route x\ud800", "ip route x\\ud800"),
+        ("ip route " + "9" * 400, "ip route " + "9" * 288 + "..."),
+    ],
+)
+def test_coverage_stores_an_odd_dependency_block_name_escaped_and_fails_closed(
+    header: str, stored: str
+) -> None:
+    """Regression (#77 review): a block name from config text never breaks the result format.
+
+    The block is not in the config, so C3 fails; its name is stored escaped and cut to 300.
+    """
     view = _view()
     deps = view.dependencies[R1]
     deps = dataclasses.replace(
         deps, routing_blocks=(*deps.routing_blocks, DependencyBlock("a", header))
     )
+    result = _gate(dataclasses.replace(view, dependencies={R1: deps}))
+    assert _statuses(result) == (PASS, PASS, FAIL)
+    assert [ref.block for ref in result.coverage.blocks.not_understood] == [stored]
+    _assert_fits_the_result_format(result)
+    assert result.reason is not None
+    assert "\t" not in result.reason
+
+
+def test_coverage_that_the_format_still_rejects_raises_gate_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Defensive path: a coverage the models reject becomes GateError, never a raw error."""
+    monkeypatch.setattr(gate, "_block_label", lambda name: "")
     with pytest.raises(GateError, match="dependency coverage cannot be stored"):
-        _gate(dataclasses.replace(view, dependencies={R1: deps}))
+        _gate(_view(parse_warnings=[_pw(A_SRC_IN_ENTRY)]))
+
+
+def test_two_block_names_escaped_alike_count_once_and_fail_if_either_fails() -> None:
+    view = _view()
+    deps = view.dependencies[R1]
+    odd = (
+        DependencyBlock("a", "ip route " + "7" * 400),
+        DependencyBlock("a", "ip route " + "7" * 401),
+    )
+    deps = dataclasses.replace(deps, routing_blocks=(*deps.routing_blocks, *odd))
+    result = _gate(dataclasses.replace(view, dependencies={R1: deps}))
+    assert len(result.coverage.blocks.not_understood) == 1
+    _assert_fits_the_result_format(result)
+
+
+def test_reason_text_escapes_the_tab_that_display_text_keeps() -> None:
+    assert display_text("a\tb") == "a\tb"  # ConfigText allows a tab (unchanged API)
+    assert reason_text("a\tb") == "a\\x09b"  # Reason does not
+    assert reason_text("x\n\x00\x7f\ud800") == "x\\x0a\\x00\\x7f\\ud800"
+    assert reason_text("") == NO_TEXT
+    assert reason_text("r" * 600) == "r" * 497 + "..."
+    assert len(reason_text("\x00" * 5_000_000)) == MAX_REASON_CHARS
+
+
+@given(st.text(max_size=1200))
+def test_reason_text_always_fits_the_reason_field(text: str) -> None:
+    shown = reason_text(text)
+    assert 1 <= len(shown) <= MAX_REASON_CHARS
+    _REASON.validate_python(shown)
 
 
 def test_place_warning_refuses_a_file_the_result_cannot_hold() -> None:
@@ -620,43 +682,81 @@ def test_display_text_always_fits_the_result_format(text: str) -> None:
     ConfigWarning(snapshot=NEW, file="configs/a.cfg", line=1, text=shown, block=None, device=None)
 
 
-@given(st.text(max_size=600))
-def test_reasons_are_always_plain_text_within_the_limit(text: str) -> None:
-    # A block name with any characters must still give a valid one-line reason.
-    raw_header = "ip route " + text.replace("\n", " ").replace("\r", " ")
-    block = DependencyBlock("a", raw_header)
-    view = _view()
-    deps = view.dependencies[R1]
-    deps = dataclasses.replace(deps, routing_blocks=(*deps.routing_blocks, block))
-    try:
-        result = _gate(dataclasses.replace(view, dependencies={R1: deps}))
-    except GateError as exc:  # a header the result format cannot hold stops the gate (fail closed)
-        assert "dependency coverage cannot be stored" in str(exc)
-        return
+_REASON: TypeAdapter[str] = TypeAdapter(Reason)
+
+
+def _assert_fits_the_result_format(result: GateResult) -> None:
+    """Every string the gate produces validates against the result models (round trip)."""
     if result.reason is not None:
-        RuleResult(
-            rule=R1,
-            name="x",
-            expect=Expect.DENY,
-            rule_priority=3,
-            protected=True,
-            verdict=Verdict.UNKNOWN,
-            reason=result.reason,
-            checks=result.checks,
-            missing_devices=result.missing_devices,
-            missing_links=result.missing_links,
-            related_warnings=result.related_warnings,
-            unrelated_warnings=result.unrelated_warnings,
-            batfish=BatfishFacts(
-                old_ok=False,
-                new_ok=False,
-                dispositions=(),
-                diff_flows=0,
-                diff_zones=0,
-                trace_hops=0,
-            ),
-            priority=None,
-        )
+        _REASON.validate_python(result.reason)
+    DependencyCoverage.model_validate(result.coverage.model_dump())
+    for warning in (*result.related_warnings, *result.unrelated_warnings):
+        ConfigWarning.model_validate(warning.model_dump())
+    RuleResult(
+        rule=R1,
+        name="x",
+        expect=Expect.DENY,
+        rule_priority=3,
+        protected=True,
+        verdict=Verdict.PASS if result.passed else Verdict.UNKNOWN,
+        reason=result.reason or "all inputs present and understood",
+        checks=result.checks,
+        missing_devices=result.missing_devices,
+        missing_links=result.missing_links,
+        related_warnings=result.related_warnings,
+        unrelated_warnings=result.unrelated_warnings,
+        batfish=BatfishFacts(
+            old_ok=False,
+            new_ok=False,
+            dispositions=(),
+            diff_flows=0,
+            diff_zones=0,
+            trace_hops=0,
+        ),
+        priority=None,
+        dependency_coverage=result.coverage,
+    )
+
+
+# Any text at all: tabs, every control character, lone surrogates, any Unicode.
+_ANY_TEXT = st.text(st.characters(codec=None, exclude_categories=()), max_size=400)
+_FILE_STEMS = st.one_of(
+    st.from_regex(r"[A-Za-z0-9][A-Za-z0-9_-]{0,20}", fullmatch=True),
+    st.text(max_size=30),
+)
+
+
+@given(header=_ANY_TEXT, warning_text=_ANY_TEXT, stem=_FILE_STEMS, line=st.integers(-2, 40))
+def test_every_reason_and_coverage_string_fits_the_result_format(
+    header: str, warning_text: str, stem: str, line: int
+) -> None:
+    """#77 review: arbitrary block names, file names and warning text never give a bad string.
+
+    The odd header goes into the config (as a block of its own) and into the dependency set; a
+    warning with arbitrary text lands on an arbitrary line of an arbitrary file. The gate either
+    gives a result whose every string validates, or refuses with GateError for a warning file the
+    result format cannot hold (documented); it never returns a string the format rejects.
+    """
+    one_line = header.replace("\n", " ").replace("\r", " ")
+    config = (
+        A_CFG.replace("end\n", f"{one_line}\n bad line\n!\nend\n") if one_line.strip() else A_CFG
+    )
+    view = _view(
+        texts={"a": config, "b": B_CFG},
+        parse_warnings=[_pw(line, warning_text, file=f"configs/{stem}.cfg")],
+        m1_texts={"a": A_CFG, "b": B_CFG},
+    )
+    deps = view.dependencies[R1]
+    deps = dataclasses.replace(
+        deps, routing_blocks=(*deps.routing_blocks, DependencyBlock("a", "ip route " + header))
+    )
+    view = dataclasses.replace(view, dependencies={R1: deps})
+    try:
+        result = _gate(view)
+    except GateError as exc:
+        assert "not a configs/ file name the result format can hold" in str(exc)
+        return
+    _assert_fits_the_result_format(result)
 
 
 def test_long_adversarial_input_is_handled_quickly() -> None:

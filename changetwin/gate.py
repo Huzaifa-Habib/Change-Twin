@@ -36,8 +36,11 @@ result format cannot hold. Input that cannot be judged at all (a rule without a 
 without reachability facts, a warning file the result format cannot hold, more warnings than
 :data:`MAX_SNAPSHOT_WARNINGS`) raises :class:`~changetwin.errors.GateError`, so no verdict is
 given. Batfish strings and config text are untrusted: they are never evaluated, only compared,
-escaped (:func:`display_text`) and cut to a bounded length; the only regular expression applied to
-them is anchored, has no nested repetition and runs on a length-checked string.
+escaped and cut to a bounded length. Warning text uses :func:`display_text` (the ``ConfigText``
+field allows a tab); every reason and every block name in the coverage uses :func:`reason_text`,
+which also escapes the tab, so each string the gate returns validates against the result models.
+The only regular expression applied to them is anchored, has no nested repetition and runs on a
+length-checked string.
 
 **Known blind spot** (Phase 1 experiment 1, control ``c01``): an ACL entry with ``reflect`` is
 dropped by Batfish **without any warning**. No gate check can see it; see ``changetwin/README.md``.
@@ -125,6 +128,7 @@ __all__ = [
     "evaluate_gate",
     "evaluate_rule",
     "place_warning",
+    "reason_text",
     "snapshot_warnings",
 ]
 
@@ -154,6 +158,9 @@ MAX_REASON_ITEMS: Final = 5
 MAX_LINE_NUMBER: Final = 10_000_000
 """Largest line number the result format holds; a larger one is stored as no line (unplaced)."""
 
+MAX_BLOCK_NAME_CHARS: Final = 300
+"""Longest block name the result format holds."""
+
 MAX_FILE_NAME_CHARS: Final = 80
 """Longest file name the gate looks at; ``configs/`` plus a 64-character name and suffix fits."""
 
@@ -165,6 +172,7 @@ _DEVICE_RE: Final = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 _BLOCK_NAME: Final = TypeAdapter(BlockName)
 _REPLACEMENT: Final = "?"
 _TAB: Final = "\t"
+_TAB_ESCAPE: Final = "\\x09"
 _DEL: Final = 0x7F
 _SPACE: Final = 0x20
 _SURROGATES: Final = range(0xD800, 0xE000)
@@ -296,6 +304,27 @@ def display_text(text: str, limit: int = MAX_TEXT_CHARS) -> str:
         return NO_TEXT[:limit]
     shown = "".join(_escape(char) for char in text[:limit])
     return shown[:limit]
+
+
+def reason_text(text: str, limit: int = MAX_REASON_CHARS) -> str:
+    """Make text safe for a one-line ``Reason`` field (``result.json`` ``reason``).
+
+    Like :func:`display_text`, but a ``Reason`` also forbids the tab, so every character below
+    U+0020 (tab included), U+007F and every lone surrogate becomes a visible escape (``\\x09``).
+    The text is cut to ``limit`` characters, ending in ``...`` when cut; empty text becomes
+    :data:`NO_TEXT`.
+
+    Args:
+        text: The reason as built, possibly holding untrusted names.
+        limit: The longest result, at least 4.
+
+    Returns:
+        The text, non-empty, at most ``limit`` characters, with no control character.
+    """
+    if not text:
+        return NO_TEXT[:limit]
+    shown = "".join(_TAB_ESCAPE if char == _TAB else _escape(char) for char in text[: limit + 1])
+    return _cut(shown, limit)
 
 
 def _plain(text: str, limit: int = 120) -> str:
@@ -676,6 +705,11 @@ def _outcome(context: _Context, rule: RuleId) -> _Outcome:
 # ---------------------------------------------------------------- both snapshots
 
 
+def _block_label(name: str) -> str:
+    """Return a block name as coverage stores it: escaped, no tab, at most 300 characters."""
+    return reason_text(name, MAX_BLOCK_NAME_CHARS)
+
+
 def _merge[K](parts: Iterable[Mapping[K, bool]]) -> dict[K, bool]:
     """Join per-snapshot item states: an item is ok only if it is ok in every snapshot."""
     merged: dict[K, bool] = {}
@@ -689,7 +723,13 @@ def _coverage(outcomes: Sequence[_Outcome]) -> DependencyCoverage:
     """Build the dependency coverage of both snapshots (ADR 0013 item 8)."""
     devices = _merge(o.devices for o in outcomes)
     links = _merge(o.links for o in outcomes)
-    blocks = _merge(o.blocks for o in outcomes)
+    # A block name is config text: store it escaped and cut to the format's limit. Two names
+    # that become equal that way are one item, ok only if both are (fail closed).
+    blocks: dict[tuple[str, str], bool] = {}
+    for outcome in outcomes:
+        for (device, name), fine in outcome.blocks.items():
+            label = (device, _block_label(name))
+            blocks[label] = blocks.get(label, True) and fine
     missing_devices = sorted(device for device, fine in devices.items() if not fine)
     missing_links = sorted((link for link, fine in links.items() if not fine), key=Link.sort_key)
     not_understood = sorted(key for key, fine in blocks.items() if not fine)
@@ -748,7 +788,7 @@ def _judge(rule: RuleId, contexts: Sequence[_Context]) -> GateResult:
             statuses.append(CheckStatus.SKIPPED)
         elif parts:
             statuses.append(CheckStatus.FAIL)
-            reason = _cut(f"{name}: {'; '.join(parts)}", MAX_REASON_CHARS)
+            reason = reason_text(f"{name}: {'; '.join(parts)}")
         else:
             statuses.append(CheckStatus.PASS)
     c1, c2, c3 = statuses

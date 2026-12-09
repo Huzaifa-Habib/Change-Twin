@@ -259,9 +259,12 @@ a device without a usable file are not counted (C1 reports the device). Coverage
 gate cannot judge raises `GateError` (no verdict at all): views that are not one old and one new snapshot, a
 rule without a dependency set or reachability facts, a warning file outside `configs/<name>.cfg|txt`, an
 `initIssues` row with neither a line nor a known node, more than 10 000 warning entries in a snapshot or
-1 000 to list for a rule, or a dependency block name the result cannot hold. Batfish and config text is only
-compared, escaped (`display_text`: control characters shown as `\xNN`, cut to 1 000 characters) and
-bounded; the one regex applied to it is anchored, has no nested repetition and runs on a length-checked
+1 000 to list for a rule. Batfish and config text is only compared, escaped and bounded: warning text with
+`display_text` (control characters shown as `\xNN`, tab kept because `ConfigText` allows it, cut to 1 000
+characters); every reason and every coverage block name with `reason_text` (the tab is escaped too, cut to
+500 or 300 characters), so every string the gate returns validates against the result models (a Hypothesis
+test feeds arbitrary block names, file names and warning text). A dependency block name that is odd config
+text is stored escaped; two names that become equal count as one item, ok only if both are; the one regex applied to it is anchored, has no nested repetition and runs on a length-checked
 string (a ReDoS test feeds it megabyte-long hostile input).
 
 **Rollback.** The result does not depend on which snapshot is "before" (a property test swaps them), so the
@@ -277,7 +280,7 @@ false PASS. No lab or dataset case uses `reflect`; the report lists it as a know
 read-only `{rule: GateResult}`, `evaluate_rule(rule, views)`, `GateResult` (`checks`, `reason`,
 `missing_devices`, `missing_links`, `related_warnings`, `unrelated_warnings`, `coverage`, `passed`),
 `snapshot_warnings(facts, snapshot)`, `place_warning(raw, configs, blocks)` giving a `PlacedWarning`,
-`device_of_file`, `display_text`. Errors: `GateError` (`changetwin/errors.py`).
+`device_of_file`, `display_text`, `reason_text`. Errors: `GateError` (`changetwin/errors.py`).
 
 **Example**
 ```python
