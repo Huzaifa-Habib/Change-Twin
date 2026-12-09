@@ -14,6 +14,7 @@ from changetwin.errors import (
     FeatureRowError,
     GoldenFileError,
     LeakageError,
+    LintError,
     ModelIntegrityError,
     PatchError,
     SchemaError,
@@ -31,6 +32,7 @@ SUBCLASSES = [
     DependencyError,
     ConfigTextError,
     PatchError,
+    LintError,
 ]
 TRAINING_SUBCLASSES = [FeatureRowError, LeakageError, ModelIntegrityError]
 
@@ -74,6 +76,7 @@ def test_public_names_match_all() -> None:
             "FeatureRowError",
             "GoldenFileError",
             "LeakageError",
+            "LintError",
             "ModelIntegrityError",
             "PatchError",
             "SchemaError",

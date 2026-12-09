@@ -25,6 +25,7 @@ __all__ = [
     "FeatureRowError",
     "GoldenFileError",
     "LeakageError",
+    "LintError",
     "ModelIntegrityError",
     "PatchError",
     "SchemaError",
@@ -144,4 +145,12 @@ class BatfishAnswerError(BatfishError):
 
     Examples: the status is not ``SUCCESS``, a column measured in ``docs/batfish_notes.md`` is
     missing, or a value has the wrong type. The client never guesses a missing value.
+    """
+
+
+class LintError(ChangeTwinError):
+    """Batfish rows given to the advisory ACL lint lack the measured shape (M1, ``acl_lint``).
+
+    Example: a ``filterLineReachability`` row whose ``Sources`` entry is not ``node: acl``. Config
+    text never raises it: a line the lint does not understand is listed as not understood instead.
     """
