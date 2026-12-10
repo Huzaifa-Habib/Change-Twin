@@ -16,6 +16,9 @@ All notable changes to ChangeTwin are listed here. The format follows
   verdicts for the three workflows and the rollback check (`changetwin/verdict.py`, #82), the advisory ACL lint
   (`changetwin/acl_lint.py`, #79), and `change_type` from the block diff with out-of-scope uploads rejected
   (`changetwin/change_type.py`, #78, issue #5).
+- Phase 2 task 10 (10 Dec 2026): root cause for every `changetwin` FAIL whose gate passed, with the failing flow,
+  old and new paths, the responsible ACL line or static route, an advice-only fix checked on a patched copy within
+  a time limit, and the unintended-impact list (`changetwin/root_cause.py`, `testFilters` in the Batfish client, #85).
 
 ### Changed
 - Batfish image pinned to test build `test-2026.12.08.3965` (`sha256:0d0fa270...`, #83): the old pin
