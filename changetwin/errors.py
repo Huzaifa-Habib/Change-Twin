@@ -26,7 +26,9 @@ __all__ = [
     "GateError",
     "GoldenFileError",
     "LeakageError",
+    "LintError",
     "ModelIntegrityError",
+    "OutOfScopeChangeError",
     "PatchError",
     "SchemaError",
     "TrainingError",
@@ -121,6 +123,16 @@ class PatchError(ChangeTwinError):
     """
 
 
+class OutOfScopeChangeError(ChangeTwinError):
+    """An upload's change cannot be checked, so it is refused at the input boundary (issue #5).
+
+    Examples: the old and new configs do not differ; the change touches neither ACL nor routing
+    configuration; or a changed line is out of scope (NAT, VPN, Wi-Fi, IPv6, a routing protocol
+    other than OSPF) or not understood (module M1, ``changetwin/change_type.py``). The message
+    never repeats config text beyond a command keyword.
+    """
+
+
 class BatfishError(ChangeTwinError):
     """Base class for the errors of the Batfish client (M2, ``changetwin/batfish_client.py``)."""
 
@@ -154,4 +166,12 @@ class GateError(ChangeTwinError):
     Examples: the old and new inputs do not belong together (a rule without a dependency set or
     without reachability facts), or a Batfish warning names a file that the result format cannot
     hold. The gate fails closed: it raises this error instead of letting such input pass.
+    """
+
+
+class LintError(ChangeTwinError):
+    """Batfish rows given to the advisory ACL lint lack the measured shape (M1, ``acl_lint``).
+
+    Example: a ``filterLineReachability`` row whose ``Sources`` entry is not ``node: acl``. Config
+    text never raises it: a line the lint does not understand is listed as not understood instead.
     """

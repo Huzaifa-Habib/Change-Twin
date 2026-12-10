@@ -111,7 +111,7 @@
     "includeOneTableKeys": true,
     "instance": {
       "description": "Displays file parse status.",
-      "instanceName": "__fileParseStatus_1cabf0a4-e86c-45ba-9d8c-549759e4cf00",
+      "instanceName": "__fileParseStatus_34f59010-29e3-4430-a4c1-74ea224904b5",
       "longDescription": "For each file in a snapshot, returns the host(s) that were produced by the file and the parse status: pass, fail, partially parsed.",
       "orderedVariableNames": [],
       "tags": [

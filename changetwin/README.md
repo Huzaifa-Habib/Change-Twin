@@ -175,6 +175,56 @@ r1.devices, r1.devices_without_config
 # (('core', 'dc', 'edge'), ('core',))
 ```
 
+## `change_type.py`: change type of a user upload (M1, Phase 2 task 12, issue #5)
+
+**Purpose.** A dataset case states its `change_type` in `case.yaml`; a user upload has none, so this module
+derives it from the block diff of the old and new snapshots (ADR 0004, PROJECT_SPEC section 4): `ACL`,
+`ROUTE` or `MIXED`. A change it cannot check is refused with `OutOfScopeChangeError` (in
+`changetwin/errors.py`). The API message for it comes with the upload endpoint (Phase 3, M5). Pure text
+handling: it imports only the standard library, `errors`, `ios_blocks`, `masking` and `schema` (tested).
+
+**What each added or removed line counts as.** The module fails closed: a line is accepted only when it is
+on one of these lists.
+
+| Class | Lines |
+|---|---|
+| ACL | entries of `ip access-list standard\|extended NAME` (`[seq] permit\|deny\|remark`); numbered IPv4 `access-list N permit\|deny\|remark` (N in 1-199, 1300-2699); `ip access-group NAME in\|out` on an interface (applying an ACL is an ACL change) |
+| ROUTE | `router ospf N` and its sub-commands in `OSPF_COMMANDS` (`redistribute` only of `static`, `connected`, `ospf`); IPv4 static routes `ip route PREFIX MASK ...`; `ip ospf ...` on an interface |
+| Neutral (accepted, sets no type) | `hostname`, `version`, `end`, a closed `banner`, an indented `!`; the header of an Ethernet or loopback interface and its `description`, `ip address`, `shutdown` (with or without `no`) |
+| Out of scope (refused) | NAT, VPN (`crypto`, tunnel, dialer, virtual-template interfaces), Wi-Fi, IPv6, VRFs, routing protocols other than OSPF and static routes (`OUT_OF_SCOPE_COMMANDS`) |
+| Unknown (refused) | everything else, for example `ntp server`, `ip helper-address`, a subinterface, or an indented line under a command with no sub-mode |
+
+**Decision.** Any out-of-scope or unknown line refuses the whole change, even next to a valid ACL edit. Then:
+ACL lines only give `ACL`, routing lines only give `ROUTE`, both give `MIXED`, and neither (an empty diff, or
+only interface descriptions, addresses, host names or banners) is refused.
+
+**Extra fail-closed checks.** A changed indented line outside every block (the block diff cannot see it, but
+Batfish may read it) is refused; so is a change in a banner that is never closed (it would hide later lines as
+banner text). A file that is only in the old snapshot is not classified: it is missing input, which the
+coverage gate reports (C1); it is listed in `missing_from_new`. A file only in the new snapshot is classified
+line by line.
+
+**Messages.** Plain text. They name the file (only when it is a plain path), line number, snapshot and a fixed
+reason, plus at most two keyword-shaped words of the masked line (`ip nat`), never names, addresses or
+secrets; at most `MAX_LISTED_FINDINGS` lines are listed and the rest counted. All checks are word-based and
+linear; a 1 MB line is classified in milliseconds (tested).
+
+**Public interface.** `classify_change(old, new)` -> `ChangeClassification` (`change_type`, `acl_blocks`,
+`routing_blocks`, `missing_from_new`); `derive_change_type(old, new)` -> `ChangeType`;
+`classify_snapshots(old_dir, new_dir)` reads two snapshot folders; `classify_line(kind, block_name, text)` ->
+`LineVerdict` (`line_class`, `reason`); `LineClass`, `BlockRef`, `ScopeFinding`, `OSPF_COMMANDS`,
+`OUT_OF_SCOPE_COMMANDS`, `MAX_LISTED_FINDINGS`.
+
+**Example** (demo case 1: an ACL entry added, `core.cfg` left out of the new snapshot)
+```python
+from pathlib import Path
+from changetwin.change_type import classify_snapshots
+
+result = classify_snapshots(Path("cases/demo/case1/old"), Path("cases/demo/case1/new"))
+result.change_type, result.missing_from_new
+# (<ChangeType.ACL: 'ACL'>, ('configs/core.cfg',))
+```
+
 ## `batfish_client.py` (M2, Batfish client; owner Hasan)
 
 **Purpose.** Loads the old and new snapshots of a case into Batfish and returns the PROJECT_SPEC section 6
@@ -259,9 +309,12 @@ a device without a usable file are not counted (C1 reports the device). Coverage
 gate cannot judge raises `GateError` (no verdict at all): views that are not one old and one new snapshot, a
 rule without a dependency set or reachability facts, a warning file outside `configs/<name>.cfg|txt`, an
 `initIssues` row with neither a line nor a known node, more than 10 000 warning entries in a snapshot or
-1 000 to list for a rule, or a dependency block name the result cannot hold. Batfish and config text is only
-compared, escaped (`display_text`: control characters shown as `\xNN`, cut to 1 000 characters) and
-bounded; the one regex applied to it is anchored, has no nested repetition and runs on a length-checked
+1 000 to list for a rule. Batfish and config text is only compared, escaped and bounded: warning text with
+`display_text` (control characters shown as `\xNN`, tab kept because `ConfigText` allows it, cut to 1 000
+characters); every reason and every coverage block name with `reason_text` (the tab is escaped too, cut to
+500 or 300 characters), so every string the gate returns validates against the result models (a Hypothesis
+test feeds arbitrary block names, file names and warning text). A dependency block name that is odd config
+text is stored escaped; two names that become equal count as one item, ok only if both are; the one regex applied to it is anchored, has no nested repetition and runs on a length-checked
 string (a ReDoS test feeds it megabyte-long hostile input).
 
 **Rollback.** The result does not depend on which snapshot is "before" (a property test swaps them), so the
@@ -277,7 +330,7 @@ false PASS. No lab or dataset case uses `reflect`; the report lists it as a know
 read-only `{rule: GateResult}`, `evaluate_rule(rule, views)`, `GateResult` (`checks`, `reason`,
 `missing_devices`, `missing_links`, `related_warnings`, `unrelated_warnings`, `coverage`, `passed`),
 `snapshot_warnings(facts, snapshot)`, `place_warning(raw, configs, blocks)` giving a `PlacedWarning`,
-`device_of_file`, `display_text`. Errors: `GateError` (`changetwin/errors.py`).
+`device_of_file`, `display_text`, `reason_text`. Errors: `GateError` (`changetwin/errors.py`).
 
 **Example**
 ```python
@@ -389,4 +442,57 @@ workflows get no vector. Missing or out-of-range values raise `FeatureRowError`;
 from changetwin.features import build_all_features
 
 [v.as_dict() for v in build_all_features(result)]
+```
+
+## Advisory ACL lint (M1, `acl_lint.py`)
+Owner: Owais (agent `owais-m1`), Phase 2 task 11, ADR 0013 item 9. Flags risky edits in the **changed ACL
+blocks only** with five fixed codes and fixed message templates (`MESSAGES`): `PERMIT_IP_ANY_ANY`,
+`DENY_REMOVED_ABOVE_PERMIT`, `SHADOWED_LINE`, `SHADOWING_LINE`, `DENY_WITHOUT_LOG`. Findings are
+`changetwin.schema.LintFinding` objects, sorted and unique, ready for `Result.lint`; `line` is in the old
+file for a removed line, otherwise the new file.
+
+**Lint never changes a verdict.** Every function is pure; the module imports only `ios_blocks`, `schema`,
+`errors` and `pydantic.ValidationError`, never names a verdict, rule result or `Result`, and does not change
+its inputs (all tested in `tests/unit/test_acl_lint.py`).
+
+**What is understood.** Named `ip access-list standard|extended NAME` and numbered `access-list N` (standard
+1-99/1300-1999, extended 100-199/2000-2699): optional sequence number, `permit`/`deny`/`remark`, protocol
+(`ip`, a name or 0-255), `any`/`host A`/`A WILDCARD` (parsed by `ipaddress`), tcp/udp ports (`eq` one or more,
+`neq`, `lt`, `gt`, `range`; numbers or a short list of IOS names), `established`, `log`, `log-input`.
+Shadowing is single-line containment (one earlier line covers every packet of the added one).
+
+**Not understood is never "clean".** Anything else (object groups, `time-range`, `fragments`, ICMP types,
+`log` with a cookie, unknown port names, sequence numbers out of file order, non-ASCII or over-long lines) is
+listed in `LintReport.not_understood` with a fixed reason and is never guessed. `LintReport.is_complete()` is
+true only when nothing was skipped or truncated; `incomplete_blocks()` names the blocks whose lack of
+findings means nothing. Demo cases 3 and 5 show this: their `log GUESTTAG`/`log PRINTTAG` lines are listed.
+
+**Limits.** No regular expression runs on config text (words only, so linear time). `MAX_LINE_CHARS` 1000,
+`MAX_ACL_LINES` 1000 per changed block, `MAX_COMPARISONS` 2,000,000 per run for the shadow checks,
+`MAX_FINDINGS` 1000 (`truncated` is set past it). Past a limit, the block is listed as not understood.
+
+**Batfish confirmation.** `parse_unreachable_rows(rows)` reads raw `filterLineReachability` rows strictly
+(`LintError` on another shape); `confirm_with_batfish(report, rows, checked_devices)` sets
+`batfish_confirmed` on `SHADOWED_LINE` (line is `Unreachable_Line`) and `SHADOWING_LINE` (line is in
+`Blocking_Lines`), as measured in experiment 10. Lines without a sequence number, numbered ACLs and devices
+not asked stay `None`.
+
+- Types: `LintReport`, `NotUnderstood`, `UnreachableLine`. Constants: `MESSAGES`, `WATCHED_RULES` (R1, R5),
+  the four limits.
+- Functions: `lint_change(old, new, watched=None)`, `watched_acls(inventory, rules, snapshot)`,
+  `parse_unreachable_rows(rows)`, `confirm_with_batfish(report, rows, checked_devices)`.
+- Error (in `errors.py`): `LintError`.
+
+```python
+from pathlib import Path
+from changetwin.acl_lint import lint_change, watched_acls
+from changetwin.inventory import load_network
+from changetwin.ios_blocks import read_snapshot
+
+net = load_network(Path("networks/T1"), base=Path("networks"))
+old = read_snapshot(Path("networks/T1"))
+new = read_snapshot(Path("tests/integration/fixtures/experiments/shadowing_line"))
+report = lint_change(old, new, watched_acls(net.inventory, net.rules, new))
+[(f.code.value, f.line) for f in report.findings]
+# [('DENY_WITHOUT_LOG', 37), ('SHADOWING_LINE', 37)]
 ```
