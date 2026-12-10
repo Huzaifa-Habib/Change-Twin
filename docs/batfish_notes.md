@@ -26,6 +26,15 @@ proved the pair works by running it: the smoke test, `reachability`, `traceroute
 **Rule:** the image digest and the pybatfish pin change together, in one pull request, with the smoke test
 and `nox -s integration` re-run and this table updated.
 
+**Pin history** (the table above is the record of 30 Nov 2026; each later pin has its own dated section with
+its own table):
+
+| From | Image (index digest) | Batfish service | pybatfish client | Why | Section |
+|---|---|---|---|---|---|
+| 30 Nov 2026 | `sha256:54cb0ed9…` (release `2026.08.27.3685`) | `2026.08.27.3685` | `2026.9.17.3748` | first pin | table above |
+| 4 Dec 2026 (PR #48) | `sha256:a399e6db…` (`test-2026.12.02.3951`) | `2026.12.02.3951` | `2026.9.17.3748` | release image fails the Trivy gate (1,290 findings, issue #40) | "Batfish test build `test-2026.12.02.3951`" |
+| 10 Dec 2026 | `sha256:0d0fa270b04855894d1581769467e82aefc935927d872c0a807d11b277c459fa` (`test-2026.12.08.3965`) | `2026.12.08.3965` | `2026.9.17.3748` | 9 new fixable HIGH ubuntu findings in `test-2026.12.02.3951` | "Batfish test build `test-2026.12.08.3965`" |
+
 ## Ports
 
 - pybatfish 2026.9.17.3748 connects only to port **9996**: `Session(port=None)` falls back to
@@ -1340,6 +1349,10 @@ file, run time). No verdict is computed; that is Phase 2.
 `0.0.0`, pybatfish `2026.09.17.3748`. Masked values: 0 in every case (the lab configs hold no passwords or
 community strings). Afterwards `Session.list_networks()` returned `[]`.
 
+*Note added 10 Dec 2026:* `evidence/demo/` was regenerated on the image `test-2026.12.08.3965`. The Batfish
+answers are unchanged; see "Batfish test build `test-2026.12.08.3965`" at the end of this file. The versions
+above are the record of 5 Dec 2026.
+
 **New-snapshot facts for the target rule R1** (from each case's `summary.txt`; the old snapshot is the same
 in all five: every file `PASSED`, no warnings, 8 directed `layer3Edges`, R1 `FAILURE` 1 row `DENIED_IN`,
 R1 `SUCCESS` 0 rows):
@@ -1710,3 +1723,101 @@ equal the facts parsed from the saved `evidence/demo/` answers; the `permit` and
 experiment 8 and the `printer_dns_deny` result of experiment 9 through the client; and that no
 `changetwin-run-`, `changetwin-it-client-` or `changetwin-it-fail-` network is left, also after a run that
 fails half way (the network existed during the run and was gone afterwards).
+
+## Batfish test build `test-2026.12.08.3965` (Trivy HIGH CVEs, 10 Dec 2026)
+
+**Why.** After the Trivy database update of 9 Dec 2026, CI job `image-scan` failed on every pull request. The
+tag `test-2026.12.08.3965` was chosen on 9 Dec 2026 by an earlier run of `hasan-m2-m3`, which was stopped part-way
+and committed nothing. Every fact in this section was then re-run on 10 Dec 2026, and only those results are
+recorded here. Run locally on the old pin `test-2026.12.02.3951` (`sha256:a399e6db…`) with the CI gate flags
+(below), Trivy exits with code 1 on 9 fixable HIGH findings, all in the ubuntu layer:
+`Total: 9 (HIGH: 9, CRITICAL: 0)`, rows `dbus`, `dbus-bin`, `dbus-daemon`, `dbus-session-bus-common`,
+`dbus-system-bus-common`, `libdbus-1-3` (`CVE-2026-143951`, installed `1.16.2-2ubuntu4`, fixed
+`1.16.2-2ubuntu4.1`) and `libc-bin`, `libc-gconv-modules-extra`, `libc6` (`CVE-2026-136270`, installed
+`2.43-2ubuntu2.7`, fixed `2.43-2ubuntu2.8`). Every other target was `0`. The fix is rule 1 of ADR 0010 (bump the
+digest), not an ignore entry. `latest` (`sha256:54cb0ed9…`, Aug 2026) is older and was not considered.
+
+| Item | Value | How it was obtained (10 Dec 2026) |
+|---|---|---|
+| Newer tags on Docker Hub | `test-2026.12.09.3966` (updated `2026-12-10T05:43:49Z`) and `test-2026.12.10.3967` (per-arch tags only, `2026-12-10T08:16Z`) were published after this pin was chosen. They were **not** tested; this pull request pins `test-2026.12.08.3965` | `https://hub.docker.com/v2/repositories/batfish/allinone/tags?ordering=last_updated` |
+| Image (OCI index digest) | `batfish/allinone@sha256:0d0fa270b04855894d1581769467e82aefc935927d872c0a807d11b277c459fa` | `docker buildx imagetools inspect batfish/allinone:test-2026.12.08.3965` |
+| linux/amd64 manifest | `sha256:c8327189edfa0baf5bbc1d07a43c777b7d12d1161e824219b146ca9862d2ce01` | same `imagetools inspect` output |
+| linux/arm64 manifest | `sha256:28dadf74d84c2d58fc4e4b256bc5d3e8f8b09c76699589650b2b44895cf6900a` | same |
+| Image created | `2026-12-09T04:06:43.175093885Z` | `docker image inspect --format '{{.Created}}'` |
+| Labels | `org.batfish.batfish-version=2026.12.08.3965`, `org.batfish.batfish-tag=3aa4241`, `org.batfish.pybatfish-tag=b289ed2`, `org.batfish.allinone-tag=3aa4241_b289ed2`, base `ubuntu 26.04` | `docker image inspect --format '{{json .Config.Labels}}'` |
+| Batfish service version | `{"Batfish":"2026.12.08.3965","api_version":"0.0.0"}` | `GET /v2/version` on the temporary container below |
+| Java in the image | `openjdk version "25.0.5.1" 2026-11-17` | `java -version` inside the image |
+| Python in the image | `Python 3.14.4` | `python3 --version` inside the image |
+| pybatfish bundled in the image | `2026.12.8.3965` (not on PyPI) | `/opt/venv/bin/pip show pybatfish` inside the image |
+| pybatfish on PyPI | newest `2026.9.17.3748` (unchanged) | `https://pypi.org/pypi/pybatfish/json` |
+| Packages of the old findings | `dbus 1.16.2-2ubuntu4.1`, `libdbus-1-3 1.16.2-2ubuntu4.1`, `libc-bin 2.43-2ubuntu2.8`, `libc6 2.43-2ubuntu2.8` (the fixed versions) | `dpkg-query -W` inside the image |
+
+"Inside the image" means a throwaway `docker run --rm --network none --entrypoint sh <digest>`. The shared
+Batfish container `m2-evidence-batfish-1` was not touched.
+
+**pybatfish pairing.** Unchanged: the client stays `pybatfish==2026.9.17.3748` (newest on PyPI;
+`uv run --locked python -c "import pybatfish; print(pybatfish.__version__)"` prints `2026.09.17.3748`), so
+`uv.lock` does not change. The pairing is checked by `nox -s integration` below.
+
+**Compose settings still fit.** `wrapper.sh` in the new image starts Batfish with the same java line as our
+`entrypoint` (`java -XX:-UseCompressedOops -XX:+UseContainerSupport -XX:MaxRAMPercentage=80 ...`). `id ubuntu`
+gives `uid=1000(ubuntu) gid=1000(ubuntu)`. `Entrypoint` is `["./wrapper.sh"]`.
+
+**Trivy gate, run locally.** Trivy 0.76.2 Windows release (the archive's SHA-256 `691f737a…` matches the
+release's checksums file, and the unpacked `trivy.exe` matches the archive), a fresh cache, and the flags of the
+CI `image-scan` job: `trivy image --image-src remote --platform linux/amd64 --scanners vuln --ignore-unfixed
+--severity HIGH,CRITICAL --exit-code 1 --no-progress --timeout 20m --ignorefile .trivyignore.yaml <image>`, with
+the image read from `docker-compose.yml` by `.github/scripts/compose-images.sh`.
+
+| Image | With `.trivyignore.yaml` | With `--ignorefile ""` |
+|---|---|---|
+| `sha256:a399e6db…` (`test-2026.12.02.3951`, before) | exit code 1, `Total: 9 (HIGH: 9, CRITICAL: 0)` (ubuntu) | not run |
+| `sha256:0d0fa270…` (`test-2026.12.08.3965`, after) | **exit code 0**; every target row `0` | exit code 1, `Total: 1 (HIGH: 1, CRITICAL: 0)`: `setuptools │ CVE-2025-47273 │ HIGH │ fixed │ 70.3.0 │ 78.1.1` (target `Python`) |
+
+The first "after" scan with the ignore file stopped with `FATAL ... failed to download Java DB ... An existing
+connection was forcibly closed by the remote host` (a network error, not a result). It was run again after the
+Java DB was in the cache; the row above is that second run.
+
+So the `.trivyignore.yaml` entry for CVE-2025-47273 (`pkg:pypi/setuptools@70.3.0`) is **still needed** and is
+kept; only its comment changes to name the new image. Its three facts were re-checked inside the new image: the
+only file under `/opt/venv` naming `setuptools@70.3.0` is
+`/opt/venv/lib/python3.14/site-packages/pip/_vendor/bom.cdx.json` (`pip/_vendor/vendor.txt` says
+`setuptools==70.3.0`); the installed setuptools is `84.2.1` (`import setuptools` prints `84.2.1`); and `find /
+-xdev -name package_index.py` finds nothing. The no-ignore scan also printed `WARN Third-party SBOM may lead to
+inaccurate vulnerability detection`, and every scan printed `WARN Using severities from other vendors for some
+vulnerabilities`. Logs: `E:/dev-cache/hasan-bump1210-trivy-{before,ignore,ignore2,noignore}.log`.
+
+**Evidence regenerated on this image.** The temporary container `hasan-bump1210-batfish` ran the new image with
+the compose hardening (`--user 1000:1000 --read-only`, the same two tmpfs mounts, `no-new-privileges`,
+`--cap-drop ALL`, the same java entrypoint), `-m 1400m`, published on `127.0.0.1:19996` only. `evidence/demo/` was
+first reset to the committed files (`git checkout -- evidence/`), then rewritten by the evidence script:
+`uv run --locked --group integration python -m tools.evidence --port 19996`, exit code 0. `git diff` of the
+result, 205 files (5 `manifest.json` and 200 answer files), 420 lines in and 420 out:
+
+- Each of the 200 answer files has exactly one changed line (1 out, 1 in), and in every file it is the
+  question's `instanceName` (`__<question>_<uuid>`), which Batfish draws at random for each call. No row, column
+  or value changed.
+- Each `manifest.json` has 44 lines out and 44 in.
+- In each `manifest.json`, only `versions.batfish` (`2026.12.02.3951` to `2026.12.08.3965`), `versions.image`
+  (to `sha256:0d0fa270…`), `run.started_at`, `run.duration_s` and the SHA-256 values of the output files (which
+  follow from the new `instanceName`) changed.
+- `summary.json`, `summary.txt` and `change.diff` did not change.
+
+So every Batfish answer for the five demo cases (parse status, init issues, parse warnings, undefined
+references, layer-3 edges, `reachability` SUCCESS/FAILURE and `differentialReachability` for R1 to R6, old and
+new) is the same on the new image.
+
+**Integration on this image.** The integration tests connect to the fixed `127.0.0.1:9996`, and that host port
+belongs to the shared container. So `nox -s integration` ran in a throwaway `python:3.12-slim-bookworm` container,
+`hasan-bump1210-it`, that shares the temporary Batfish's network namespace (`--network
+container:hasan-bump1210-batfish`; inside it `GET http://127.0.0.1:9996/v2/version` returned
+`{"Batfish":"2026.12.08.3965","api_version":"0.0.0"}`), with a copy of the tracked files of this branch
+(including the regenerated evidence), `uv==0.13.10` and `nox==2026.10.20`. Result:
+**`73 passed, 1744 deselected in 835.66s (0:13:55)`**, `nox > Session integration was successful in 17 minutes.`
+(log `E:/dev-cache/hasan-bump1210-integration.log`). This includes the smoke test, T1 to T3, the baseline check,
+the client tests and the demo-case evidence tests, which compare live facts and versions with the saved evidence.
+Both temporary containers were removed afterwards.
+
+**What this means for C1 to C3.** No Batfish answer that the client, the baseline check or the demo evidence
+depends on changed between `2026.12.02.3951` and `2026.12.08.3965`. The seven `tools/experiments` scripts were not
+re-run for this bump; their inputs overlap with the demo cases above, which gave identical answers.
