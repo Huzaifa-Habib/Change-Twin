@@ -1821,3 +1821,43 @@ Both temporary containers were removed afterwards.
 **What this means for C1 to C3.** No Batfish answer that the client, the baseline check or the demo evidence
 depends on changed between `2026.12.02.3951` and `2026.12.08.3965`. The seven `tools/experiments` scripts were not
 re-run for this bump; their inputs overlap with the demo cases above, which gave identical answers.
+
+## Root cause, verified fix and impact (`changetwin/root_cause.py`, Phase 2 task 10, 10 Dec 2026)
+
+**No new Batfish run was made for this task.** The machine had about 1.3 GB of free memory, too little for a
+second Batfish container next to the shared one, which this task must not touch. Everything the module relies
+on was measured earlier and is listed here; anything not yet measured is treated as "not found", never guessed.
+
+Relied on, with the experiment that measured it:
+- **The trace names the denying node and ACL** (`Filter` step, `DENIED`, `GUEST_IN`, `INGRESS_FILTER`) but no line
+  (experiment 8, conclusion 1). `root_cause.find_acl_line` reads the node and ACL from the blocked trace.
+- **`testFilters` names the line and the file, not the line number** (experiments 7 and 8): columns
+  `Node, Filter_Name, Flow, Action, Line_Content, Trace`; `Action` `PERMIT` or `DENY`; the `Trace` column's
+  `vendorStructureId.filename` is `configs/edge.cfg`. `batfish_client.parse_test_filters` reads exactly these;
+  its unit test uses the `Trace` value experiment 8 printed, copied verbatim. `PybatfishBackend.test_filters`
+  sends the arguments experiment 8 sent (`headers` with source and destination address, protocol and ports;
+  `nodes`, `filters`, and `startLocation` when the filter step has an input interface).
+- **The line text maps to the file line by text inside the ACL block** (experiment 8 conclusion 2):
+  `Line_Content` `5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443` is line 37
+  ` 5 permit tcp ...` of the `permit` fixture's `edge.cfg`.
+- **The route is the `Routing` step where the old and new traces part** (experiment 8 conclusion 3):
+  `static 10.1.200.0/24 via ip 10.1.255.6` in T1, `via discard` with `Null0` (`route_null`), and a different
+  route (`static 0.0.0.0/0 via ip 10.1.255.1`) when the route was removed (`route_removed`, `LOOP`).
+- **Root cause only after the gate passed** (experiment 7 conclusion 3): on `permit_log_cookie` `testFilters`
+  names the wrong line, so `build_root_cause` refuses any rule whose checks are not all `pass`.
+- **A FAIL of an ALLOW rule can have rows in both action sets** (experiment 8 conclusion 4): the failing flow is
+  chosen only among flows whose outcome turned bad, never from a row that still succeeds.
+- **Impact rows are per source zone** (experiment 9 conclusion 1) and are example flows; pybatfish cannot cancel
+  a running question (conclusion 5), so a fix verification that passes its time limit is reported
+  `not_verified` ("timed out after N s") and left to finish.
+
+Not measured, so the module gives `not_found_reason` rather than a line: `Line_Content` of a numbered
+`access-list N` entry (it is matched only if its text equals a line of the block); a static route whose next hop
+is an interface and an address together; a flow that uses several routes at the hop where the paths part; and
+any learned route (`ospf`, `connected`).
+
+**Still to run under `nox -s integration`** (ADR 0006 acceptance tests, task 10): the ACL (`permit`) and route
+(`route_null`) fixtures give the right line and a `verified` fix with the live client as the judge; a fix that
+breaks another rule gives `not_verified`; a forced tiny time limit gives `not_verified` and an unchanged verdict.
+The unit tests check the same logic with experiment 8's traces and `testFilters` rows built by hand from the
+printed output above and a fake judge; they are not a substitute for the live run.

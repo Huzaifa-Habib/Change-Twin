@@ -81,6 +81,7 @@ __all__ = [
     "CaseInput",
     "DifferentialFlow",
     "FileStatus",
+    "FilterMatch",
     "Flow",
     "FlowTraces",
     "Hop",
@@ -107,6 +108,7 @@ __all__ = [
     "parse_layer3_edges",
     "parse_parse_warnings",
     "parse_reachability",
+    "parse_test_filters",
     "parse_undefined_references",
     "rule_packets",
     "temporary_network",
@@ -159,8 +161,12 @@ EXPECTED_COLUMNS: Final[Mapping[str, frozenset[str]]] = {
             "Reference_TraceCount",
         }
     ),
+    "testFilters": frozenset({"Node", "Filter_Name", "Flow", "Action", "Line_Content", "Trace"}),
 }
 """The columns each question returned on the pinned image (``docs/batfish_notes.md``)."""
+
+FILTER_ACTIONS: Final = frozenset({"PERMIT", "DENY"})
+"""The ``testFilters`` ``Action`` values measured in experiments 7 and 8."""
 
 _RULE_FILE = re.compile(r"^(R[0-9]{1,2})-(SUCCESS|FAILURE)\.json$")
 
@@ -481,6 +487,26 @@ class RuleDifferential:
     def changed_flows(self) -> int:
         """The number of changed example flows (rows, not packets: experiment 6)."""
         return len(self.flows)
+
+
+@dataclass(frozen=True)
+class FilterMatch:
+    """One ``testFilters`` row: what an ACL did with one flow, and the line that matched.
+
+    Experiments 7 and 8 (``docs/batfish_notes.md``) measured the columns ``Node, Filter_Name, Flow,
+    Action, Line_Content, Trace``; ``Trace`` holds a ``vendorStructureId`` with the config file
+    (``configs/edge.cfg``) but no line number.
+
+    Attributes:
+        action: ``PERMIT`` or ``DENY``.
+        line_content: The matching ACL line as Batfish prints it
+            (``5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443``), or ``None``.
+        filename: The config file named by the trace's ``vendorStructureId``, or ``None``.
+    """
+
+    action: str
+    line_content: str | None
+    filename: str | None
 
 
 @dataclass(frozen=True)
@@ -1006,6 +1032,50 @@ def parse_differential(name: str, answer: object) -> RuleDifferential:
     )
 
 
+def _vendor_filename(trace: object, where: str) -> str | None:
+    """Return the first ``vendorStructureId.filename`` of a ``testFilters`` trace, or ``None``."""
+    for index, item in enumerate(_list(trace, where, nullable=True)):
+        element = _obj(item, f"{where}[{index}]").get("traceElement")
+        if element is None:
+            continue
+        fragments = _obj(element, f"{where}[{index}].traceElement").get("fragments")
+        for fragment in _list(fragments, f"{where}[{index}].fragments", nullable=True):
+            vendor = _obj(fragment, f"{where}[{index}].fragment").get("vendorStructureId")
+            if vendor is not None:
+                data = _obj(vendor, f"{where}[{index}].vendorStructureId")
+                return _str(data.get("filename"), f"{where}[{index}].filename")
+    return None
+
+
+def parse_test_filters(answer: object) -> FilterMatch | None:
+    """Parse a ``testFilters`` answer asked for one node, one ACL and one flow.
+
+    Args:
+        answer: The raw answer.
+
+    Returns:
+        The single row, or ``None`` when Batfish returned no row.
+
+    Raises:
+        BatfishAnswerError: If the answer does not have the measured shape, has more than one row,
+            or its ``Action`` is not ``PERMIT`` or ``DENY``.
+    """
+    rows = _table(answer, "testFilters")
+    if not rows:
+        return None
+    if len(rows) > 1:
+        raise _fail("testFilters", f"expected at most one row for one flow, got {len(rows)}")
+    row = rows[0]
+    action = _str(row.get("Action"), "testFilters.Action")
+    if action not in FILTER_ACTIONS:
+        raise _fail("testFilters.Action", f"unexpected action {action[:40]!r}")
+    return FilterMatch(
+        action=action,
+        line_content=_opt_str(row.get("Line_Content"), "testFilters.Line_Content"),
+        filename=_vendor_filename(row.get("Trace"), "testFilters.Trace"),
+    )
+
+
 def zones_touched(
     differential: RuleDifferential, inventories: Iterable[Inventory]
 ) -> tuple[str, ...]:
@@ -1487,6 +1557,34 @@ class PybatfishBackend:
         path, headers = self._constraints(packets)
         question = self._session.q.differentialReachability(pathConstraints=path, headers=headers)
         return self._raw(question.answer(snapshot=snapshot, reference_snapshot=reference))
+
+    def test_filters(
+        self, snapshot: str, node: str, filter_name: str, flow: Flow, start: str | None
+    ) -> object:
+        """Run ``testFilters`` for one ACL and one flow, with the arguments experiment 8 used.
+
+        Args:
+            snapshot: The snapshot name.
+            node: The node of the ACL.
+            filter_name: The ACL name.
+            flow: The flow; its addresses, protocol and ports become the headers.
+            start: The start location ``@enter(node[interface])``, or ``None``.
+
+        Returns:
+            The raw answer (parse it with :func:`parse_test_filters`).
+        """
+        module = importlib.import_module("pybatfish.datamodel.flow")
+        headers = module.HeaderConstraints(
+            srcIps=flow.src_ip,
+            dstIps=flow.dst_ip,
+            ipProtocols=[flow.ip_protocol],
+            srcPorts=None if flow.src_port is None else str(flow.src_port),
+            dstPorts=None if flow.dst_port is None else str(flow.dst_port),
+        )
+        kwargs: dict[str, Any] = {"headers": headers, "nodes": node, "filters": filter_name}
+        if start is not None:
+            kwargs["startLocation"] = start
+        return self._raw(self._session.q.testFilters(**kwargs).answer(snapshot=snapshot))
 
     def versions(self) -> BatfishVersions:
         """Return the versions the service and package report.

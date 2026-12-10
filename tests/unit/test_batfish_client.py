@@ -68,6 +68,56 @@ def _envelope(question: str, rows: list[Any], status: str = "SUCCESS") -> dict[s
     }
 
 
+# ------------------------------------------------------------------ testFilters (experiment 8)
+
+EXP8_PERMIT_LINE = "5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443"
+# The Trace column exactly as experiment 8 printed it (docs/batfish_notes.md, exp8-permit).
+EXP8_PERMIT_TRACE = json.loads(
+    '[{"traceElement": {"fragments": [{"class": "org.batfish.datamodel.TraceElement$TextFragment",'
+    ' "text": "Matched line "}, {"class": "org.batfish.datamodel.TraceElement$LinkFragment",'
+    ' "text": "5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443", "vendorStructureId":'
+    ' {"filename": "configs/edge.cfg", "structureName": "GUEST_IN: 5 permit tcp 10.1.10.0'
+    ' 0.0.0.255 host 10.1.200.10 eq 443", "structureType": "extended ipv4 access-list line"}}]}}]'
+)
+EXP8_PERMIT_ANSWER = _envelope(
+    "testFilters",
+    [{"Action": "PERMIT", "Line_Content": EXP8_PERMIT_LINE, "Trace": EXP8_PERMIT_TRACE}],
+)
+
+
+def test_parse_test_filters_reads_the_experiment_8_row() -> None:
+    assert bc.parse_test_filters(EXP8_PERMIT_ANSWER) == bc.FilterMatch(
+        "PERMIT", EXP8_PERMIT_LINE, "configs/edge.cfg"
+    )
+
+
+def test_parse_test_filters_without_a_row_or_a_vendor_id() -> None:
+    assert bc.parse_test_filters(_envelope("testFilters", [])) is None
+    row = {"Action": "DENY", "Line_Content": None, "Trace": [{"traceElement": None}, {}]}
+    assert bc.parse_test_filters(_envelope("testFilters", [row])) == bc.FilterMatch(
+        "DENY", None, None
+    )
+    text_only = [{"traceElement": {"fragments": [{"text": "Matched line "}]}}]
+    row = {"Action": "DENY", "Line_Content": "10 deny ip any any", "Trace": text_only}
+    assert bc.parse_test_filters(_envelope("testFilters", [row])) == bc.FilterMatch(
+        "DENY", "10 deny ip any any", None
+    )
+
+
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [
+        ([{"Action": "PERMIT"}, {"Action": "PERMIT"}], "at most one row"),
+        ([{"Action": "MAYBE"}], "unexpected action"),
+        ([{"Action": 1}], "testFilters.Action"),
+        ([{"Action": "DENY", "Trace": "x"}], "testFilters.Trace"),
+    ],
+)
+def test_parse_test_filters_refuses_other_shapes(rows: list[Any], message: str) -> None:
+    with pytest.raises(BatfishAnswerError, match=message):
+        bc.parse_test_filters(_envelope("testFilters", rows))
+
+
 # ------------------------------------------------------------------ parsing the saved evidence
 
 
@@ -801,6 +851,53 @@ def test_backend_refuses_unknown_table_question() -> None:
         bc.PybatfishBackend(object()).table("traceroute", "new")
 
 
+class FilterSession:
+    """A fake session that records the ``testFilters`` call and returns a fixed answer."""
+
+    def __init__(self, answer: object) -> None:
+        self.q = self
+        self.answer_value = answer
+        self.calls: list[tuple[Mapping[str, Any], str]] = []
+
+    def testFilters(self, **kwargs: Any) -> FilterSession:  # noqa: N802 - pybatfish's name
+        self.kwargs = kwargs
+        return self
+
+    def answer(self, snapshot: str) -> object:
+        self.calls.append((self.kwargs, snapshot))
+        return self.answer_value
+
+
+@pytest.mark.usefixtures("fake_pybatfish")
+@pytest.mark.parametrize("start", ["@enter(edge[GigabitEthernet0/1])", None])
+def test_backend_asks_test_filters_with_experiment_8_arguments(start: str | None) -> None:
+    session = FilterSession(EXP8_PERMIT_ANSWER)
+    flow = bc.Flow(
+        "edge", "GigabitEthernet0/1", "10.1.10.0", "10.1.200.10", "TCP", 49152, 443, None, None
+    )
+    raw = bc.PybatfishBackend(session).test_filters("new", "edge", "GUEST_IN", flow, start)
+    assert bc.parse_test_filters(raw) == bc.FilterMatch(
+        "PERMIT", EXP8_PERMIT_LINE, "configs/edge.cfg"
+    )
+    kwargs, snapshot = session.calls[0]
+    assert snapshot == "new"
+    assert (kwargs["nodes"], kwargs["filters"], kwargs.get("startLocation")) == (
+        "edge",
+        "GUEST_IN",
+        start,
+    )
+    assert kwargs["headers"].kwargs == {
+        "srcIps": "10.1.10.0",
+        "dstIps": "10.1.200.10",
+        "ipProtocols": ["TCP"],
+        "srcPorts": "49152",
+        "dstPorts": "443",
+    }
+    icmp = bc.Flow("edge", None, "10.1.10.0", "10.1.200.10", "ICMP", None, None, 8, 0)
+    bc.PybatfishBackend(session).test_filters("old", "edge", "GUEST_IN", icmp, None)
+    assert session.calls[1][0]["headers"].kwargs["dstPorts"] is None
+
+
 @pytest.mark.usefixtures("fake_pybatfish")
 def test_default_session_factory_opens_a_pybatfish_session() -> None:
     assert bc.BatfishClient().session_factory("127.0.0.1", 9996) == (
@@ -820,6 +917,7 @@ def test_errors_are_batfish_errors() -> None:
 EDGE_FUNCTIONS = frozenset(
     {
         "PybatfishBackend._constraints",
+        "PybatfishBackend.test_filters",
         "PybatfishBackend.versions",
         "_open_session",
         "_service_errors",
