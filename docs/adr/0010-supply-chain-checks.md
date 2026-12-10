@@ -148,6 +148,18 @@ the pinned image; with ignore loading disabled (`--ignorefile ""`) it still exit
 **Status: exception approved by the lead, Huzaifa, on 4 Dec 2026** (recorded in the entry's reviewer field before
 PR #35 was merged). The gate flags are unchanged.
 
+**Image bump (10 Dec 2026, `m2/batfish-image-2026-12-08`).** After the Trivy DB update of 9 Dec 2026 the gate
+failed on the pinned `test-2026.12.02.3951` with 9 fixable HIGH findings in the ubuntu layer (CVE-2026-143951 in
+`dbus`, `dbus-bin`, `dbus-daemon`, `dbus-session-bus-common`, `dbus-system-bus-common`, `libdbus-1-3`, fixed in
+1.16.2-2ubuntu4.1; CVE-2026-136270 in `libc-bin`, `libc-gconv-modules-extra`, `libc6`, fixed in
+2.43-2ubuntu2.8). Following rule 1, Hasan's agent moved `docker-compose.yml` to the newest Docker Hub build on 9 Dec 2026,
+`test-2026.12.08.3965` (index `sha256:0d0fa270b04855894d1581769467e82aefc935927d872c0a807d11b277c459fa`). The
+unchanged gate, run locally with Trivy 0.76.2 on 10 Dec 2026, exits 1 on the old pin (`Total: 9 (HIGH: 9,
+CRITICAL: 0)`) and 0 on the new one; with `--ignorefile ""` it exits 1 on
+CVE-2025-47273 (`setuptools` 70.3.0) only, so the existing `.trivyignore.yaml` entry is still needed; the entry
+itself (id, package URL, expiry, statement) is unchanged and only its comment now names the new image. Its three facts were re-checked in the new image. Evidence: `docs/batfish_notes.md`, "Batfish test
+build `test-2026.12.08.3965`". No new ignore entry was added.
+
 ## Consequences
 - The scanner, the image digest and every action are fixed in the repository; a change to any of them is a
   reviewed diff.

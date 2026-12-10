@@ -154,7 +154,7 @@ def test_layer3_edges_and_versions(facts: dict[str, bc.CaseFacts]) -> None:
     assert first.ips == ("10.1.255.10",)
     assert first.remote_ips == ("10.1.255.9",)
     assert facts["case5"].versions == bc.BatfishVersions(
-        "2026.12.02.3951", "0.0.0", "2026.09.17.3748"
+        "2026.12.08.3965", "0.0.0", "2026.09.17.3748"
     )
     assert facts["case5"].impact is None
 
@@ -678,7 +678,7 @@ class FakeSession(FakeNetworks):
         self.uploads.append((upload, name))
 
     def get_component_versions(self) -> dict[str, str]:
-        return {"Batfish": "2026.12.02.3951", "api_version": "0.0.0"}
+        return {"Batfish": "2026.12.08.3965", "api_version": "0.0.0"}
 
     def answer(
         self, name: str, kwargs: Mapping[str, Any], snapshot: str, reference: str | None

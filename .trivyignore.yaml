@@ -10,8 +10,12 @@
 #     date Trivy no longer applies the entry and the gate fails again until it is re-reviewed.
 #
 # CVE-2025-47273 (setuptools, path traversal in setuptools.package_index.PackageIndex; fixed in 78.1.1)
-#   Image:   batfish/allinone@sha256:a399e6dbb7cc91c020d0cd1dd0b04cb4e7fdb948643fd477b1fd95cfe67e159b
-#            (test-2026.12.02.3951, pinned in docker-compose.yml by PR #48)
+#   Image:   batfish/allinone@sha256:0d0fa270b04855894d1581769467e82aefc935927d872c0a807d11b277c459fa
+#            (test-2026.12.08.3965, pinned in docker-compose.yml on 10 Dec 2026; first added for
+#            sha256:a399e6db..., test-2026.12.02.3951, pinned by PR #48). Facts 1 to 3 below were
+#            re-checked in the new image on 10 Dec 2026 by hasan-m2-m3 (docs/batfish_notes.md, "Batfish test
+#            build test-2026.12.08.3965"): unchanged. Without this entry the gate still exits 1 on this
+#            finding only.
 #   Applies to: pkg:pypi/setuptools@70.3.0 only. Trivy reports it under the aggregated "Python" target with
 #            no file path, because it reads it from pip 26.3's own SBOM,
 #            /opt/venv/lib/python3.14/site-packages/pip/_vendor/bom.cdx.json. A `paths` scope cannot match
