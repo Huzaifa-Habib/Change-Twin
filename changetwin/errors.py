@@ -20,6 +20,7 @@ __all__ = [
     "BatfishInputError",
     "BatfishServiceError",
     "ChangeTwinError",
+    "CliError",
     "ConfigTextError",
     "DependencyError",
     "FeatureRowError",
@@ -30,6 +31,7 @@ __all__ = [
     "ModelIntegrityError",
     "OutOfScopeChangeError",
     "PatchError",
+    "PipelineError",
     "RootCauseError",
     "SchemaError",
     "TrainingError",
@@ -167,6 +169,25 @@ class GateError(ChangeTwinError):
     Examples: the old and new inputs do not belong together (a rule without a dependency set or
     without reachability facts), or a Batfish warning names a file that the result format cannot
     hold. The gate fails closed: it raises this error instead of letting such input pass.
+    """
+
+
+class CliError(ChangeTwinError):
+    """A command-line argument, or a file the CLI reads itself, is not acceptable (M3, ``cli.py``).
+
+    Examples: an unknown ``--without`` name, a ``--git-commit`` that is not a hex commit id, or a
+    ``docker-compose.yml`` that pins no ``batfish/allinone`` image by digest. The CLI exits with
+    code 3 and one plain line.
+    """
+
+
+class PipelineError(ChangeTwinError):
+    """A case cannot be run end to end into valid results (M3, ``pipeline.py``).
+
+    Examples: the saved evidence was collected from other input files than the case folder holds,
+    ``case.yaml`` names another change type than the diff gives, a Batfish value does not fit the
+    result format, or a ``changetwin`` FAIL would have no root cause because it was switched off.
+    No result is written then.
     """
 
 

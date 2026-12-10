@@ -40,6 +40,16 @@
   and `run_cases` with `BatfishEvidenceBackend` (Batfish I/O, one `temporary_network` per case).
   `tests/integration/test_evidence.py` regenerates case 1 and compares it with the saved copy, ignoring
   only the run time, the versions, the output hashes and each answer's random `instanceName`.
+  The masking functions come from `changetwin.masking` (M1) and are re-exported. **Hash chain** (Phase 2 task
+  13, ADR 0013 item 6): every write adds a link. `manifest.json` is the head; `prev_manifest_sha256` is the
+  SHA-256 of the previous head in canonical form (`canonical_json`: UTF-8, sorted keys, no extra whitespace,
+  one LF), kept as `chain/<hash>.json`; `result_sha256` maps each workflow to the SHA-256 of
+  `results/<workflow>/result.json`. `python -m tools.evidence seal <case>` runs the pipeline on the saved
+  evidence (no Batfish) and adds a link with the results; `python -m tools.evidence verify <case>` recomputes
+  every output, input, result and link hash and names each mismatch with the file and both hashes (exit 0
+  all match, 1 a mismatch, 2 bad input). It never repairs anything. The chain detects edits; it cannot stop
+  someone who rewrites every manifest from the edited one onward. Public functions: `canonical_json`,
+  `manifest_sha256`, `seal_results`, `seal_case`, `verify_evidence`.
 
 - `export_schemas.py` (Phase 0 task 6, owner Huzaifa): writes the JSON Schemas of the four data formats
   from `changetwin/schema.py` to `docs/schemas/` (sorted keys, LF, trailing newline). `--check` writes
@@ -55,6 +65,8 @@ uv run --group integration python tools/batfish_smoke.py tests/integration/fixtu
 uv run --group integration python -m tools.baseline_check          # T1, T2 and T3
 uv run --group integration python -m tools.evidence                # every demo case
 uv run --group integration python -m tools.evidence case1 case5     # chosen cases
+uv run python -m tools.evidence verify                             # every demo case's hashes and chain
+uv run python -m tools.evidence seal case1 --git-commit <sha>      # results from the saved evidence
 ```
 
 **Later.** The case generators.
