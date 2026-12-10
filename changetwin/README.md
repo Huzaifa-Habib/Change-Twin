@@ -232,7 +232,9 @@ facts of both as frozen dataclasses. It computes no verdict; the gate and the ve
 
 **Layers.**
 - *Pure parsing:* `parse_file_status`, `parse_init_issues`, `parse_parse_warnings`, `parse_layer3_edges`,
-  `parse_undefined_references`, `parse_reachability`, `parse_differential`. Each takes a raw answer (the JSON
+  `parse_undefined_references`, `parse_reachability`, `parse_differential`, `parse_test_filters` (one
+  `testFilters` row: `Action`, `Line_Content` and the `vendorStructureId` file, experiment 8; used by
+  `root_cause.py`). Each takes a raw answer (the JSON
   the service sent, the same shape `tools/evidence.py` saves), checks `status == "SUCCESS"` and the column
   names measured in `docs/batfish_notes.md` (`EXPECTED_COLUMNS`), and raises `BatfishAnswerError` for
   anything else. Also `zones_touched`.
@@ -241,7 +243,8 @@ facts of both as frozen dataclasses. It computes no verdict; the gate and the ve
   of both snapshots, and `differentialReachability` (new against old) per rule, plus the optional ADR 0007
   impact query (`zone_packets`: one question per source zone, experiment 9). `load_evidence_facts(folder)`
   parses a saved `evidence/<group>/<case>/` folder into the same `CaseFacts` without Batfish.
-- *Batfish edge:* `BatfishClient.collect(CaseInput)` and `PybatfishBackend`. pybatfish is imported only
+- *Batfish edge:* `BatfishClient.collect(CaseInput)` and `PybatfishBackend` (also
+  `PybatfishBackend.test_filters`, the arguments experiment 8 used). pybatfish is imported only
   inside the edge functions, so the package works without the `integration` group. Each run uses its own
   network `<prefix>-<12 hex digits>` (`unique_network_name`, `temporary_network`), deleted afterwards, also
   on failure. Snapshot folders are checked first (`check_snapshot_dir`: a real directory with a real
@@ -424,6 +427,59 @@ from changetwin.verdict import decide, rollback_check
 rollback_check(case.rules, facts, gates).status
 # <RollbackStatus.UNKNOWN: 'unknown'>
 ```
+
+## `root_cause.py` (M3, root cause, verified fix and unintended impact; owner Hasan)
+
+**Purpose.** Explains every `changetwin` FAIL (ADRs 0006, 0009, 0012) and builds the unintended-impact section
+(ADR 0007). It runs **only after the gate has passed the rule** (Phase 1 finding 3, experiment 7: on a network
+Batfish did not fully understand, `testFilters` names the wrong line). `build_root_cause` raises
+`RootCauseError` for anything else (PASS, UNKNOWN, a baseline workflow, a failed check).
+
+**What it builds** (all validated by the `schema.py` models):
+- *Failing flow* (`failing_flow`): from the rule's `differentialReachability` rows and from `reachability`
+  rows whose flow is identical in both snapshots, every flow whose outcome turned bad (DENY rule: new trace in
+  the SUCCESS set, old not; ALLOW rule: the reverse). The first in ADR 0006's fixed order is kept, so Batfish's
+  row order does not matter (a Hypothesis test shuffles rows and traces). No such flow raises `RootCauseError`.
+- *Paths* (`trace_path`): one `TraceHop` per device; the hop's action is its last step action other than
+  `RECEIVED`/`TRANSMITTED`; the filter is the denying ACL, else the last one.
+- *Responsible line.* If the blocked trace (old for DENY, new for ALLOW) ends in `DENIED_IN`/`DENIED_OUT`:
+  the denying node and ACL from its `Filter` step, and the line `testFilters` matched in each snapshot
+  (`FilterLookup`, the M2 edge), mapped by its text to a line of that ACL's block (`find_acl_line`).
+  Otherwise the route: the first shared hop whose `Routing` step differs, mapped to its static `ip route`
+  line (`find_route_line`). An added line, or one changed in place (same ACL sequence number or same route
+  prefix), is responsible; else a removed one. Learned routes (OSPF, connected), unmapped or repeated lines,
+  and unchanged lines give `not_found_reason`; the tool never guesses.
+- *Fix* (advice only): `remove_line` for an added line, `restore_line`/`restore_route` for a removed or changed
+  one (a removed line goes back before its first surviving successor). `FixVerifier` applies the edits to a
+  patched copy in a fresh temporary folder (`ios_blocks.patched_copy`; the input is only read, a hash test
+  checks it), runs the pipeline's judge in a worker thread with a time limit (`DEFAULT_VERIFY_SECONDS` 120),
+  and gives `verified` only if the rule is a `changetwin` PASS on the copy and no rule that passed on the new
+  snapshot fails there (`fix_status`). A timeout, a `ChangeTwinError` or a failed condition gives
+  `not_verified` with the reason. The verdict is never changed.
+- *Unintended impact* (`impact_report`): the per-zone `differentialReachability` rows (experiment 9), with
+  source zone, destination zone, direction, dispositions and `covered_by` (the first rule whose source zone,
+  destination address and application match; applications by IANA port: https 443, http 80, ssh 22, dns 53).
+  Rows whose success did not change are left out (logged); duplicates are listed once; at most 50 are listed
+  and all are counted in groups. Status `incomplete_input` when the gate failed for any rule, else `capped` or
+  `complete`; `impact_unavailable` builds `timed_out` and `error`.
+
+**Untrusted text.** Config lines go into the result through `gate.display_text`, reasons through
+`gate.reason_text`; edits keep the raw line so the patched copy is exact. Regexes are anchored and bounded.
+
+**Demo cases.** No demo case has a `changetwin` FAIL (cases 1 to 4 UNKNOWN by the gate, case 5 PASS or R5
+UNKNOWN), so none gets a root cause; a test records this. The ACL and route behaviour is tested on the
+experiment 8 fixtures (`permit`, `deny_www`, `route_null`, `route_removed`, with T1 as old):
+
+| Fixture | Rule | Responsible line | Fix |
+|---|---|---|---|
+| `permit` | R1 | edge `GUEST_IN` line 37 `5 permit tcp ... eq 443`, added | `remove_line` |
+| `deny_www` | R2 | edge `GUEST_IN` `15 deny tcp ... eq www`, added | `remove_line` |
+| `route_null` | R4 | core line 38 `ip route 10.1.200.0 255.255.255.0 Null0`, changed | `restore_route` (`... 10.1.255.6`) |
+| `route_removed` | R4 | core old line 38 `ip route 10.1.200.0 255.255.255.0 10.1.255.6`, removed | `restore_route` before new line 38 |
+
+**Public API.** `failing_flow`, `schema_flow`, `start_location`, `trace_path`, `hop_action`, `hop_filter`,
+`find_acl_line`, `find_route_line`, `fix_status`, `FixVerifier`, `build_root_cause`, `impact_report`,
+`impact_unavailable`; types `FlowPair`, `LineFinding`, `FilterLookup`, `Judge`. Error: `RootCauseError`.
 
 ## Ranking features (M4, `features.py`)
 Owner: Jahanzaib (agent `jahanzaib-m4`), Phase 2 task 6. Builds the eight features of `ml/features.md`

@@ -56,6 +56,17 @@ ALLOWED_IMPORTS_ONLY: dict[str, frozenset[str]] = {
     "changetwin/acl_lint.py": frozenset(
         {"pydantic", "changetwin.errors", "changetwin.ios_blocks", "changetwin.schema"}
     ),
+    "changetwin/root_cause.py": frozenset(
+        {
+            "pydantic",
+            "changetwin.batfish_client",
+            "changetwin.errors",
+            "changetwin.gate",
+            "changetwin.ios_blocks",
+            "changetwin.schema",
+            "changetwin.verdict",
+        }
+    ),
 }
 """File -> the only non-standard-library modules it may import."""
 

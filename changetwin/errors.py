@@ -30,6 +30,7 @@ __all__ = [
     "ModelIntegrityError",
     "OutOfScopeChangeError",
     "PatchError",
+    "RootCauseError",
     "SchemaError",
     "TrainingError",
     "UnsafePathError",
@@ -166,6 +167,17 @@ class GateError(ChangeTwinError):
     Examples: the old and new inputs do not belong together (a rule without a dependency set or
     without reachability facts), or a Batfish warning names a file that the result format cannot
     hold. The gate fails closed: it raises this error instead of letting such input pass.
+    """
+
+
+class RootCauseError(ChangeTwinError):
+    """A root cause, fix or impact list cannot be built from the facts (M3, ``root_cause.py``).
+
+    Examples: the rule is not a ``changetwin`` FAIL whose gate passed (a root cause is built only
+    then, Phase 1 finding 3), no failing flow has a trace in both snapshots, or a Batfish value
+    (a device, interface, disposition or address) does not fit the result format. The tool never
+    guesses: it raises this error instead. A line that cannot be found is not an error; the root
+    cause then says why in ``not_found_reason``.
     """
 
 
