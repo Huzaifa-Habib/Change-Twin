@@ -26,6 +26,7 @@ __all__ = [
     "GateError",
     "GoldenFileError",
     "LeakageError",
+    "LintError",
     "ModelIntegrityError",
     "OutOfScopeChangeError",
     "PatchError",
@@ -165,4 +166,12 @@ class GateError(ChangeTwinError):
     Examples: the old and new inputs do not belong together (a rule without a dependency set or
     without reachability facts), or a Batfish warning names a file that the result format cannot
     hold. The gate fails closed: it raises this error instead of letting such input pass.
+    """
+
+
+class LintError(ChangeTwinError):
+    """Batfish rows given to the advisory ACL lint lack the measured shape (M1, ``acl_lint``).
+
+    Example: a ``filterLineReachability`` row whose ``Sources`` entry is not ``node: acl``. Config
+    text never raises it: a line the lint does not understand is listed as not understood instead.
     """

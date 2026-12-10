@@ -381,3 +381,56 @@ from changetwin.features import build_all_features
 
 [v.as_dict() for v in build_all_features(result)]
 ```
+
+## Advisory ACL lint (M1, `acl_lint.py`)
+Owner: Owais (agent `owais-m1`), Phase 2 task 11, ADR 0013 item 9. Flags risky edits in the **changed ACL
+blocks only** with five fixed codes and fixed message templates (`MESSAGES`): `PERMIT_IP_ANY_ANY`,
+`DENY_REMOVED_ABOVE_PERMIT`, `SHADOWED_LINE`, `SHADOWING_LINE`, `DENY_WITHOUT_LOG`. Findings are
+`changetwin.schema.LintFinding` objects, sorted and unique, ready for `Result.lint`; `line` is in the old
+file for a removed line, otherwise the new file.
+
+**Lint never changes a verdict.** Every function is pure; the module imports only `ios_blocks`, `schema`,
+`errors` and `pydantic.ValidationError`, never names a verdict, rule result or `Result`, and does not change
+its inputs (all tested in `tests/unit/test_acl_lint.py`).
+
+**What is understood.** Named `ip access-list standard|extended NAME` and numbered `access-list N` (standard
+1-99/1300-1999, extended 100-199/2000-2699): optional sequence number, `permit`/`deny`/`remark`, protocol
+(`ip`, a name or 0-255), `any`/`host A`/`A WILDCARD` (parsed by `ipaddress`), tcp/udp ports (`eq` one or more,
+`neq`, `lt`, `gt`, `range`; numbers or a short list of IOS names), `established`, `log`, `log-input`.
+Shadowing is single-line containment (one earlier line covers every packet of the added one).
+
+**Not understood is never "clean".** Anything else (object groups, `time-range`, `fragments`, ICMP types,
+`log` with a cookie, unknown port names, sequence numbers out of file order, non-ASCII or over-long lines) is
+listed in `LintReport.not_understood` with a fixed reason and is never guessed. `LintReport.is_complete()` is
+true only when nothing was skipped or truncated; `incomplete_blocks()` names the blocks whose lack of
+findings means nothing. Demo cases 3 and 5 show this: their `log GUESTTAG`/`log PRINTTAG` lines are listed.
+
+**Limits.** No regular expression runs on config text (words only, so linear time). `MAX_LINE_CHARS` 1000,
+`MAX_ACL_LINES` 1000 per changed block, `MAX_COMPARISONS` 2,000,000 per run for the shadow checks,
+`MAX_FINDINGS` 1000 (`truncated` is set past it). Past a limit, the block is listed as not understood.
+
+**Batfish confirmation.** `parse_unreachable_rows(rows)` reads raw `filterLineReachability` rows strictly
+(`LintError` on another shape); `confirm_with_batfish(report, rows, checked_devices)` sets
+`batfish_confirmed` on `SHADOWED_LINE` (line is `Unreachable_Line`) and `SHADOWING_LINE` (line is in
+`Blocking_Lines`), as measured in experiment 10. Lines without a sequence number, numbered ACLs and devices
+not asked stay `None`.
+
+- Types: `LintReport`, `NotUnderstood`, `UnreachableLine`. Constants: `MESSAGES`, `WATCHED_RULES` (R1, R5),
+  the four limits.
+- Functions: `lint_change(old, new, watched=None)`, `watched_acls(inventory, rules, snapshot)`,
+  `parse_unreachable_rows(rows)`, `confirm_with_batfish(report, rows, checked_devices)`.
+- Error (in `errors.py`): `LintError`.
+
+```python
+from pathlib import Path
+from changetwin.acl_lint import lint_change, watched_acls
+from changetwin.inventory import load_network
+from changetwin.ios_blocks import read_snapshot
+
+net = load_network(Path("networks/T1"), base=Path("networks"))
+old = read_snapshot(Path("networks/T1"))
+new = read_snapshot(Path("tests/integration/fixtures/experiments/shadowing_line"))
+report = lint_change(old, new, watched_acls(net.inventory, net.rules, new))
+[(f.code.value, f.line) for f in report.findings]
+# [('DENY_WITHOUT_LOG', 37), ('SHADOWING_LINE', 37)]
+```
