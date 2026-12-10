@@ -31,7 +31,7 @@ import pytest
 ROOT = Path(__file__).parents[2]
 
 IMPORT_BOUNDARIES: dict[str, frozenset[str]] = {
-    "changetwin": frozenset({"api", "web", "tools", "pybatfish"}),
+    "changetwin": frozenset({"api", "web", "tools", "ml", "pybatfish"}),
     "ml": frozenset({"api", "web", "tools", "pybatfish"}),
     "api": frozenset({"ml", "web", "tools", "pybatfish"}),
 }
@@ -80,6 +80,18 @@ FORBIDDEN_PATH_SEGMENTS: dict[str, frozenset[str]] = {
 
 JOBLIB_LOAD_ALLOWED: frozenset[str] = frozenset({"ml/train.py"})
 """Files that may call ``joblib.load``; ``changetwin/ranking.py`` joins in Phase 4."""
+
+CHANGETWIN_LAYERS: tuple[frozenset[str], ...] = (
+    frozenset({"errors", "schema", "masking"}),  # formats and shared helpers
+    frozenset(  # M1 input and inventory, plus the M4/M5 leaf modules that use only the formats
+        {"ios_blocks", "inventory", "dependency", "change_type", "acl_lint", "features", "golden"}
+    ),
+    frozenset({"batfish_client"}),  # M2
+    frozenset({"gate", "verdict", "root_cause"}),  # M3 engine
+    frozenset({"pipeline"}),  # M3: runs a case end to end
+    frozenset({"cli"}),  # M3: the command line, on top
+)
+"""``changetwin`` modules by layer (M1 -> M2 -> M3): each imports only its own or lower layers."""
 
 PATH_SEPARATORS = re.compile(r"[/\\]")
 
@@ -359,6 +371,70 @@ def test_joblib_load_only_in_allowed_files(package: str) -> None:
         for finding in joblib_load_findings(path.read_text(encoding="utf-8"), rel(path))
     ]
     assert not findings, "\n".join(map(str, findings))
+
+
+def _layer_of(module: str) -> int | None:
+    for index, layer in enumerate(CHANGETWIN_LAYERS):
+        if module in layer:
+            return index
+    return None
+
+
+def layer_findings(source: str, file: str, module: str) -> list[Finding]:
+    """Flag every ``changetwin`` module ``file`` imports from a higher layer (or no layer)."""
+    own = _layer_of(module)
+    findings: list[Finding] = []
+    tree = ast.parse(source)
+    imported = list(imported_modules(tree))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module == "changetwin":
+            imported.extend((node.lineno, f"changetwin.{alias.name}") for alias in node.names)
+    for line, name in imported:
+        parts = name.split(".")
+        if parts[0] != "changetwin" or len(parts) < 2:  # noqa: PLR2004
+            continue
+        target = _layer_of(parts[1])
+        if own is None or target is None or target > own:
+            findings.append(Finding(file, line, f"imports '{name}' from a higher or unknown layer"))
+    return findings
+
+
+def test_every_changetwin_module_has_a_layer() -> None:
+    modules = {path.stem for path in (ROOT / "changetwin").glob("*.py")} - {"__init__"}
+    placed = set().union(*CHANGETWIN_LAYERS)
+    assert modules == placed, (
+        f"unplaced: {sorted(modules - placed)}; gone: {sorted(placed - modules)}"
+    )
+
+
+def test_changetwin_layers_point_down() -> None:
+    findings = [
+        finding
+        for path in sorted((ROOT / "changetwin").glob("*.py"))
+        if path.stem != "__init__"
+        for finding in layer_findings(path.read_text(encoding="utf-8"), rel(path), path.stem)
+    ]
+    assert not findings, "\n".join(map(str, findings))
+
+
+@pytest.mark.parametrize(
+    ("module", "snippet"),
+    [
+        ("batfish_client", "from changetwin.gate import gate_rule\n"),
+        ("gate", "from changetwin import pipeline\n"),
+        ("pipeline", "import changetwin.cli\n"),
+        ("inventory", "from changetwin.batfish_client import Flow\n"),
+        ("unplaced", "from changetwin.errors import ChangeTwinError\n"),
+        ("gate", "from changetwin.unknown import x\n"),
+    ],
+)
+def test_layer_checker_catches(module: str, snippet: str) -> None:
+    assert layer_findings(snippet, "x.py", module)
+
+
+def test_layer_checker_allows_down_and_sideways() -> None:
+    snippet = "from changetwin.gate import x\nfrom changetwin import verdict, errors\nimport os\n"
+    assert layer_findings(snippet, "x.py", "root_cause") == []
 
 
 def test_exception_lists_name_real_files() -> None:
