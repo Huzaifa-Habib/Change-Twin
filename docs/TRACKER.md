@@ -13,7 +13,7 @@ decision or new item.
   rows and supervisor records are done by people.
 - Dates are real dates. "Days left" is counted from the "Last updated" date.
 
-**Last updated:** 10 Dec 2026 · **Current phase:** 2 (Core engine), round 2 merged; task 10 in progress · **Next tag:** `v0.3-engine`
+**Last updated:** 10 Dec 2026 · **Current phase:** 2 (Core engine), rounds 1–2 and task 10 merged; round 3 (tasks 13, 14) next · **Next tag:** `v0.3-engine`
 
 ## 1. Countdown
 
@@ -95,7 +95,7 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | 7 | API and web app on mock data | Huzaifa | ✅ | #72 | 8 Dec 2026 |
 | 8 | Coverage gate C1–C4, dependency coverage | Hasan | ✅ | #77 | 10 Dec 2026 |
 | 9 | Verdicts, workflows, rollback | Hasan | ✅ | #82 | 10 Dec 2026 |
-| 10 | Root cause, verified fix, impact | Hasan | 🔄 | `m3/root-cause` | |
+| 10 | Root cause, verified fix, impact | Hasan | ✅ (live ADR 0006 integration checks pending) | #85 | 10 Dec 2026 |
 | 11 | ACL lint (advisory) | Owais | ✅ | #79 | 10 Dec 2026 |
 | 12 | `change_type` from the diff (issue #5) | Owais | ✅ | #78 | 10 Dec 2026 |
 | 13 | Pipeline, CLI, evidence hash chain | Hasan | ⏳ round 3 | `m3/pipeline-cli` | |

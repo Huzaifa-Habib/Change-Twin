@@ -170,7 +170,7 @@ below depends on them; none of them is re-guessed here.
 - **Tests:** every `expect` × `old_ok` × `new_ok` combination; each workflow on the demo-case facts; rollback
   UNKNOWN whenever the forward gate fails.
 
-#### 10. [ ] Root cause, verified fix, impact and path data
+#### 10. [x] Root cause, verified fix, impact and path data (done by hasan-m2-m3, review: Hasan; #85)
 - **Owner:** Hasan (`hasan-m2-m3`), with Owais for the line mapping (task 1) · **Branch:** `m3/root-cause`
   · **Depends on:** 1, 4, 5, 9
 - **Files:** `changetwin/root_cause.py` (name agreed in the PR), tests, `docs/batfish_notes.md`.
