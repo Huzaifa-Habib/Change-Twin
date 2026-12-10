@@ -12,6 +12,15 @@ All notable changes to ChangeTwin are listed here. The format follows
   experiments 8–10 (#75), the Phase 2 result format: root cause, dependency coverage, rollback, unintended
   impact and lint (#71), `changetwin/features.py` and `ml/baseline.py` (#70), and a read-only API and web app
   on mock data with security tests and rate limits (#72).
+- Phase 2 round 2 (10 Dec 2026): the coverage gate C1–C4 with dependency coverage (`changetwin/gate.py`, #77),
+  verdicts for the three workflows and the rollback check (`changetwin/verdict.py`, #82), the advisory ACL lint
+  (`changetwin/acl_lint.py`, #79), and `change_type` from the block diff with out-of-scope uploads rejected
+  (`changetwin/change_type.py`, #78, issue #5).
+
+### Changed
+- Batfish image pinned to test build `test-2026.12.08.3965` (`sha256:0d0fa270...`, #83): the old pin
+  `a399e6db...` failed the Trivy gate on 9 fixable HIGH findings (dbus, libc) after the 9 Dec Trivy DB update. Demo
+  evidence regenerated from a live run; Batfish answers are unchanged. No new Trivy ignore entry.
 
 ## [v0.1-labs] - 2026-12-05
 

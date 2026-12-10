@@ -149,7 +149,7 @@ below depends on them; none of them is re-guessed here.
 
 ### Round 2 (after tasks 1, 2, 4 and 5 are merged)
 
-#### 8. [ ] Coverage gate C1–C4 and dependency coverage
+#### 8. [x] Coverage gate C1–C4 and dependency coverage (done by hasan-m2-m3, review: Hasan; #77)
 - **Owner:** Hasan (`hasan-m2-m3`) · **Branch:** `m3/gate` · **Depends on:** 1, 2, 4, 5
 - **Files:** `changetwin/gate.py`, its tests, `changetwin/README.md` section (including the `reflect` blind
   spot).
@@ -160,7 +160,7 @@ below depends on them; none of them is re-guessed here.
   evidence (cases 1–4 UNKNOWN by C1, C2, C3, C3; case 5 not blocked, its warning listed as unrelated);
   Hypothesis on warning-to-block mapping; demo cases 1 and 2 list `core` and the core–dc link as missing.
 
-#### 9. [ ] Verdicts, the three workflows and the rollback check
+#### 9. [x] Verdicts, the three workflows and the rollback check (done by hasan-m2-m3, review: Hasan; #82)
 - **Owner:** Hasan (`hasan-m2-m3`) · **Branch:** `m3/verdict` · **Depends on:** 5, 8
 - **Files:** `changetwin/verdict.py`, its tests.
 - **What it does:** the Batfish verdict ("ok" = any destination for DENY, every destination for ALLOW), the
@@ -183,7 +183,7 @@ below depends on them; none of them is re-guessed here.
   gives `not_verified` / `timed_out` and changes no verdict; the user's input folder is byte-identical before
   and after (hash test).
 
-#### 11. [ ] ACL lint (advisory)
+#### 11. [x] ACL lint (advisory) (done by owais-m1, review: Owais; #79)
 - **Owner:** Owais (`owais-m1`) · **Branch:** `m1/acl-lint` · **Depends on:** 1, 4 (the
   `filterLineReachability` experiment), 5
 - **Files:** `changetwin/acl_lint.py` (new M1 module), tests.
@@ -193,7 +193,7 @@ below depends on them; none of them is re-guessed here.
 - **Tests:** one fixture per code; Hypothesis on generated ACL blocks; an integration comparison with
   `filterLineReachability`.
 
-#### 12. [ ] `change_type` from the diff, and out-of-scope uploads (issue #5)
+#### 12. [x] `change_type` from the diff, and out-of-scope uploads (issue #5) (done by owais-m1, review: Owais; #78)
 - **Owner:** Owais (`owais-m1`) · **Branch:** `m1/change-type` · **Depends on:** 1, 5
 - **Files:** `changetwin/inventory.py` or a small new M1 module, tests.
 - **What it does:** derives `ACL`, `ROUTE` or `MIXED` from the block diff; raises a clear error (custom class

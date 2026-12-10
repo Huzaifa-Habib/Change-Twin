@@ -87,6 +87,7 @@ Then practise section (e) aloud until you can give it in about a minute.
 | #78 | Owais (M1) | `change_type` from the block diff, out-of-scope uploads (Phase 2 task 12) | [`PR-78.md`](PR-78.md) |
 | #79 | Owais (M1) | Advisory ACL lint (`acl_lint.py`, Phase 2 task 11) | [`PR-79.md`](PR-79.md) |
 | #82 | Hasan (M3) | Verdicts, three workflows and the rollback check (Phase 2 task 9) | [`PR-82.md`](PR-82.md) |
+| #83 | Hasan (M2) | Batfish image `test-2026.12.08.3965` for the Trivy gate | [`PR-83.md`](PR-83.md) |
 
 Packs for the other members' merged PRs (#4, #10, #19, #20, #22, #23) are written by their own agents.
 

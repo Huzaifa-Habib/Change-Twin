@@ -13,7 +13,7 @@ decision or new item.
   rows and supervisor records are done by people.
 - Dates are real dates. "Days left" is counted from the "Last updated" date.
 
-**Last updated:** 8 Dec 2026 · **Current phase:** 2 (Core engine), round 2 · **Next tag:** `v0.3-engine`
+**Last updated:** 10 Dec 2026 · **Current phase:** 2 (Core engine), round 2 merged; task 10 in progress · **Next tag:** `v0.3-engine`
 
 ## 1. Countdown
 
@@ -93,11 +93,11 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | 5 | Result format changes (four-member review) | Huzaifa | ✅ approval relayed by the lead | #71 | 8 Dec 2026 |
 | 6 | ML features and rule-based baseline | Jahanzaib | ✅ | #70 | 8 Dec 2026 |
 | 7 | API and web app on mock data | Huzaifa | ✅ | #72 | 8 Dec 2026 |
-| 8 | Coverage gate C1–C4, dependency coverage | Hasan | 🔄 | `m3/gate` | |
-| 9 | Verdicts, workflows, rollback | Hasan | ⏳ after 8 | `m3/verdict` | |
-| 10 | Root cause, verified fix, impact | Hasan | ⏳ after 9 | `m3/root-cause` | |
-| 11 | ACL lint (advisory) | Owais | 🔄 | `m1/acl-lint` | |
-| 12 | `change_type` from the diff (issue #5) | Owais | 🔄 | `m1/change-type` | |
+| 8 | Coverage gate C1–C4, dependency coverage | Hasan | ✅ | #77 | 10 Dec 2026 |
+| 9 | Verdicts, workflows, rollback | Hasan | ✅ | #82 | 10 Dec 2026 |
+| 10 | Root cause, verified fix, impact | Hasan | 🔄 | `m3/root-cause` | |
+| 11 | ACL lint (advisory) | Owais | ✅ | #79 | 10 Dec 2026 |
+| 12 | `change_type` from the diff (issue #5) | Owais | ✅ | #78 | 10 Dec 2026 |
 | 13 | Pipeline, CLI, evidence hash chain | Hasan | ⏳ round 3 | `m3/pipeline-cli` | |
 | 14 | Golden regression for the demo cases | Huzaifa | ⏳ round 3 | `m5/golden-demo` | |
 
@@ -105,6 +105,7 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 
 | Item | Owner | Status | Where |
 |---|---|---|---|
+| Batfish image `test-2026.12.08.3965` (CI image-scan: 9 new HIGH CVEs in the old pin after the 9 Dec Trivy DB update; no new ignore entry) | Hasan | ✅ 10 Dec 2026 | #83 |
 | Records of merged PRs + agent workspace rules | Huzaifa | ✅ 4 Dec 2026 | #43 |
 | Quality upgrades plan (ADR 0012) | Huzaifa | ✅ 4 Dec 2026 | #44 |
 | This tracker | Huzaifa | ✅ 4 Dec 2026 | #45 |

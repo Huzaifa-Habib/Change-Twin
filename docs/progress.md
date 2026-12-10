@@ -1,8 +1,8 @@
 # ChangeTwin progress
 
 **Current phase:** 2 (Core engine), plan approved 5 Dec 2026, in progress
-**Active:** Phase 2 round 2 in parallel: Hasan (hasan-m2-m3) task 8 coverage gate · Owais (owais-m1) task 11 ACL lint and task 12 change_type. Round 1 (tasks 1–7) merged. Master tracker: `docs/TRACKER.md`.
-**Last updated:** 8 Dec 2026
+**Active:** Hasan (hasan-m2-m3) · Phase 2 · Task 10: root cause (`m3/root-cause`). Rounds 1 and 2 (tasks 1–9, 11, 12) merged; round 3 (tasks 13, 14) next. Master tracker: `docs/TRACKER.md`.
+**Last updated:** 10 Dec 2026
 
 | Phase | Status | Tag | Evidence |
 |---|---|---|---|
