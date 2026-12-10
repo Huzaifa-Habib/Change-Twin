@@ -175,6 +175,56 @@ r1.devices, r1.devices_without_config
 # (('core', 'dc', 'edge'), ('core',))
 ```
 
+## `change_type.py`: change type of a user upload (M1, Phase 2 task 12, issue #5)
+
+**Purpose.** A dataset case states its `change_type` in `case.yaml`; a user upload has none, so this module
+derives it from the block diff of the old and new snapshots (ADR 0004, PROJECT_SPEC section 4): `ACL`,
+`ROUTE` or `MIXED`. A change it cannot check is refused with `OutOfScopeChangeError` (in
+`changetwin/errors.py`). The API message for it comes with the upload endpoint (Phase 3, M5). Pure text
+handling: it imports only the standard library, `errors`, `ios_blocks`, `masking` and `schema` (tested).
+
+**What each added or removed line counts as.** The module fails closed: a line is accepted only when it is
+on one of these lists.
+
+| Class | Lines |
+|---|---|
+| ACL | entries of `ip access-list standard\|extended NAME` (`[seq] permit\|deny\|remark`); numbered IPv4 `access-list N permit\|deny\|remark` (N in 1-199, 1300-2699); `ip access-group NAME in\|out` on an interface (applying an ACL is an ACL change) |
+| ROUTE | `router ospf N` and its sub-commands in `OSPF_COMMANDS` (`redistribute` only of `static`, `connected`, `ospf`); IPv4 static routes `ip route PREFIX MASK ...`; `ip ospf ...` on an interface |
+| Neutral (accepted, sets no type) | `hostname`, `version`, `end`, a closed `banner`, an indented `!`; the header of an Ethernet or loopback interface and its `description`, `ip address`, `shutdown` (with or without `no`) |
+| Out of scope (refused) | NAT, VPN (`crypto`, tunnel, dialer, virtual-template interfaces), Wi-Fi, IPv6, VRFs, routing protocols other than OSPF and static routes (`OUT_OF_SCOPE_COMMANDS`) |
+| Unknown (refused) | everything else, for example `ntp server`, `ip helper-address`, a subinterface, or an indented line under a command with no sub-mode |
+
+**Decision.** Any out-of-scope or unknown line refuses the whole change, even next to a valid ACL edit. Then:
+ACL lines only give `ACL`, routing lines only give `ROUTE`, both give `MIXED`, and neither (an empty diff, or
+only interface descriptions, addresses, host names or banners) is refused.
+
+**Extra fail-closed checks.** A changed indented line outside every block (the block diff cannot see it, but
+Batfish may read it) is refused; so is a change in a banner that is never closed (it would hide later lines as
+banner text). A file that is only in the old snapshot is not classified: it is missing input, which the
+coverage gate reports (C1); it is listed in `missing_from_new`. A file only in the new snapshot is classified
+line by line.
+
+**Messages.** Plain text. They name the file (only when it is a plain path), line number, snapshot and a fixed
+reason, plus at most two keyword-shaped words of the masked line (`ip nat`), never names, addresses or
+secrets; at most `MAX_LISTED_FINDINGS` lines are listed and the rest counted. All checks are word-based and
+linear; a 1 MB line is classified in milliseconds (tested).
+
+**Public interface.** `classify_change(old, new)` -> `ChangeClassification` (`change_type`, `acl_blocks`,
+`routing_blocks`, `missing_from_new`); `derive_change_type(old, new)` -> `ChangeType`;
+`classify_snapshots(old_dir, new_dir)` reads two snapshot folders; `classify_line(kind, block_name, text)` ->
+`LineVerdict` (`line_class`, `reason`); `LineClass`, `BlockRef`, `ScopeFinding`, `OSPF_COMMANDS`,
+`OUT_OF_SCOPE_COMMANDS`, `MAX_LISTED_FINDINGS`.
+
+**Example** (demo case 1: an ACL entry added, `core.cfg` left out of the new snapshot)
+```python
+from pathlib import Path
+from changetwin.change_type import classify_snapshots
+
+result = classify_snapshots(Path("cases/demo/case1/old"), Path("cases/demo/case1/new"))
+result.change_type, result.missing_from_new
+# (<ChangeType.ACL: 'ACL'>, ('configs/core.cfg',))
+```
+
 ## `batfish_client.py` (M2, Batfish client; owner Hasan)
 
 **Purpose.** Loads the old and new snapshots of a case into Batfish and returns the PROJECT_SPEC section 6
@@ -224,6 +274,94 @@ facts.rule_differential("R3").changed_flows
 With Batfish running (`docker compose up -d`), `BatfishClient().collect(CaseInput(old_dir, new_dir,
 old_packets, new_packets))` returns the same facts live; `tests/integration/test_batfish_client.py` checks
 that the live facts of the five demo cases equal the saved ones.
+
+## `gate.py` (M3, coverage gate C1 to C4; owner Hasan)
+
+**Purpose.** The control that stops a false PASS. For each rule it checks, in **both** snapshots, that every
+input the rule depends on is present and understood (PROJECT_SPEC section 6). Pure: it reads
+`SnapshotFacts` (M2), the parsed configs (`ios_blocks.read_snapshot`) and the dependency sets
+(`dependency.dependency_sets`), and never calls Batfish.
+
+**Checks, in order** (a failed check makes the later ones `skipped`, as in the PROJECT_SPEC example):
+- **C1 Device.** Each dependency device has exactly one file with status `PASSED` or
+  `PARTIALLY_UNRECOGNIZED`, whose `Nodes` name the device and which M1 could read; and no traced flow of the
+  rule ends in `INSUFFICIENT_INFO`. The device list comes from the inventory (Phase 1 finding 1: a missing
+  file is not a parse failure). `FAILED` and every status not measured on our image fail C1.
+- **C2 Link.** Each dependency link is in `layer3Edges` in both directions.
+- **C3 Warning.** No `parseWarning`, `initIssues` or `undefinedReferences` entry falls in a dependency block
+  (findings 2, 3, 5). A warning counts against the block holding its line and against a block ending on the
+  line before (finding 4). A warning that cannot be placed (no line, a line outside the file, a file not
+  parsed or not a device file, a block name too long for the result) counts as related. A dependency block
+  missing from its config, or an ACL applied but not defined, also fails C3.
+- **C4.** Warnings in other blocks are listed as `unrelated_warnings` and never change a check.
+
+Reasons are plain text, for example `C1: device file missing (new): core`,
+`C2: link missing (new): core GigabitEthernet0/1 to dc GigabitEthernet0/0`,
+`C3: warning in a dependency block (new): configs/edge.cfg line 37 (ip access-list extended GUEST_IN)`.
+
+**Dependency coverage** (ADR 0013 item 8) is counted over both snapshots together (an item is `ok` only if it
+is fine in every snapshot whose dependency set holds it) and is always counted in full, also for a skipped
+check. So demo case 1 lists `core` and both of core's R1 links as missing, while `missing_links` stays empty
+because C2 did not run. Every kind matches its check: a `pass` check has no missing item of its kind. Blocks of
+a device without a usable file are not counted (C1 reports the device). Coverage never changes a verdict.
+
+**Fail closed.** Unknown statuses, hostname/file mismatches and unplaceable warnings fail a check. Input the
+gate cannot judge raises `GateError` (no verdict at all): views that are not one old and one new snapshot, a
+rule without a dependency set or reachability facts, a warning file outside `configs/<name>.cfg|txt`, an
+`initIssues` row with neither a line nor a known node, more than 10 000 warning entries in a snapshot or
+1 000 to list for a rule. Batfish and config text is only compared, escaped and bounded: warning text with
+`display_text` (control characters shown as `\xNN`, tab kept because `ConfigText` allows it, cut to 1 000
+characters); every reason and every coverage block name with `reason_text` (the tab is escaped too, cut to
+500 or 300 characters), so every string the gate returns validates against the result models (a Hypothesis
+test feeds arbitrary block names, file names and warning text). A dependency block name that is odd config
+text is stored escaped; two names that become equal count as one item, ok only if both are; the one regex applied to it is anchored, has no nested repetition and runs on a length-checked
+string (a ReDoS test feeds it megabyte-long hostile input).
+
+**Rollback.** The result does not depend on which snapshot is "before" (a property test swaps them), so the
+rollback check (task 9) is UNKNOWN exactly when the forward gate fails.
+
+**Known blind spot: `reflect`.** Phase 1 experiment 1, control `c01`: an ACL entry
+`... eq 443 reflect GUESTREFLECT` leaves the file `PASSED` with **no warning**, yet `testFilters` matches the
+R1 packet on the following `deny`, so Batfish did not apply the entry. No gate check can see this: C1 sees a
+usable file, C2 is unaffected and C3 has no warning to map. A change that uses `reflect` can therefore get a
+false PASS. No lab or dataset case uses `reflect`; the report lists it as a known limit.
+
+**Public API.** `SnapshotView(snapshot, facts, configs, dependencies)`, `evaluate_gate(rules, views)` gives a
+read-only `{rule: GateResult}`, `evaluate_rule(rule, views)`, `GateResult` (`checks`, `reason`,
+`missing_devices`, `missing_links`, `related_warnings`, `unrelated_warnings`, `coverage`, `passed`),
+`snapshot_warnings(facts, snapshot)`, `place_warning(raw, configs, blocks)` giving a `PlacedWarning`,
+`device_of_file`, `display_text`, `reason_text`. Errors: `GateError` (`changetwin/errors.py`).
+
+**Example**
+```python
+from pathlib import Path
+from changetwin.batfish_client import load_evidence_facts
+from changetwin.dependency import dependency_sets
+from changetwin.gate import SNAPSHOT_ORDER, SnapshotView, evaluate_rule
+from changetwin.inventory import load_case_inputs, read_configs
+from changetwin.ios_blocks import read_snapshot
+from changetwin.schema import RuleId
+
+folder, base = Path("cases/demo/case1"), Path("cases")
+case = load_case_inputs(folder, base=base)
+facts = load_evidence_facts(Path("evidence/demo/case1"))
+views = [
+    SnapshotView(
+        name,
+        facts.snapshot(name.value),
+        read_snapshot(folder / name.value),
+        dependency_sets(
+            case.inventory(name), case.rules, read_configs(folder / name, base=base).texts
+        ),
+    )
+    for name in SNAPSHOT_ORDER
+]
+result = evaluate_rule(RuleId.R1, views)
+result.reason
+# 'C1: device file missing (new): core; a traced flow ends in INSUFFICIENT_INFO (new)'
+result.coverage.devices.missing, result.coverage.ratio
+# (('core',), 0.9167)
+```
 
 ## Ranking features (M4, `features.py`)
 Owner: Jahanzaib (agent `jahanzaib-m4`), Phase 2 task 6. Builds the eight features of `ml/features.md`

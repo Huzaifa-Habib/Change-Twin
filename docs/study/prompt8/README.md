@@ -83,6 +83,8 @@ Then practise section (e) aloud until you can give it in about a minute.
 | #72 | Huzaifa (M5) | Read-only API and web app on mock data (Phase 2 task 7) | [`PR-72.md`](PR-72.md) |
 | #70 | Jahanzaib (M4) | ML features and the rule-based baseline (Phase 2 task 6) | [`PR-70.md`](PR-70.md) |
 | #75 | Hasan (M2) | Batfish client and Phase 2 experiments (Phase 2 task 4) | [`PR-75.md`](PR-75.md) |
+| #77 | Hasan (M3) | Coverage gate C1 to C4 and dependency coverage (Phase 2 task 8) | [`PR-77.md`](PR-77.md) |
+| #78 | Owais (M1) | `change_type` from the block diff, out-of-scope uploads (Phase 2 task 12) | [`PR-78.md`](PR-78.md) |
 | #79 | Owais (M1) | Advisory ACL lint (`acl_lint.py`, Phase 2 task 11) | [`PR-79.md`](PR-79.md) |
 
 Packs for the other members' merged PRs (#4, #10, #19, #20, #22, #23) are written by their own agents.

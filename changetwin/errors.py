@@ -23,10 +23,12 @@ __all__ = [
     "ConfigTextError",
     "DependencyError",
     "FeatureRowError",
+    "GateError",
     "GoldenFileError",
     "LeakageError",
     "LintError",
     "ModelIntegrityError",
+    "OutOfScopeChangeError",
     "PatchError",
     "SchemaError",
     "TrainingError",
@@ -121,6 +123,16 @@ class PatchError(ChangeTwinError):
     """
 
 
+class OutOfScopeChangeError(ChangeTwinError):
+    """An upload's change cannot be checked, so it is refused at the input boundary (issue #5).
+
+    Examples: the old and new configs do not differ; the change touches neither ACL nor routing
+    configuration; or a changed line is out of scope (NAT, VPN, Wi-Fi, IPv6, a routing protocol
+    other than OSPF) or not understood (module M1, ``changetwin/change_type.py``). The message
+    never repeats config text beyond a command keyword.
+    """
+
+
 class BatfishError(ChangeTwinError):
     """Base class for the errors of the Batfish client (M2, ``changetwin/batfish_client.py``)."""
 
@@ -145,6 +157,15 @@ class BatfishAnswerError(BatfishError):
 
     Examples: the status is not ``SUCCESS``, a column measured in ``docs/batfish_notes.md`` is
     missing, or a value has the wrong type. The client never guesses a missing value.
+    """
+
+
+class GateError(ChangeTwinError):
+    """The coverage gate cannot judge a rule, so it gives no verdict at all (M3, ``gate.py``).
+
+    Examples: the old and new inputs do not belong together (a rule without a dependency set or
+    without reachability facts), or a Batfish warning names a file that the result format cannot
+    hold. The gate fails closed: it raises this error instead of letting such input pass.
     """
 
 
