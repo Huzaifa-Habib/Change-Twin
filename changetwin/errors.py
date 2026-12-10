@@ -23,6 +23,7 @@ __all__ = [
     "ConfigTextError",
     "DependencyError",
     "FeatureRowError",
+    "GateError",
     "GoldenFileError",
     "LeakageError",
     "ModelIntegrityError",
@@ -155,4 +156,13 @@ class BatfishAnswerError(BatfishError):
 
     Examples: the status is not ``SUCCESS``, a column measured in ``docs/batfish_notes.md`` is
     missing, or a value has the wrong type. The client never guesses a missing value.
+    """
+
+
+class GateError(ChangeTwinError):
+    """The coverage gate cannot judge a rule, so it gives no verdict at all (M3, ``gate.py``).
+
+    Examples: the old and new inputs do not belong together (a rule without a dependency set or
+    without reachability facts), or a Batfish warning names a file that the result format cannot
+    hold. The gate fails closed: it raises this error instead of letting such input pass.
     """
