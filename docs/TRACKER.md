@@ -13,7 +13,7 @@ decision or new item.
   rows and supervisor records are done by people.
 - Dates are real dates. "Days left" is counted from the "Last updated" date.
 
-**Last updated:** 13 Dec 2026 · **Current phase:** 2 (Core engine), all 14 tasks merged; phase close next · **Next tag:** `v0.3-engine`
+**Last updated:** 13 Dec 2026 · **Current phase:** 2 (Core engine), all 14 tasks merged; verification recorded 13 Dec 2026; tag `v0.3-engine` proposed, waiting for the user · **Next tag:** `v0.3-engine`
 
 ## 1. Countdown
 
@@ -105,6 +105,7 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 
 | Item | Owner | Status | Where |
 |---|---|---|---|
+| CI integration job (cloud) + root-cause live checks | Huzaifa, Hasan | ✅ 13 Dec 2026 | #91, #93 |
 | Batfish image `test-2026.12.08.3965` (CI image-scan: 9 new HIGH CVEs in the old pin after the 9 Dec Trivy DB update; no new ignore entry) | Hasan | ✅ 10 Dec 2026 | #83 |
 | Records of merged PRs + agent workspace rules | Huzaifa | ✅ 4 Dec 2026 | #43 |
 | Quality upgrades plan (ADR 0012) | Huzaifa | ✅ 4 Dec 2026 | #44 |
