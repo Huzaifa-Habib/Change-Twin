@@ -173,3 +173,25 @@ build `test-2026.12.08.3965`". No new ignore entry was added.
   after merge. Its score is information, not a gate.
 - From Phase 3 the app images (`api`, `web`) join `docker-compose.yml`; the same job scans them with no
   change, and they must be digest-pinned or the reader fails.
+
+## Addendum (13 Dec 2026): `integration` job (`.github/workflows/integration.yml`)
+Not a supply-chain check, but it runs the pinned Batfish image, so it is recorded next to `image-scan`. Added
+because the lead's laptop has too little memory to run Batfish beside other work, and phase close needs real
+`nox -s integration` output.
+
+- **Triggers:** manual (`workflow_dispatch`), weekly (Mondays 04:30 UTC), and pull requests that change
+  `changetwin/batfish_client.py`, `changetwin/root_cause.py`, `changetwin/pipeline.py`, `tools/evidence.py`,
+  `docker-compose.yml`, `tests/integration/**`, `uv.lock` (the pybatfish pin), `noxfile.py` or the workflow.
+  Other pull requests are covered offline by `nox -s regression`.
+- **One source of truth:** Batfish is started with `docker compose up --detach --wait batfish`, so the digest,
+  entrypoint, user, read-only root, tmpfs and healthcheck are those of `docker-compose.yml`. The job first runs
+  `compose-images.sh` (every image pinned by digest), then fails unless the running container's image is the
+  compose digest and the pulled image's `RepoDigests` carries it.
+- **No silent pass:** the job fails if the JUnit report shows no test, or any skip, failure or error.
+- **Memory:** no JVM override. Compose sets no `mem_limit` and `-XX:MaxRAMPercentage=80`; the `ubuntu-24.04`
+  runner has 16 GB.
+- **Output:** the log and JUnit report are uploaded as `integration-results` (7 days). On failure the job prints
+  `docker compose logs batfish`; it always runs `docker compose down --volumes`.
+- **Security:** actions pinned to the same SHAs as `ci.yml`, `permissions: contents: read`, no secrets,
+  `pull_request` (never `pull_request_target`), a `concurrency` group, `timeout-minutes: 45`, and no event text
+  in `run:` steps.
