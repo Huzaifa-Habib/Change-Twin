@@ -1,8 +1,8 @@
 # ChangeTwin progress
 
 **Current phase:** 2 (Core engine), plan approved 5 Dec 2026, in progress
-**Active:** Phase 2 round 3 next: Hasan (hasan-m2-m3) task 13 pipeline, CLI, evidence hash chain · Huzaifa (huzaifa-m5) task 14 golden regression. Tasks 1–12 merged (task 10's live ADR 0006 integration checks still to run). Master tracker: `docs/TRACKER.md`.
-**Last updated:** 10 Dec 2026
+**Active:** Huzaifa (huzaifa-m5) · Phase 2 · Task 14: golden regression for the demo cases (`m5/golden-demo`; the first `update-golden` reason needs the user's approval). Tasks 1–13 merged (task 10's live ADR 0006 integration checks still to run). Master tracker: `docs/TRACKER.md`.
+**Last updated:** 13 Dec 2026
 
 | Phase | Status | Tag | Evidence |
 |---|---|---|---|

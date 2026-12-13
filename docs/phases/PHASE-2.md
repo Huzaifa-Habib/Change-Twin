@@ -203,7 +203,7 @@ below depends on them; none of them is re-guessed here.
 
 ### Round 3 (after round 2)
 
-#### 13. [ ] Pipeline, CLI and the evidence hash chain
+#### 13. [x] Pipeline, CLI and the evidence hash chain (done by hasan-m2-m3, review: Hasan; #87)
 - **Owner:** Hasan (`hasan-m2-m3`) · **Branch:** `m3/pipeline-cli` · **Depends on:** 3, 8–12
 - **Files:** `changetwin/pipeline.py`, `changetwin/cli.py`, `tools/evidence.py` (hash chain, import of
   `changetwin.masking`), tests.
