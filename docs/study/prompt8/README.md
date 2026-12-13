@@ -91,6 +91,7 @@ Then practise section (e) aloud until you can give it in about a minute.
 | #85 | Hasan (M3) | Root cause, verified fix and unintended impact (Phase 2 task 10) | [`PR-85.md`](PR-85.md) |
 | #87 | Hasan (M3) | Pipeline, CLI and the evidence hash chain (Phase 2 task 13) | [`PR-87.md`](PR-87.md) |
 | #89 | Huzaifa (M5) | Golden regression for the demo cases (Phase 2 task 14) | [`PR-89.md`](PR-89.md) |
+| #91 | Huzaifa (M5) | Integration tests with the pinned Batfish in GitHub Actions (Phase 2 close support) | [`PR-91.md`](PR-91.md) |
 
 Packs for the other members' merged PRs (#4, #10, #19, #20, #22, #23) are written by their own agents.
 

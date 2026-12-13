@@ -67,17 +67,9 @@ jobs:
       - name: Install nox
         run: uv tool install "nox==${NOX_VERSION}"
 
-      - name: Read the pinned Batfish image from docker-compose.yml (digest required)
-        id: image
-        run: |
-          images="$(bash .github/scripts/compose-images.sh docker-compose.yml)"
-          if [[ "$(printf '%s\n' "${images}" | wc -l)" -ne 1 ]]; then
-            echo "expected exactly one image in docker-compose.yml, got:" >&2
-            printf '%s\n' "${images}" >&2
-            exit 1
-          fi
-          echo "pinned=${images}" >> "${GITHUB_OUTPUT}"
-          echo "pinned image: ${images}"
+      # Fails unless every image in docker-compose.yml is pinned by digest (same reader as image-scan).
+      - name: Check that docker-compose.yml pins every image by digest
+        run: bash .github/scripts/compose-images.sh docker-compose.yml
 
       - name: Start Batfish with docker compose and wait for the healthcheck
         run: |
@@ -87,9 +79,14 @@ jobs:
           docker compose ps batfish
 
       - name: Fail unless the running container uses the compose digest
-        env:
-          PINNED: ${{ steps.image.outputs.pinned }}
         run: |
+          # The batfish service's image as docker compose resolves it from docker-compose.yml.
+          PINNED="$(docker compose config --format json | python -I -c \
+            'import json, sys; print(json.load(sys.stdin)["services"]["batfish"]["image"])')"
+          if ! bash .github/scripts/compose-images.sh docker-compose.yml | grep -qxF "${PINNED}"; then
+            echo "batfish image ${PINNED} is not one of the digest-pinned compose images" >&2
+            exit 1
+          fi
           container="$(docker compose ps --quiet batfish)"
           running="$(docker inspect --format '{{.Config.Image}}' "${container}")"
           repo_digests="$(docker image inspect --format '{{join .RepoDigests "\n"}}' "${running}")"
