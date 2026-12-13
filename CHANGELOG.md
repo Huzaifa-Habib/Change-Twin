@@ -6,6 +6,10 @@ All notable changes to ChangeTwin are listed here. The format follows
 
 ## [Unreleased]
 
+## [v0.3-engine] - 2026-12-13 (proposed; the tag is created after the user confirms)
+
+Phase 2 (Core engine). Verification evidence is in `docs/phases/PHASE-2.md`.
+
 ### Added
 - Phase 2 round 1 (8 Dec 2026): `changetwin/masking.py` (#66), `changetwin/ios_blocks.py` (#69),
   `changetwin/inventory.py` and `changetwin/dependency.py` (#68), `changetwin/batfish_client.py` with
@@ -24,6 +28,8 @@ All notable changes to ChangeTwin are listed here. The format follows
   chain (`result_sha256`, `prev_manifest_sha256`) with `python -m tools.evidence verify <case>` (#87).
 - Phase 2 task 14 (13 Dec 2026): the first golden files, 5 demo cases x 3 workflows in `tests/golden/demo/`, made by
   `nox -s update-golden` and checked by `nox -s regression` (#89; reason approved by the lead).
+- CI job `Integration` runs `nox -s integration` on the compose-pinned Batfish in GitHub Actions (#91), and live
+  root-cause checks for ADR 0006 (#93, issue #92).
 
 ### Changed
 - Batfish image pinned to test build `test-2026.12.08.3965` (`sha256:0d0fa270...`, #83): the old pin

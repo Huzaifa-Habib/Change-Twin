@@ -242,22 +242,34 @@ below depends on them; none of them is re-guessed here.
 - **Round 3:** task 13, then task 14.
 
 ## Exit criteria (from `docs/PHASES.md`)
-- [ ] The CLI gives the spec's verdicts for all five demo cases under all three workflows; golden regression
-  green; coverage thresholds met.
-- [ ] Enhancement checks (ADRs 0006–0008) pass under `nox -s integration`, as listed in task 10.
-- [ ] Quality check (ADR 0012): every `changetwin` FAIL in the golden files and fixtures has a `root_cause`
-  with its `responsible` line set; a schema test rejects a FAIL without it.
-- [ ] Input check (issue #5): out-of-scope diffs are rejected with a helpful message; ACL-only and routing-only
-  diffs get `ACL` and `ROUTE`.
-- [ ] Industry checks (ADR 0013): every demo result has `rollback`, `dependency_coverage` on every rule and a
+- [x] The CLI gives the spec's verdicts for all five demo cases under all three workflows; golden regression
+  green; coverage thresholds met. (15 golden files match the confirmed table; `regression` and `tests` green on
+  `main`; coverage below.)
+- [x] Enhancement checks (ADRs 0006–0008) pass under `nox -s integration`, as listed in task 10. (Live in the CI
+  `integration` job: #93's four root-cause checks, the byte-identical input folder, and
+  `test_impact_query_finds_side_effect`. The "verdicts identical with root cause and impact on and off" check runs
+  in the unit suite on the saved demo evidence: `test_verdicts_are_identical_with_every_explanation_on_and_off`.)
+- [x] Quality check (ADR 0012): every `changetwin` FAIL in the golden files and fixtures has a `root_cause`
+  with its `responsible` line set; a schema test rejects a FAIL without it. (The demo goldens have no
+  `changetwin` FAIL; the live fixtures `permit`, `route_null` and `https_moved_up` each have the line;
+  `tests/unit/test_schema_phase2.py` rejects "changetwin FAIL without root_cause".)
+- [x] Input check (issue #5): out-of-scope diffs are rejected with a helpful message; ACL-only and routing-only
+  diffs get `ACL` and `ROUTE`. (`tests/unit/test_change_type.py`, `tests/unit/test_cli.py`.)
+- [x] Industry checks (ADR 0013): every demo result has `rollback`, `dependency_coverage` on every rule and a
   `lint` list, held in the golden files; cases 1 and 2 list `core` and the core–dc link as missing; verdicts are
-  identical with these on and off; `verify` passes on the demo evidence and fails on an edited copy.
-- [ ] API security tests pass (task 7), including rate limiting and no stack traces.
-- [ ] 🔔 The Phase 2 schema changes are approved by all four members (`docs/approvals/phase-2-formats.md`).
-- [ ] A Prompt 8 pack exists for every task and ADR PR merged in the phase.
-- [ ] `nox -s verify` and `nox -s integration` are green; CI is green on `main`.
+  identical with these on and off; `verify` passes on the demo evidence and fails on an edited copy. (Held in the
+  five `changetwin` results; the `batfish_only` and `any_warning` baseline results carry none of the three, by
+  design. Rollback is `unknown` in all five; lint lists are empty.)
+- [x] API security tests pass (task 7), including rate limiting and no stack traces. (CI `tests`.)
+- [x] 🔔 The Phase 2 schema changes are approved by all four members (`docs/approvals/phase-2-formats.md`).
+  (Relayed by the lead on 8 Dec 2026, recorded as relayed.)
+- [x] A Prompt 8 pack exists for every task and ADR PR merged in the phase. (#66, #68–#72, #75, #77–#79, #82,
+  #83, #85, #87, #89, #91, #93.)
+- [x] `nox -s verify` and `nox -s integration` are green; CI is green on `main`. (Run in GitHub Actions on
+  `main` at `94be8f6`, not on the laptop, at the lead's request: about 0.6 GB of its 7.9 GB RAM was free. The CI
+  jobs are the `verify` sessions one by one.)
 - [ ] `CHANGELOG.md` and `docs/progress.md` are updated, and the tag `v0.3-engine` is proposed and confirmed by
-  the user.
+  the user. (Updated and proposed on 13 Dec 2026; waiting for the user's confirmation.)
 
 ## Risks
 | Risk | Effect | Mitigation |
@@ -282,4 +294,43 @@ below depends on them; none of them is re-guessed here.
    5 Dec 2026, before any run. Task 14 copies this confirmation into `cases/demo/LOG.md`.
 
 ## Verification evidence
-_Filled in at phase close with real command output._
+Recorded by the coordinator on 13 Dec 2026 from real runs on `main` at commit `94be8f6`. The laptop had about
+0.6 GB of free RAM, so both suites ran in GitHub Actions at the lead's request.
+
+**`nox -s verify`, as CI run 49124584825 (workflow `CI`, push to `main`, `94be8f6`): success.** Jobs and their
+summary lines:
+
+| Job | Result |
+|---|---|
+| lint | `All checks passed!` |
+| typecheck | `Success: no issues found in 31 source files` |
+| tests | `2654 passed, 80 deselected in 93.80s`; coverage `changetwin/` 100% (bar 90), `ml/` 100% (bar 90), `api/` 99% (bar 80), all code 99% |
+| security | bandit `No issues identified.`; pip-audit `No known vulnerabilities found`; gitleaks `no leaks found` |
+| regression | `regression: 15 golden cases in tests/golden match freshly generated results` |
+| web | `Test Files 10 passed (10)`, `Tests 107 passed (107)` |
+| pre-commit, sbom, image-scan | success |
+
+**`nox -s integration`, as run 49124601671 (workflow `Integration`, `workflow_dispatch` on `main`, `94be8f6`):
+success.** Batfish `batfish/allinone@sha256:0d0fa270b04855894d1581769467e82aefc935927d872c0a807d11b277c459fa`
+(compose pin, container image and repo digest all equal), `/v2/version`
+`{"Batfish":"2026.12.08.3965","api_version":"0.0.0"}`, pybatfish 2026.9.17.3748. Summary:
+`80 passed, 2654 deselected in 207.78s (0:03:27)`; JUnit check `tests=80 skipped=0 failed_or_error=0
+root_cause_tests=4`.
+
+**Demo verdicts** (R1–R6; from `tests/golden/demo/`, checked by `regression`):
+
+| Case | `batfish_only` | `any_warning` | `changetwin` | rollback |
+|---|---|---|---|---|
+| 1 missing device | PPFFPF | PPFFPF | UPUUUU | unknown |
+| 2 missing link | PPFFPF | PPFFPF | UPUUPU | unknown |
+| 3 `log GUESTTAG` | PPPPPP | UUUUUU | UUPPPP | unknown |
+| 4 `log-input` | PPPPPP | UUUUUU | UUPPPP | unknown |
+| 5 safe, unrelated warning | PPPPPP | UUUUUU | PPPPUP | unknown |
+
+**Root cause live checks** (#93, ADR 0006): `permit` R1 gives edge `GUEST_IN` line 37 and a `verified` fix;
+`route_null` R4 gives core line 38 and a `verified` route restore; `https_moved_up` gives `not_verified` ("the fix
+breaks R2"); a 1 ms time limit gives `not_verified` ("timed out") with every verdict unchanged.
+
+**Open follow-ups (not exit blockers):** issue #94 (M3: `RootCauseError` handling in the pipeline, logging the
+abandoned fix-check thread); #80 (M2), #81 (M5 lint "not understood" in the result format); threat model C34/C35
+and CODEOWNERS still name `secrets.py`.
