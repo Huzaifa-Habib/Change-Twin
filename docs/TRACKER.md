@@ -13,7 +13,7 @@ decision or new item.
   rows and supervisor records are done by people.
 - Dates are real dates. "Days left" is counted from the "Last updated" date.
 
-**Last updated:** 10 Dec 2026 · **Current phase:** 2 (Core engine), rounds 1–2 and task 10 merged; round 3 (tasks 13, 14) next · **Next tag:** `v0.3-engine`
+**Last updated:** 13 Dec 2026 · **Current phase:** 2 (Core engine), tasks 1–13 merged; task 14 (golden) in progress · **Next tag:** `v0.3-engine`
 
 ## 1. Countdown
 
@@ -98,8 +98,8 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | 10 | Root cause, verified fix, impact | Hasan | ✅ (live ADR 0006 integration checks pending) | #85 | 10 Dec 2026 |
 | 11 | ACL lint (advisory) | Owais | ✅ | #79 | 10 Dec 2026 |
 | 12 | `change_type` from the diff (issue #5) | Owais | ✅ | #78 | 10 Dec 2026 |
-| 13 | Pipeline, CLI, evidence hash chain | Hasan | ⏳ round 3 | `m3/pipeline-cli` | |
-| 14 | Golden regression for the demo cases | Huzaifa | ⏳ round 3 | `m5/golden-demo` | |
+| 13 | Pipeline, CLI, evidence hash chain | Hasan | ✅ | #87 | 13 Dec 2026 |
+| 14 | Golden regression for the demo cases | Huzaifa | 🔄 | `m5/golden-demo` | |
 
 ## 5. Work in flight (outside the task list)
 

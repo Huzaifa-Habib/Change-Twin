@@ -19,6 +19,9 @@ All notable changes to ChangeTwin are listed here. The format follows
 - Phase 2 task 10 (10 Dec 2026): root cause for every `changetwin` FAIL whose gate passed, with the failing flow,
   old and new paths, the responsible ACL line or static route, an advice-only fix checked on a patched copy within
   a time limit, and the unintended-impact list (`changetwin/root_cause.py`, `testFilters` in the Batfish client, #85).
+- Phase 2 task 13 (13 Dec 2026): `changetwin/pipeline.py` and the `changetwin` CLI run one case under one or all three
+  workflows and write one `result.json` each; `filterLineReachability` in the Batfish client; the evidence hash
+  chain (`result_sha256`, `prev_manifest_sha256`) with `python -m tools.evidence verify <case>` (#87).
 
 ### Changed
 - Batfish image pinned to test build `test-2026.12.08.3965` (`sha256:0d0fa270...`, #83): the old pin
