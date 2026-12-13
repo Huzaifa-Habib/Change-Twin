@@ -11,6 +11,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import logging
 import re
 import shutil
 from collections.abc import Mapping
@@ -803,3 +804,519 @@ def test_list_cases_finds_only_case_folders(tmp_path: Path) -> None:
     (cases / "demo" / "README.md").write_text("x\n", "utf-8")
     assert ev._list_cases(cases, "demo") == ["case1"]
     assert ev._list_cases(CASES, "demo") == list(DEMO_CASES)
+
+
+# ------------------------------------------------------------------ hash chain (ADR 0013 item 6)
+
+RESULTS = {"changetwin": b'{"workflow": "changetwin"}\n', "batfish_only": b'{"x": 1}\n'}
+SEALED = dt.datetime(2026, 12, 10, 9, 30, tzinfo=dt.UTC)
+
+
+def test_masking_is_changetwin_masking() -> None:
+    from changetwin import masking  # noqa: PLC0415
+
+    assert (ev.mask_text, ev.mask_line, ev.mask_answer, ev.mask_value, ev.MASK) == (
+        masking.mask_text,
+        masking.mask_line,
+        masking.mask_answer,
+        masking.mask_value,
+        masking.MASK,
+    )
+
+
+@given(JSON_VALUES)
+def test_canonical_json_round_trips_with_one_lf(value: Any) -> None:
+    data = ev.canonical_json(value)
+    assert data.endswith(b"\n")
+    assert data.count(b"\n") == 1  # newlines inside strings are escaped
+    assert json.loads(data) == value
+    assert ev.manifest_sha256(value) == hashlib.sha256(data).hexdigest()
+
+
+@given(st.dictionaries(st.text(max_size=8), st.integers() | st.text(max_size=8), max_size=6))
+def test_canonical_json_ignores_key_order_and_layout(value: dict[str, Any]) -> None:
+    reordered = dict(reversed(list(value.items())))
+    pretty = json.loads(json.dumps(value, indent=4))
+    assert ev.canonical_json(reordered) == ev.canonical_json(value) == ev.canonical_json(pretty)
+
+
+def test_canonical_json_is_utf8_sorted_and_compact() -> None:
+    assert ev.canonical_json({"b": [1, 2], "a": "é"}) == '{"a":"é","b":[1,2]}\n'.encode()
+
+
+def _chain_case(tmp_path: Path) -> tuple[Path, Path, ev.CaseInputs]:
+    """A copied case and the folder of its evidence (nothing written yet)."""
+    cases = copy_case(tmp_path)
+    inputs = ev.load_case_inputs(cases, "demo", "case1")
+    return cases, tmp_path / "evidence" / "demo" / "case1", inputs
+
+
+def _collect(out: Path, inputs: ev.CaseInputs, root: Path) -> dict[str, Any]:
+    return ev.write_evidence(out, inputs, ev.collect_answers(FakeBackend(), inputs), RUN, root)
+
+
+def _head(out: Path) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads((out / "manifest.json").read_text("utf-8"))
+    return data
+
+
+def _chain_of_three(tmp_path: Path) -> tuple[Path, list[str]]:
+    """Collect, collect again and seal: three links. Returns the folder and the heads' hashes."""
+    _, out, inputs = _chain_case(tmp_path)
+    heads = [ev.manifest_sha256(_collect(out, inputs, tmp_path))]
+    heads.append(ev.manifest_sha256(_collect(out, inputs, tmp_path)))
+    heads.append(ev.manifest_sha256(ev.seal_results(out, RESULTS, SEALED)))
+    return out, heads
+
+
+def test_a_chain_of_three_verifies(tmp_path: Path) -> None:
+    out, heads = _chain_of_three(tmp_path)
+    head = _head(out)
+    assert ev.manifest_sha256(head) == heads[2]
+    assert head["prev_manifest_sha256"] == heads[1]
+    assert head["result_sha256"] == {
+        "batfish_only": ev.sha256_bytes(RESULTS["batfish_only"]),
+        "changetwin": ev.sha256_bytes(RESULTS["changetwin"]),
+    }
+    assert head["run"] == {
+        "started_at": "2026-12-10T09:30:00+00:00",
+        "tool": "tools/evidence.py seal (the pipeline run on this evidence)",
+    }
+    assert sorted(p.stem for p in (out / "chain").iterdir()) == sorted(heads[:2])
+    middle = json.loads((out / "chain" / f"{heads[1]}.json").read_text("utf-8"))
+    assert middle["prev_manifest_sha256"] == heads[0]
+    assert middle["result_sha256"] is None
+    first = json.loads((out / "chain" / f"{heads[0]}.json").read_text("utf-8"))
+    assert first["prev_manifest_sha256"] is None
+    assert ev.verify_evidence(out, tmp_path) == []
+    assert not [p for p in out.iterdir() if p.name.startswith(".")]
+
+
+def test_a_collection_after_a_seal_keeps_the_whole_chain(tmp_path: Path) -> None:
+    out, heads = _chain_of_three(tmp_path)
+    inputs = ev.load_case_inputs(tmp_path / "cases", "demo", "case1")
+    fourth = _collect(out, inputs, tmp_path)
+    assert fourth["prev_manifest_sha256"] == heads[2]
+    assert not (out / "results").exists()  # results belong to the head they were sealed with
+    assert len(list((out / "chain").iterdir())) == 3  # noqa: PLR2004
+    assert ev.verify_evidence(out, tmp_path) == []
+
+
+def test_one_changed_byte_in_an_input_is_reported(tmp_path: Path) -> None:
+    out, _ = _chain_of_three(tmp_path)
+    edge = tmp_path / "cases" / "demo" / "case1" / "new" / "configs" / "edge.cfg"
+    expected = ev.sha256_bytes(edge.read_bytes())
+    edge.write_bytes(edge.read_bytes().replace(b"!", b"#", 1))
+    (problem,) = ev.verify_evidence(out, tmp_path)
+    assert problem == (
+        f"inputs: cases/demo/case1/new/configs/edge.cfg: sha256 expected {expected}, "
+        f"found {ev.sha256_bytes(edge.read_bytes())}"
+    )
+
+
+def test_one_changed_byte_in_a_result_is_reported(tmp_path: Path) -> None:
+    out, _ = _chain_of_three(tmp_path)
+    result = out / "results" / "changetwin" / "result.json"
+    result.write_bytes(result.read_bytes().replace(b"changetwin", b"changetwiN"))
+    (problem,) = ev.verify_evidence(out, tmp_path)
+    assert problem.startswith("results: results/changetwin/result.json: sha256 expected ")
+
+
+def test_one_changed_byte_in_an_evidence_file_is_reported(tmp_path: Path) -> None:
+    out, _ = _chain_of_three(tmp_path)
+    (out / "summary.txt").write_bytes((out / "summary.txt").read_bytes() + b" ")
+    (problem,) = ev.verify_evidence(out, tmp_path)
+    assert problem.startswith("outputs: summary.txt: sha256 expected ")
+
+
+def test_one_changed_byte_in_a_middle_manifest_is_reported(tmp_path: Path) -> None:
+    out, heads = _chain_of_three(tmp_path)
+    middle = out / "chain" / f"{heads[1]}.json"
+    middle.write_bytes(middle.read_bytes().replace(b'"case1"', b'"case2"', 1))
+    problems = ev.verify_evidence(out, tmp_path)
+    assert problems[0].startswith(
+        f"chain: link 1: chain/{heads[1]}.json: sha256 expected {heads[1]}, found "
+    )
+    assert problems[1:] == [f"chain: chain/{heads[0]}.json: not linked from the head"]
+
+
+def test_a_layout_change_of_a_middle_manifest_is_not_an_edit(tmp_path: Path) -> None:
+    out, heads = _chain_of_three(tmp_path)
+    middle = out / "chain" / f"{heads[1]}.json"
+    middle.write_text(json.dumps(json.loads(middle.read_text("utf-8"))), "utf-8")
+    assert ev.verify_evidence(out, tmp_path) == []
+
+
+def test_a_removed_manifest_breaks_the_chain(tmp_path: Path) -> None:
+    out, heads = _chain_of_three(tmp_path)
+    (out / "chain" / f"{heads[0]}.json").unlink()
+    assert ev.verify_evidence(out, tmp_path) == [
+        f"chain: link 2: manifest {heads[0]} is missing or unreadable "
+        f"(chain/{heads[0]}.json); the chain is broken here"
+    ]
+
+
+def test_an_edited_head_shows_as_a_hash_mismatch(tmp_path: Path) -> None:
+    out, _ = _chain_of_three(tmp_path)
+    head = _head(out)
+    head["result_sha256"]["changetwin"] = "0" * 64
+    (out / "manifest.json").write_text(json.dumps(head), "utf-8")
+    (problem,) = ev.verify_evidence(out, tmp_path)
+    assert problem.startswith("results: results/changetwin/result.json: sha256 expected 000")
+
+
+def test_added_files_are_reported(tmp_path: Path) -> None:
+    out, heads = _chain_of_three(tmp_path)
+    (out / "extra.json").write_text("{}", "utf-8")
+    (out / "results" / "any_warning").mkdir()
+    (out / "results" / "any_warning" / "result.json").write_text("{}", "utf-8")
+    (out / "results" / "changetwin" / "notes.txt").write_text("x", "utf-8")
+    (out / "chain" / "notes.txt").write_text("x", "utf-8")
+    assert ev.verify_evidence(out, tmp_path) == [
+        "outputs: extra.json: not listed in the manifest",
+        "results: results/any_warning/result.json: not recorded in result_sha256",
+        "results: results/changetwin/notes.txt: not recorded in result_sha256",
+        "chain: chain/notes.txt: not linked from the head",
+    ]
+    del heads
+
+
+def _rewrite(out: Path, change: Any) -> None:
+    head = _head(out)
+    change(head)
+    (out / "manifest.json").write_text(json.dumps(head), "utf-8")
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        (
+            lambda m: m.update(format="other/1"),
+            "manifest.json: format is not changetwin-evidence/1",
+        ),
+        (lambda m: m.pop("outputs"), "manifest.json: outputs is missing or not a list of objects"),
+        (
+            lambda m: m["outputs"].append(3),
+            "manifest.json: outputs is missing or not a list of objects",
+        ),
+        (
+            lambda m: m.update(inputs={}),
+            "manifest.json: inputs is missing or not a list of objects",
+        ),
+        (
+            lambda m: m.update(result_sha256=[1]),
+            "manifest.json: result_sha256 is not an object or null",
+        ),
+        (lambda m: m["result_sha256"].update(magic="0" * 64), "results: 'magic' is not a workflow"),
+        (
+            lambda m: m.update(prev_manifest_sha256="HEAD"),
+            "chain: link 1: prev_manifest_sha256 is not a SHA-256",
+        ),
+        (lambda m: m["inputs"].append({"path": 3}), "inputs: an entry has no path or sha256"),
+        (
+            lambda m: m["inputs"].append({"path": "../secret.cfg", "sha256": "0"}),
+            "inputs: ../secret.cfg: path is absolute or uses '..'; not read",
+        ),
+        (
+            lambda m: m["inputs"].append({"path": "/etc/passwd", "sha256": "0"}),
+            "inputs: /etc/passwd: path is absolute or uses '..'; not read",
+        ),
+        (
+            lambda m: m["inputs"].append({"path": "C:/x.cfg", "sha256": "0"}),
+            "inputs: C:/x.cfg: path is absolute or uses '..'; not read",
+        ),
+        (
+            lambda m: m["outputs"].append({"path": "gone.json", "sha256": "0"}),
+            "outputs: gone.json: file is missing",
+        ),
+    ],
+)
+def test_broken_manifest_fields_are_reported(tmp_path: Path, change: Any, problem: str) -> None:
+    out, _ = _chain_of_three(tmp_path)
+    _rewrite(out, change)
+    assert problem in ev.verify_evidence(out, tmp_path)
+
+
+def test_unreadable_heads_are_reported(tmp_path: Path) -> None:
+    out, _ = _chain_of_three(tmp_path)
+    (out / "manifest.json").write_bytes(b"[1]")
+    assert ev.verify_evidence(out, tmp_path) == ["manifest.json: not a JSON object"]
+    (out / "manifest.json").write_bytes(b"{nope")
+    assert ev.verify_evidence(out, tmp_path)[0].startswith(
+        "manifest.json: manifest.json: not valid"
+    )
+    (out / "manifest.json").unlink()
+    assert ev.verify_evidence(out, tmp_path) == [
+        "manifest.json: manifest.json: missing, a link or not a regular file"
+    ]
+
+
+def test_a_loop_and_a_too_long_chain_are_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out, heads = _chain_of_three(tmp_path)
+    monkeypatch.setattr(ev, "MAX_CHAIN_LINKS", 1)
+    assert ev.verify_evidence(out, tmp_path) == [
+        "chain: longer than 1 links; not followed further",
+        f"chain: chain/{heads[0]}.json: not linked from the head",
+    ]
+
+
+def test_a_self_referencing_chain_is_reported_as_a_loop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = tmp_path / "loop"
+    (folder / "chain").mkdir(parents=True)
+    sha = "a" * 64
+    link = {"format": ev.EVIDENCE_FORMAT, "prev_manifest_sha256": sha}
+    (folder / "chain" / f"{sha}.json").write_bytes(ev.canonical_json(link))
+    head = {**link, "outputs": [], "inputs": []}
+    (folder / "manifest.json").write_bytes(ev.canonical_json(head))
+    # The stored link's real hash is not "a" * 64, so pretend it is, to reach the loop check.
+    monkeypatch.setattr(ev, "manifest_sha256", lambda value: sha)
+    assert ev.verify_evidence(folder, tmp_path) == [
+        f"chain: link 1: manifest {sha} appears twice (a loop)"
+    ]
+
+
+def test_links_are_not_followed(tmp_path: Path) -> None:
+    out, heads = _chain_of_three(tmp_path)
+    elsewhere = tmp_path / "elsewhere"
+    shutil.move(out / "results", elsewhere)
+    _make_link(out / "results", elsewhere)
+    assert ev.verify_evidence(out, tmp_path)[-1] == "results: results/ is a link; not read"
+    with pytest.raises(ev.EvidenceInputError, match="results/ is not a folder"):
+        ev.seal_results(out, RESULTS, SEALED)
+    chain_target = tmp_path / "chain-target"
+    shutil.move(out / "chain", chain_target)
+    _make_link(out / "chain", chain_target)
+    problems = ev.verify_evidence(out, tmp_path)
+    assert f"chain: link 1: manifest {heads[1]} is missing or unreadable" in problems[-1]
+    with pytest.raises(ev.EvidenceInputError, match="chain/ is not a folder"):
+        ev.seal_results(out, RESULTS, SEALED)
+
+
+def test_a_path_through_a_link_is_not_read(tmp_path: Path) -> None:
+    out, _ = _chain_of_three(tmp_path)
+    real = tmp_path / "real"
+    shutil.move(out / "old", real)
+    _make_link(out / "old", real)
+    problems = ev.verify_evidence(out, tmp_path)
+    assert problems
+    assert all("path goes through a link; not read" in p for p in problems)
+
+
+def test_write_evidence_refuses_to_extend_a_broken_chain(tmp_path: Path) -> None:
+    _, out, inputs = _chain_case(tmp_path)
+    _collect(out, inputs, tmp_path)
+    (out / "manifest.json").write_bytes(b"{broken")
+    with pytest.raises(ev.EvidenceInputError, match="cannot extend the hash chain"):
+        _collect(out, inputs, tmp_path)
+    (out / "manifest.json").write_bytes(b"{}")
+    (out / "chain").mkdir()
+    (out / "chain" / "notes.txt").write_text("x", "utf-8")
+    with pytest.raises(ev.EvidenceInputError, match=r"chain/notes.txt is not a chain link"):
+        _collect(out, inputs, tmp_path)
+    shutil.rmtree(out / "chain")
+    (out / "chain").write_text("x", "utf-8")
+    with pytest.raises(ev.EvidenceInputError, match="chain/ is not a folder"):
+        _collect(out, inputs, tmp_path)
+
+
+def test_seal_refuses_bad_requests(tmp_path: Path) -> None:
+    _, out, inputs = _chain_case(tmp_path)
+    with pytest.raises(ev.EvidenceInputError, match="must name workflows"):
+        ev.seal_results(out, {}, SEALED)
+    with pytest.raises(ev.EvidenceInputError, match=r"not \['magic'\]"):
+        ev.seal_results(out, {"magic": b""}, SEALED)
+    with pytest.raises(ev.EvidenceInputError, match=r"no manifest.json to seal"):
+        ev.seal_results(out, RESULTS, SEALED)
+    _collect(out, inputs, tmp_path)
+    (out / "manifest.json").write_bytes(b"[]")
+    with pytest.raises(ev.EvidenceInputError, match="is not a JSON object"):
+        ev.seal_results(out, RESULTS, SEALED)
+
+
+def test_seal_twice_replaces_the_results(tmp_path: Path) -> None:
+    out, _ = _chain_of_three(tmp_path)
+    ev.seal_results(out, {"any_warning": b"{}\n"}, SEALED)
+    assert sorted(p.name for p in (out / "results").iterdir()) == ["any_warning"]
+    assert ev.verify_evidence(out, tmp_path) == []
+
+
+def test_write_atomic_refuses_a_link(tmp_path: Path) -> None:
+    target = tmp_path / "real"
+    target.mkdir()
+    link = tmp_path / "manifest.json"
+    _make_link(link, target)
+    with pytest.raises(ev.EvidenceInputError, match="is a link"):
+        ev._write_atomic(link, b"{}")
+    big = tmp_path / "big.json"
+    big.write_bytes(b"[" + b"0," * (ev.MAX_MANIFEST_BYTES // 2) + b"0]")
+    with pytest.raises(ev.EvidenceInputError, match="larger than 1 MiB"):
+        ev._read_json_file(big)
+
+
+def test_a_failed_results_swap_leaves_no_staging_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out, _ = _chain_of_three(tmp_path)
+
+    def refuse(self: Path, target: Path) -> Path:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "rename", refuse)
+    with pytest.raises(OSError, match="disk full"):
+        ev.seal_results(out, RESULTS, SEALED)
+    monkeypatch.undo()
+    assert not [p for p in out.iterdir() if p.name.startswith(".")]
+    assert ev.verify_evidence(out, tmp_path) == []  # the old results are still in place
+    ev.seal_results(out, RESULTS, SEALED)  # the head's copy is already in chain/
+    assert ev.verify_evidence(out, tmp_path) == []
+
+
+def test_a_failed_first_seal_leaves_the_collection_as_it_was(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, out, inputs = _chain_case(tmp_path)
+    _collect(out, inputs, tmp_path)
+
+    def refuse(self: Path, target: Path) -> Path:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "rename", refuse)
+    with pytest.raises(OSError, match="disk full"):
+        ev.seal_results(out, RESULTS, SEALED)
+    monkeypatch.undo()
+    assert not (out / "results").exists()
+    assert ev.verify_evidence(out, tmp_path) == []
+
+
+def test_a_failed_swap_puts_the_old_results_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out, _ = _chain_of_three(tmp_path)
+    original = Path.rename
+    calls: list[Path] = []
+
+    def second_fails(self: Path, target: Path) -> Path:
+        calls.append(self)
+        if len(calls) == 2:  # noqa: PLR2004 - the staging folder's move into place
+            raise OSError("disk full")
+        return original(self, target)
+
+    monkeypatch.setattr(Path, "rename", second_fails)
+    with pytest.raises(OSError, match="disk full"):
+        ev.seal_results(out, {"any_warning": b"{}\n"}, SEALED)
+    monkeypatch.undo()
+    assert not [p for p in out.iterdir() if p.name.startswith(".")]
+    assert ev.verify_evidence(out, tmp_path) == []
+
+
+def test_compare_evidence_ignores_the_chain_and_the_results(tmp_path: Path) -> None:
+    out, _ = _chain_of_three(tmp_path)
+    _, other, inputs = _chain_case(tmp_path / "second")
+    _collect(other, inputs, tmp_path / "second")
+    differences = ev.compare_evidence(out, other)
+    assert not [d for d in differences if d.startswith(("chain/", "results/"))]
+    assert "manifest.json: differs" not in differences
+
+
+def test_the_committed_demo_evidence_verifies() -> None:
+    for name in DEMO_CASES:
+        assert ev.verify_evidence(EVIDENCE / "demo" / name) == []
+
+
+# ------------------------------------------------------------------ verify and seal commands
+
+
+def _demo_copy(tmp_path: Path) -> Path:
+    evidence = tmp_path / "evidence"
+    shutil.copytree(EVIDENCE / "demo", evidence / "demo")
+    return evidence
+
+
+def test_verify_command_on_the_demo_evidence(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO)
+    assert ev.main(["verify"]) == ev.EXIT_OK
+    out = caplog.text
+    assert out.count(": verified (head ") == len(DEMO_CASES)
+
+
+def test_verify_command_names_the_edited_file(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+    evidence = _demo_copy(tmp_path)
+    answer = evidence / "demo" / "case3" / "new" / "parseWarning.json"
+    answer.write_bytes(answer.read_bytes().replace(b"Text", b"Txet", 1))
+    code = ev.main(["verify", "case3", "case5", "--evidence-dir", str(evidence)])
+    assert code == ev.EXIT_MISMATCH
+    out = caplog.text
+    assert "demo/case3: outputs: new/parseWarning.json: sha256 expected " in out
+    assert "demo/case5: verified" in out
+
+
+def test_verify_command_refuses_bad_names(tmp_path: Path) -> None:
+    assert ev.main(["verify", "../case1", "--evidence-dir", str(tmp_path)]) == ev.EXIT_BAD_INPUT
+
+
+def test_seal_command_runs_the_pipeline_offline(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+    evidence = _demo_copy(tmp_path)
+    case_before = {
+        p.relative_to(CASES).as_posix(): p.read_bytes()
+        for p in (CASES / "demo").rglob("*")
+        if p.is_file()
+    }
+    args = ["--evidence-dir", str(evidence), "--git-commit", "abcdef0"]
+    assert ev.main(["seal", "case1", "case5", *args]) == ev.EXIT_OK
+    assert "demo/case1: sealed any_warning, batfish_only, changetwin (head " in caplog.text
+    assert ev.main(["verify", "--evidence-dir", str(evidence)]) == ev.EXIT_OK
+    head = _head(evidence / "demo" / "case5")
+    assert head["prev_manifest_sha256"] == ev.manifest_sha256(_head(EVIDENCE / "demo" / "case5"))
+    result = json.loads(
+        (evidence / "demo" / "case5" / "results" / "changetwin" / "result.json").read_text("utf-8")
+    )
+    assert result["git_commit"] == "abcdef0"
+    assert [rule["verdict"] for rule in result["rules"]] == ["PASS"] * 4 + ["UNKNOWN", "PASS"]
+    case_after = {
+        p.relative_to(CASES).as_posix(): p.read_bytes()
+        for p in (CASES / "demo").rglob("*")
+        if p.is_file()
+    }
+    assert case_after == case_before
+
+
+def test_seal_command_refuses_without_a_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    evidence = _demo_copy(tmp_path)
+    args = ["seal", "case1", "--evidence-dir", str(evidence)]
+    assert ev.main([*args, "--git-commit", "HEAD"]) == ev.EXIT_BAD_INPUT
+    import changetwin.cli  # noqa: PLC0415
+
+    monkeypatch.setattr(changetwin.cli, "read_git_commit", lambda start: None)
+    assert ev.main(args) == ev.EXIT_BAD_INPUT
+    monkeypatch.setattr(changetwin.cli, "read_git_commit", lambda start: "abcdef0")
+    assert ev.main(args) == ev.EXIT_OK
+    assert ev.main(
+        ["seal", "case9", "--evidence-dir", str(evidence), "--git-commit", "abcdef0"]
+    ) == (ev.EXIT_BAD_INPUT)
+
+
+def test_seal_command_reports_a_file_error_in_one_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    evidence = _demo_copy(tmp_path)
+
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise PermissionError(13, "Access is denied")
+
+    monkeypatch.setattr(ev, "seal_case", refuse)
+    args = ["seal", "case1", "--evidence-dir", str(evidence), "--git-commit", "abcdef0"]
+    assert ev.main(args) == ev.EXIT_BAD_INPUT
+    assert "seal: could not read or write a file: Access is denied" in caplog.text
+    assert "Traceback" not in caplog.text

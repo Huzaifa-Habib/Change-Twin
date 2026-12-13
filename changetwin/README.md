@@ -234,7 +234,8 @@ facts of both as frozen dataclasses. It computes no verdict; the gate and the ve
 - *Pure parsing:* `parse_file_status`, `parse_init_issues`, `parse_parse_warnings`, `parse_layer3_edges`,
   `parse_undefined_references`, `parse_reachability`, `parse_differential`, `parse_test_filters` (one
   `testFilters` row: `Action`, `Line_Content` and the `vendorStructureId` file, experiment 8; used by
-  `root_cause.py`). Each takes a raw answer (the JSON
+  `root_cause.py`), `parse_filter_line_reachability` (the `filterLineReachability` rows with the seven
+  columns of experiment 10, for the lint's `batfish_confirmed`; issue #80). Each takes a raw answer (the JSON
   the service sent, the same shape `tools/evidence.py` saves), checks `status == "SUCCESS"` and the column
   names measured in `docs/batfish_notes.md` (`EXPECTED_COLUMNS`), and raises `BatfishAnswerError` for
   anything else. Also `zones_touched`.
@@ -244,7 +245,11 @@ facts of both as frozen dataclasses. It computes no verdict; the gate and the ve
   impact query (`zone_packets`: one question per source zone, experiment 9). `load_evidence_facts(folder)`
   parses a saved `evidence/<group>/<case>/` folder into the same `CaseFacts` without Batfish.
 - *Batfish edge:* `BatfishClient.collect(CaseInput)` and `PybatfishBackend` (also
-  `PybatfishBackend.test_filters`, the arguments experiment 8 used). pybatfish is imported only
+  `PybatfishBackend.test_filters`, the arguments experiment 8 used, and
+  `PybatfishBackend.filter_line_reachability(snapshot, node)`, experiment 10's). `BatfishClient.open_case`
+  is a context manager that keeps the network open and yields a `LiveCase` (`facts`, `test_filters`,
+  `filter_lines`) for the pipeline's follow-up questions; the network is deleted when the block ends, and
+  errors raised inside the block pass through unchanged. pybatfish is imported only
   inside the edge functions, so the package works without the `integration` group. Each run uses its own
   network `<prefix>-<12 hex digits>` (`unique_network_name`, `temporary_network`), deleted afterwards, also
   on failure. Snapshot folders are checked first (`check_snapshot_dir`: a real directory with a real
@@ -480,6 +485,89 @@ experiment 8 fixtures (`permit`, `deny_www`, `route_null`, `route_removed`, with
 **Public API.** `failing_flow`, `schema_flow`, `start_location`, `trace_path`, `hop_action`, `hop_filter`,
 `find_acl_line`, `find_route_line`, `fix_status`, `FixVerifier`, `build_root_cause`, `impact_report`,
 `impact_unavailable`; types `FlowPair`, `LineFinding`, `FilterLookup`, `Judge`. Error: `RootCauseError`.
+
+## `pipeline.py` (M3, one case end to end; owner Hasan)
+
+**Purpose.** Runs one case folder through M1, M2 and M3 and builds a schema-valid `Result` per workflow
+(`batfish_only`, `any_warning`, `changetwin`). The case folder is only read; results go elsewhere.
+
+**Steps.** `load_case_folder(folder, base=...)` checks the folder (M1's path checks, no symlinks, both
+snapshot folders, `rules.yaml`, both inventories, the optional `case.yaml`; an upload without `case.yaml`
+takes its folder name as the case id), classifies the change (`OutOfScopeChangeError` for NAT, VPN and other
+out-of-scope lines) and refuses a `case.yaml` whose `change_type` differs from the diff. `run_case(case,
+source, RunStamp(commit, time), workflows=..., features=...)` asks the facts source, runs the gate (C1 to
+C4), the verdicts and, for `changetwin` only, root cause with a verified fix, impact, rollback, dependency
+coverage and the advisory lint. `write_results(run, out_dir)` writes `<out>/<workflow>/result.json`
+atomically and refuses an output folder inside or around the case folder.
+
+**Facts sources.** `EvidenceSource(evidence_dir)` reads what `tools/evidence.py` saved, after checking that
+every input file listed in its `manifest.json` has the same SHA-256 in the case folder and that no file was
+added (`check_evidence_inputs`); the image must be pinned by digest. It cannot ask follow-up questions, so a
+FAIL decided by an ACL gets `not_found_reason` ("testFilters was not looked up..."), the impact status is
+`error` with a reason, and lint findings keep `batfish_confirmed: null`. `BatfishSource(client, image)` asks
+Batfish through `BatfishClient.open_case` and checks a proposed fix on a patched copy in a temporary folder.
+
+**Switches.** `Features(root_cause, impact, rollback, coverage, lint)` turns the explanations off; the verdicts
+never change (a test runs all five demo cases both ways). A `changetwin` FAIL with `root_cause=False` raises
+`PipelineError`, because a FAIL must always carry its explanation.
+
+**Fail closed.** A missing rule in the facts, an unknown disposition, a Batfish value that does not fit the
+result format, or saved evidence from other inputs raises `PipelineError`; no result is written then.
+
+**Demo verdicts** (saved evidence, R1 to R6; rollback `unknown` in all five):
+
+| Case | batfish_only | any_warning | changetwin |
+|---|---|---|---|
+| 1 | PPFFPF | PPFFPF | UPUUUU |
+| 2 | PPFFPF | PPFFPF | UPUUPU |
+| 3 | PPPPPP | UUUUUU | UUPPPP |
+| 4 | PPPPPP | UUUUUU | UUPPPP |
+| 5 | PPPPPP | UUUUUU | PPPPUP |
+
+**Example**
+```python
+import datetime as dt
+from pathlib import Path
+from changetwin.pipeline import (
+    EvidenceSource,
+    RunStamp,
+    load_case_folder,
+    run_case,
+    verdict_letters,
+)
+from changetwin.schema import Workflow
+
+case = load_case_folder(Path("cases/demo/case5"), base=Path("cases"))
+run = run_case(
+    case, EvidenceSource(Path("evidence/demo/case5")), RunStamp("0000000", dt.datetime.now(dt.UTC))
+)
+verdict_letters(run.verdicts[Workflow.CHANGETWIN])
+# 'PPPPUP'
+```
+
+**Public API.** `load_case_folder`, `case_request`, `run_case`, `write_results`, `result_bytes`,
+`check_evidence_inputs`, `image_digest`, `verdict_letters`, `gate_results`, `batfish_facts`; types
+`CaseFolder`, `Features`, `RunStamp`, `CaseRun`, `EvidenceSource`, `BatfishSource`, `SavedAnalysis`.
+Error: `PipelineError`.
+
+## `cli.py` (M3, command line; owner Hasan)
+
+```
+uv run python -m changetwin.cli cases/demo/case1 --offline           # from evidence/demo/case1
+uv run --group integration python -m changetwin.cli cases/demo/case1  # ask Batfish (docker compose up -d)
+```
+Options: `--cases-dir` (default `cases`), `--workflow batfish_only|any_warning|changetwin|all`, `--out`
+(default `results`), `--offline`, `--evidence-dir`, `--host`, `--port`, `--without <feature>` (repeatable),
+`--git-commit`, `--batfish-image sha256:...`, `--log-file`.
+
+**Exit codes** (PHASE-2 decision 2): 0 every rule PASS, 1 any FAIL, 2 any UNKNOWN and no FAIL, 3 input error
+or no result (bad path or argument, out-of-scope change, Batfish not available, evidence that does not match).
+The `changetwin` verdicts decide when that workflow ran.
+
+**Safety.** Every folder name below `--cases-dir` must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`; `..`, paths
+outside the base and symlinks are refused. Errors are one plain line on standard error, never a stack trace;
+`--log-file` keeps the details. The git commit is read from `.git` files (no `git` process), the image digest
+from `docker-compose.yml` through `yaml.safe_load`. No shell, no `eval`. Error: `CliError`.
 
 ## Ranking features (M4, `features.py`)
 Owner: Jahanzaib (agent `jahanzaib-m4`), Phase 2 task 6. Builds the eight features of `ml/features.md`

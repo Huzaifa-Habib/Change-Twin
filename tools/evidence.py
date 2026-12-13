@@ -22,7 +22,21 @@ For each case folder (``cases/<group>/<case>/``, layout in ``cases/README.md``) 
 dict from the service), written as it came. The only change ever made to it is masking
 (:func:`mask_answer`): passwords and community strings inside the answer rows are replaced by
 :data:`MASK` in these evidence copies only, and the number of replaced values is recorded in the
-manifest. ``change.diff`` is masked the same way (:func:`mask_text`).
+manifest. ``change.diff`` is masked the same way (:func:`mask_text`). The masking functions are
+those of :mod:`changetwin.masking` (M1, PHASE-2 task 3), imported here and re-exported.
+
+**Hash chain** (ADR 0013 item 6). Every write of a case's evidence folder adds one link:
+``manifest.json`` is the chain head; its ``prev_manifest_sha256`` is the SHA-256 of the previous
+head's canonical form (:func:`canonical_json`: UTF-8 JSON, sorted keys, no extra whitespace, one
+LF at the end), and the previous head is kept as ``chain/<that hash>.json``. ``result_sha256``
+maps each workflow to the SHA-256 of ``results/<workflow>/result.json``, written by ``seal`` (the
+pipeline run on this evidence, :func:`seal_case`); a collection run starts with ``null``. A
+manifest without the two fields (written before Phase 2) is the start of its chain.
+``python -m tools.evidence verify <case>`` (:func:`verify_evidence`) recomputes every output,
+input and result hash and every link and names each mismatch; it never repairs anything. The
+chain **detects** edits, it does not prevent them: someone who rewrites every manifest from the
+edited point onward makes a chain that verifies by itself, which is why the change record prints
+the head (ADR 0013 item 1).
 
 The module has a pure part (input validation, masking, the hash manifest, the summary, the
 comparison used by the integration test), unit-tested in ``tests/unit/test_evidence.py``, and a
@@ -35,6 +49,11 @@ Example:
 
         uv run --group integration python -m tools.evidence                 # every demo case
         uv run --group integration python -m tools.evidence case1 case5
+
+    Without Batfish::
+
+        uv run python -m tools.evidence seal case1      # results from the saved evidence
+        uv run python -m tools.evidence verify case1    # check every hash and link
 """
 
 from __future__ import annotations
@@ -46,6 +65,7 @@ import hashlib
 import ipaddress
 import json
 import logging
+import os
 import re
 import shutil
 import sys
@@ -54,12 +74,13 @@ import uuid
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 
 import yaml
 
 from changetwin.errors import ChangeTwinError
+from changetwin.masking import MASK, mask_answer, mask_line, mask_text, mask_value
 from changetwin.schema import (
     CaseSpec,
     Inventory,
@@ -86,6 +107,7 @@ __all__ = [
     "ACTIONS",
     "EVIDENCE_FORMAT",
     "EXIT_BAD_INPUT",
+    "EXIT_MISMATCH",
     "EXIT_OK",
     "EXIT_SERVICE_ERROR",
     "MASK",
@@ -95,12 +117,14 @@ __all__ = [
     "BatfishService",
     "BatfishServiceError",
     "CaseInputs",
+    "ChainLinks",
     "EvidenceBackend",
     "EvidenceInputError",
     "InputFile",
     "RunRecord",
     "answer_rows",
     "build_summary",
+    "canonical_json",
     "case_input_files",
     "change_diff",
     "collect_answers",
@@ -111,6 +135,7 @@ __all__ = [
     "image_from_compose",
     "load_case_inputs",
     "main",
+    "manifest_sha256",
     "mask_answer",
     "mask_line",
     "mask_text",
@@ -118,7 +143,10 @@ __all__ = [
     "resolve_case_dir",
     "resolve_output_dir",
     "run_cases",
+    "seal_case",
+    "seal_results",
     "sha256_bytes",
+    "verify_evidence",
     "write_evidence",
     "zones_touched",
 ]
@@ -149,12 +177,29 @@ CONFIG_SUFFIX = ".cfg"
 CASE_FILES = ("case.yaml", "rules.yaml", "inventory_old.json", "inventory_new.json")
 """The case files read as input besides the configs; every one is hashed in the manifest."""
 
-MASK = "<masked>"
-"""What a password or community string is replaced with in an evidence copy."""
-
 EXIT_OK = 0
+EXIT_MISMATCH = 1
+"""``verify`` found at least one mismatch."""
 EXIT_BAD_INPUT = 2
 EXIT_SERVICE_ERROR = 3
+
+MANIFEST_FILE = "manifest.json"
+CHAIN_DIR = "chain"
+"""Folder of the earlier chain heads, each named ``<its canonical SHA-256>.json``."""
+RESULTS_DIR = "results"
+"""Folder of the sealed results, ``results/<workflow>/result.json``."""
+RESULT_FILE = "result.json"
+WORKFLOW_NAMES = ("batfish_only", "any_warning", "changetwin")
+"""The workflows a manifest's ``result_sha256`` may name."""
+MAX_MANIFEST_BYTES = 1024 * 1024
+"""Largest manifest or chain link read."""
+MAX_CHAIN_LINKS = 10_000
+"""Most links ``verify`` follows; a longer chain is reported, never followed for ever."""
+CHAIN_FIELDS = ("prev_manifest_sha256", "result_sha256")
+"""The manifest fields of the hash chain (ADR 0013 item 6)."""
+_HEX64 = re.compile(r"[0-9a-f]{64}")
+_RESULT_PARTS = 2
+"""``results/<workflow>/result.json`` has two parts below ``results/``."""
 
 JsonValue = Any
 """A value parsed from JSON (dict, list, str, int, float, bool or None)."""
@@ -166,193 +211,6 @@ class EvidenceInputError(ChangeTwinError):
 
 class BatfishServiceError(ChangeTwinError):
     """Batfish could not be reached or returned an error while evidence was collected."""
-
-
-# ------------------------------------------------------------------ masking (pure)
-
-_VALUE_AFTER = frozenset({"password", "secret", "authentication-key", "key-string", "md5"})
-"""Keywords whose next value (after an optional one-digit encryption type) is a secret."""
-_COMMUNITY = "community"
-_SERVER_KEY = frozenset({"tacacs-server", "radius-server"})
-_SNMP_HOST_FLAGS = frozenset({"informs", "traps"})
-_ENCRYPTION_TYPE = re.compile(r"^[0-9]$")
-_TOKEN_SPLIT = re.compile(r"(\s+)")
-
-
-def _secret_after(words: Sequence[str], index: int) -> int | None:
-    """Return the index of the secret that follows keyword ``index``, skipping a type digit (pure).
-
-    ``password 7 0822455D0A16`` has the type ``7`` before the value; ``password 7`` alone has only
-    one token, and that token is taken as the value.
-
-    Args:
-        words: The line's words.
-        index: The index of the keyword.
-
-    Returns:
-        The index of the secret value, or ``None`` when no word follows the keyword.
-    """
-    following = index + 1
-    if following >= len(words):
-        return None
-    if _ENCRYPTION_TYPE.fullmatch(words[following]) and following + 1 < len(words):
-        return following + 1
-    return following
-
-
-def _snmp_host_community(words: Sequence[str]) -> int | None:
-    """Return the community index of ``snmp-server host <addr> [traps] [version v] <community>``.
-
-    Args:
-        words: The line's words, lower-cased.
-
-    Returns:
-        The index of the community string, or ``None`` if the line has none.
-    """
-    if words[:2] != ["snmp-server", "host"]:
-        return None
-    index = 3
-    if index < len(words) and words[index] in _SNMP_HOST_FLAGS:
-        index += 1
-    if index < len(words) and words[index] == "version":
-        index += 2
-        if words[index - 1 : index] == ["3"]:
-            index += 1
-    return index if index < len(words) else None
-
-
-def _secret_indexes(words: Sequence[str]) -> set[int]:
-    """Return the indexes of every word on one line that is a password or community string (pure).
-
-    The rules cover Cisco IOS ``password``/``secret`` forms (``enable``, ``username``, ``line``),
-    ``snmp-server community``, ``snmp-server host ... <community>``, ``authentication-key``,
-    ``key-string``, ``message-digest-key ... md5``, ``tacacs-server key``/``radius-server key``
-    and the ``key <type> <value>`` line of a server block. Each keyword is checked in the original
-    words, so ``password secret foo`` masks both ``secret`` and ``foo``.
-
-    Args:
-        words: The line's words (any case).
-
-    Returns:
-        The indexes to mask.
-    """
-    lower = [word.lower() for word in words]
-    found: set[int] = set()
-    for index, word in enumerate(lower):
-        target: int | None = None
-        if word in _VALUE_AFTER:
-            target = _secret_after(lower, index)
-        elif word == _COMMUNITY:
-            target = index + 1 if index + 1 < len(lower) else None
-        elif word == "key" and (
-            (index > 0 and lower[index - 1] in _SERVER_KEY)
-            or (
-                index == 0
-                and len(lower) == 3  # noqa: PLR2004 (key, type, value)
-                and _ENCRYPTION_TYPE.fullmatch(lower[1])
-            )
-        ):
-            target = _secret_after(lower, index)
-        if target is not None:
-            found.add(target)
-    host = _snmp_host_community(lower)
-    if host is not None:
-        found.add(host)
-    return found
-
-
-def mask_line(line: str) -> tuple[str, int]:
-    """Mask the passwords and community strings on one line, keeping its spacing (pure).
-
-    Args:
-        line: One line, with or without its line ending.
-
-    Returns:
-        The masked line and the number of values replaced (a value that already is :data:`MASK`
-        is not counted, so masking twice changes nothing and counts nothing).
-    """
-    parts = _TOKEN_SPLIT.split(line)
-    word_positions = [i for i, part in enumerate(parts) if part and not part.isspace()]
-    words = [parts[i] for i in word_positions]
-    replaced = 0
-    for index in _secret_indexes(words):
-        position = word_positions[index]
-        if parts[position] != MASK:
-            parts[position] = MASK
-            replaced += 1
-    return "".join(parts), replaced
-
-
-def mask_text(text: str) -> tuple[str, int]:
-    """Mask every line of a text, keeping its line endings exactly (pure).
-
-    Args:
-        text: Any text, for example a config file or a diff.
-
-    Returns:
-        The masked text and the number of values replaced.
-    """
-    total = 0
-    lines: list[str] = []
-    for line in text.splitlines(keepends=True):
-        masked, count = mask_line(line)
-        lines.append(masked)
-        total += count
-    return "".join(lines), total
-
-
-def mask_value(value: JsonValue) -> tuple[JsonValue, int]:
-    """Mask every string in a JSON value; numbers, booleans, nulls and keys stay as they are (pure).
-
-    Args:
-        value: A value parsed from JSON.
-
-    Returns:
-        A new value of the same shape, and the number of values replaced.
-    """
-    if isinstance(value, str):
-        return mask_text(value)
-    if isinstance(value, list):
-        total = 0
-        items: list[JsonValue] = []
-        for item in value:
-            masked, count = mask_value(item)
-            items.append(masked)
-            total += count
-        return items, total
-    if isinstance(value, dict):
-        total = 0
-        result: dict[str, JsonValue] = {}
-        for key, item in value.items():
-            masked, count = mask_value(item)
-            result[key] = masked
-            total += count
-        return result, total
-    return value, 0
-
-
-def mask_answer(answer: Mapping[str, JsonValue]) -> tuple[dict[str, JsonValue], int]:
-    """Mask the row data of a raw answer; Batfish's own metadata stays exactly as returned (pure).
-
-    Only ``answerElements[i].rows`` hold text taken from the configs (``Text``, ``Line_Text``,
-    traces). The question, column descriptions and summary are Batfish's own text and are never
-    changed, so a description that happens to contain a word such as ``key`` is not altered.
-
-    Args:
-        answer: A raw answer as returned by the service.
-
-    Returns:
-        A copy with every string inside the rows masked, and the number of values replaced.
-    """
-    copy: dict[str, JsonValue] = json.loads(json.dumps(answer))
-    total = 0
-    elements = copy.get("answerElements")
-    if isinstance(elements, list):
-        for element in elements:
-            if isinstance(element, dict) and "rows" in element:
-                element["rows"], count = mask_value(element["rows"])
-                total += count
-    return copy, total
 
 
 # ------------------------------------------------------------------ hash manifest
@@ -935,8 +793,11 @@ def change_diff(inputs: CaseInputs) -> str:
 
 # ------------------------------------------------------------------ comparison (pure)
 
-VOLATILE_MANIFEST_KEYS = ("run", "versions", "outputs")
+VOLATILE_MANIFEST_KEYS = ("run", "versions", "outputs", *CHAIN_FIELDS)
 """Manifest keys that change on every run or with the tool versions; ignored when comparing."""
+
+CHAIN_FOLDERS = (CHAIN_DIR, RESULTS_DIR)
+"""Evidence sub-folders of the chain and the sealed results, not of one collection."""
 
 
 def _without_volatile(path: str, value: JsonValue) -> JsonValue:
@@ -977,14 +838,16 @@ def _evidence_files(folder: Path) -> dict[str, Path]:
     return {
         path.relative_to(folder).as_posix(): path
         for path in sorted(folder.rglob("*"))
-        if path.is_file()
+        if path.is_file() and path.relative_to(folder).parts[0] not in CHAIN_FOLDERS
     }
 
 
 def compare_evidence(saved: Path, fresh: Path) -> list[str]:
     """Compare two evidence folders, ignoring volatile fields.
 
-    JSON files are compared after :func:`_without_volatile`; other files byte for byte.
+    JSON files are compared after :func:`_without_volatile`; other files byte for byte. The chain
+    and the sealed results (``chain/``, ``results/``) are not compared: they record runs, not the
+    answers of one collection.
 
     Args:
         saved: The committed evidence folder.
@@ -1155,13 +1018,460 @@ def write_evidence(
             for path, text in sorted(files.items())
         ],
     }
+    previous = _previous_links(out_dir)
+    manifest["result_sha256"] = None
+    manifest["prev_manifest_sha256"] = previous.head_sha256
     with _fresh_folder(out_dir) as staging:
         for path, text in files.items():
             destination = staging / path
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_text(text, encoding="utf-8", newline="\n")
-        (staging / "manifest.json").write_text(_json_text(manifest), encoding="utf-8", newline="\n")
+        if previous.files:
+            (staging / CHAIN_DIR).mkdir()
+            for name, data in previous.files.items():
+                (staging / CHAIN_DIR / name).write_bytes(data)
+        (staging / MANIFEST_FILE).write_text(_json_text(manifest), encoding="utf-8", newline="\n")
     return manifest
+
+
+# ------------------------------------------------------------------ hash chain (ADR 0013 item 6)
+
+
+def canonical_json(value: JsonValue) -> bytes:
+    """Return the canonical form a manifest is hashed in (pure).
+
+    UTF-8 JSON with sorted keys, no whitespace between tokens and one LF at the end, so neither
+    key order nor layout changes the hash.
+
+    Args:
+        value: A value parsed from JSON.
+
+    Returns:
+        The bytes.
+    """
+    text = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return (text + "\n").encode("utf-8")
+
+
+def manifest_sha256(manifest: JsonValue) -> str:
+    """Return the chain hash of a manifest: the SHA-256 of :func:`canonical_json` (pure).
+
+    Args:
+        manifest: A parsed manifest.
+
+    Returns:
+        64 lower-case hex digits.
+    """
+    return sha256_bytes(canonical_json(manifest))
+
+
+def _is_link(path: Path) -> bool:
+    """Whether a path is a symlink or a Windows junction (neither is followed)."""
+    return path.is_symlink() or path.is_junction()
+
+
+def _read_json_file(path: Path) -> JsonValue:
+    """Read a small JSON file (at most :data:`MAX_MANIFEST_BYTES`), refusing links.
+
+    Args:
+        path: The file.
+
+    Returns:
+        The parsed value.
+
+    Raises:
+        EvidenceInputError: If the file is missing, a link, too large or not JSON.
+    """
+    if _is_link(path) or not path.is_file():
+        raise EvidenceInputError(f"{path.name}: missing, a link or not a regular file")
+    if path.stat().st_size > MAX_MANIFEST_BYTES:
+        raise EvidenceInputError(f"{path.name}: larger than 1 MiB")
+    try:
+        return json.loads(path.read_bytes().decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise EvidenceInputError(f"{path.name}: not valid JSON ({exc})") from exc
+
+
+@dataclass(frozen=True)
+class ChainLinks:
+    """What a new chain head carries over from an evidence folder.
+
+    Attributes:
+        head_sha256: The chain hash of the current head, or ``None`` when there is none.
+        files: The files of the next ``chain/`` folder: the earlier links and the current head.
+    """
+
+    head_sha256: str | None
+    files: Mapping[str, bytes]
+
+
+def _previous_links(folder: Path) -> ChainLinks:
+    """Read the current head and the earlier links of an evidence folder (nothing is changed).
+
+    Args:
+        folder: The case's evidence folder (it may not exist yet).
+
+    Returns:
+        The head's hash and the ``chain/`` files of the next head.
+
+    Raises:
+        EvidenceInputError: If the folder holds a broken head or an odd ``chain/`` entry. The
+            chain is not overwritten then: run ``verify`` and move the folder away first.
+    """
+    head = folder / MANIFEST_FILE
+    if not (head.exists() or _is_link(head)):
+        return ChainLinks(None, {})
+    try:
+        sha = manifest_sha256(_read_json_file(head))
+    except EvidenceInputError as exc:
+        raise EvidenceInputError(
+            f"{folder.name}: the current manifest cannot extend the hash chain ({exc}); "
+            "run 'verify' and move the folder away"
+        ) from exc
+    files: dict[str, bytes] = {}
+    chain = folder / CHAIN_DIR
+    if _is_link(chain) or (chain.exists() and not chain.is_dir()):
+        raise EvidenceInputError(f"{folder.name}: chain/ is not a folder")
+    if chain.is_dir():
+        for path in sorted(chain.iterdir()):
+            if (
+                _is_link(path)
+                or not path.is_file()
+                or path.suffix != ".json"
+                or not _HEX64.fullmatch(path.stem)
+            ):
+                raise EvidenceInputError(f"{folder.name}: chain/{path.name} is not a chain link")
+            files[path.name] = path.read_bytes()
+    files[f"{sha}.json"] = head.read_bytes()
+    return ChainLinks(sha, files)
+
+
+def _write_atomic(target: Path, data: bytes) -> None:
+    """Write a file through a temporary name in the same folder, then move it into place.
+
+    Args:
+        target: The file to write.
+        data: Its bytes.
+
+    Raises:
+        EvidenceInputError: If the target is a link.
+    """
+    if _is_link(target):
+        raise EvidenceInputError(f"{target.name}: is a link; refusing to replace it")
+    staging = target.with_name(f".{target.name}.tmp-{uuid.uuid4().hex[:12]}")
+    try:
+        staging.write_bytes(data)
+        os.replace(staging, target)
+    finally:
+        staging.unlink(missing_ok=True)
+
+
+def _replace_results(folder: Path, results: Mapping[str, bytes]) -> None:
+    """Write ``results/<workflow>/result.json`` in a staging folder and swap it into place."""
+    target = folder / RESULTS_DIR
+    if _is_link(target) or (target.exists() and not target.is_dir()):
+        raise EvidenceInputError(f"{folder.name}: results/ is not a folder; refusing to replace it")
+    token = uuid.uuid4().hex[:12]
+    staging = folder / f".{RESULTS_DIR}.tmp-{token}"
+    backup = folder / f".{RESULTS_DIR}.old-{token}"
+    staging.mkdir()
+    try:
+        for workflow, data in results.items():
+            (staging / workflow).mkdir()
+            (staging / workflow / RESULT_FILE).write_bytes(data)
+        if target.exists():
+            target.rename(backup)
+        try:
+            staging.rename(target)
+        except OSError:
+            if backup.exists():
+                backup.rename(target)
+            raise
+    finally:
+        for leftover in (staging, backup):
+            if leftover.exists():
+                shutil.rmtree(leftover)
+
+
+def seal_results(
+    folder: Path, results: Mapping[str, bytes], now: dt.datetime
+) -> dict[str, JsonValue]:
+    """Add a chain link that records results computed from an evidence folder.
+
+    The current head is kept as ``chain/<its hash>.json``; the results replace ``results/``; the
+    new head is a copy of the current one with a new ``run`` block, ``result_sha256`` and
+    ``prev_manifest_sha256``. The head is written last, so a failure part way leaves a head whose
+    hashes do not match the files, which ``verify`` reports.
+
+    Args:
+        folder: The case's evidence folder (it must hold a manifest).
+        results: Workflow name -> the bytes of its ``result.json``.
+        now: When the seal happened.
+
+    Returns:
+        The new head.
+
+    Raises:
+        EvidenceInputError: If the folder has no usable head, a workflow name is unknown, or a
+            target is a link.
+    """
+    unknown = sorted(set(results) - set(WORKFLOW_NAMES))
+    if unknown or not results:
+        raise EvidenceInputError(f"results must name workflows of {WORKFLOW_NAMES}, not {unknown}")
+    links = _previous_links(folder)
+    if links.head_sha256 is None:
+        raise EvidenceInputError(f"{folder.name}: no manifest.json to seal")
+    head = _read_json_file(folder / MANIFEST_FILE)
+    if not isinstance(head, dict):
+        raise EvidenceInputError(f"{folder.name}: manifest.json is not a JSON object")
+    chain = folder / CHAIN_DIR
+    chain.mkdir(exist_ok=True)
+    link = chain / f"{links.head_sha256}.json"
+    if not link.exists():
+        _write_atomic(link, links.files[link.name])
+    _replace_results(folder, results)
+    manifest: dict[str, JsonValue] = dict(head)
+    manifest["run"] = {
+        "started_at": now.astimezone(dt.UTC).isoformat(timespec="seconds"),
+        "tool": "tools/evidence.py seal (the pipeline run on this evidence)",
+    }
+    manifest["result_sha256"] = {
+        workflow: sha256_bytes(results[workflow])
+        for workflow in WORKFLOW_NAMES
+        if workflow in results
+    }
+    manifest["prev_manifest_sha256"] = links.head_sha256
+    _write_atomic(folder / MANIFEST_FILE, _json_text(manifest).encode("utf-8"))
+    return manifest
+
+
+def _relative_parts(text: str) -> tuple[str, ...] | None:
+    """The parts of a manifest path, or ``None`` when it is absolute or uses ``..`` (pure)."""
+    pure = PurePosixPath(text)
+    if not text or pure.is_absolute() or ".." in pure.parts or "\\" in text or ":" in text:
+        return None
+    return pure.parts
+
+
+def _safe_file(base: Path, text: str) -> Path | str:
+    """Resolve a manifest path inside ``base``; return the file, or why it is not read."""
+    parts = _relative_parts(text)
+    if parts is None:
+        return "path is absolute or uses '..'; not read"
+    current = base
+    for part in parts:
+        current = current / part
+        if _is_link(current):
+            return "path goes through a link; not read"
+    if not current.is_file():
+        return "file is missing"
+    return current
+
+
+def _check_hash(where: str, base: Path, path: object, expected: object) -> list[str]:
+    """Compare one listed file's SHA-256 with the manifest."""
+    if not isinstance(path, str) or not isinstance(expected, str):
+        return [f"{where}: an entry has no path or sha256"]
+    found = _safe_file(base, path)
+    if isinstance(found, str):
+        return [f"{where}: {path[:200]}: {found}"]
+    actual = sha256_bytes(found.read_bytes())
+    if actual != expected:
+        return [f"{where}: {path}: sha256 expected {expected[:64]}, found {actual}"]
+    return []
+
+
+def _entries(manifest: Mapping[str, JsonValue], key: str) -> list[Mapping[str, JsonValue]] | None:
+    """A manifest list of objects, or ``None`` when it is missing or holds a non-object."""
+    value = manifest.get(key)
+    if not isinstance(value, list) or not all(isinstance(entry, dict) for entry in value):
+        return None
+    return value
+
+
+def _verify_outputs(folder: Path, manifest: Mapping[str, JsonValue]) -> list[str]:
+    """Check every listed evidence file, and that no unlisted file was added."""
+    entries = _entries(manifest, "outputs")
+    if entries is None:
+        return ["manifest.json: outputs is missing or not a list of objects"]
+    problems: list[str] = []
+    listed: set[object] = set()
+    for entry in entries:
+        problems.extend(_check_hash("outputs", folder, entry.get("path"), entry.get("sha256")))
+        listed.add(entry.get("path"))
+    problems.extend(
+        f"outputs: {path}: not listed in the manifest"
+        for path in sorted(_evidence_files(folder))
+        if path != MANIFEST_FILE and path not in listed
+    )
+    return problems
+
+
+def _verify_inputs(manifest: Mapping[str, JsonValue], repo_root: Path) -> list[str]:
+    """Check every input file the evidence was collected from."""
+    entries = _entries(manifest, "inputs")
+    if entries is None:
+        return ["manifest.json: inputs is missing or not a list of objects"]
+    problems: list[str] = []
+    for entry in entries:
+        problems.extend(_check_hash("inputs", repo_root, entry.get("path"), entry.get("sha256")))
+    return problems
+
+
+def _verify_results(folder: Path, manifest: Mapping[str, JsonValue]) -> list[str]:
+    """Check the sealed results against ``result_sha256``, and that none was added."""
+    recorded = manifest.get("result_sha256")
+    if recorded is not None and not isinstance(recorded, dict):
+        return ["manifest.json: result_sha256 is not an object or null"]
+    expected: Mapping[str, JsonValue] = recorded or {}
+    problems: list[str] = []
+    for workflow, sha in sorted(expected.items()):
+        if workflow not in WORKFLOW_NAMES:
+            problems.append(f"results: {workflow[:40]!r} is not a workflow")
+        else:
+            listed_path = f"{RESULTS_DIR}/{workflow}/{RESULT_FILE}"
+            problems.extend(_check_hash("results", folder, listed_path, sha))
+    results = folder / RESULTS_DIR
+    if _is_link(results):
+        return [*problems, "results: results/ is a link; not read"]
+    if results.is_dir():
+        for path in sorted(results.rglob("*")):
+            parts = path.relative_to(results).parts
+            listed = len(parts) == _RESULT_PARTS and parts[0] in expected
+            if (path.is_file() or _is_link(path)) and not (listed and parts[1] == RESULT_FILE):
+                problems.append(
+                    f"results: {path.relative_to(folder).as_posix()}: not recorded in result_sha256"
+                )
+    return problems
+
+
+def _chain_link(
+    chain: Path, link: int, previous: object
+) -> tuple[dict[str, JsonValue] | None, str]:
+    """Load one earlier head and check its hash; return it, or ``None`` and the problem."""
+    if not isinstance(previous, str) or not _HEX64.fullmatch(previous):
+        return None, f"chain: link {link}: prev_manifest_sha256 is not a SHA-256"
+    path = chain / f"{previous}.json"
+    try:
+        loaded = None if _is_link(chain) else _read_json_file(path)
+    except EvidenceInputError:
+        loaded = None
+    if not isinstance(loaded, dict):
+        return None, (
+            f"chain: link {link}: manifest {previous} is missing or unreadable "
+            f"(chain/{previous}.json); the chain is broken here"
+        )
+    actual = manifest_sha256(loaded)
+    if actual != previous:
+        return None, (
+            f"chain: link {link}: chain/{previous}.json: sha256 expected {previous}, found {actual}"
+        )
+    return loaded, ""
+
+
+def _verify_chain(folder: Path, manifest: Mapping[str, JsonValue]) -> list[str]:
+    """Follow ``prev_manifest_sha256`` from the head to the start of the chain.
+
+    A copy of the head itself in ``chain/`` (left by a ``seal`` that stopped before it replaced
+    the head) is accepted when its hash matches; any other file not on the chain is reported.
+    """
+    problems: list[str] = []
+    chain = folder / CHAIN_DIR
+    reached: set[str] = {manifest_sha256(manifest)}
+    current: Mapping[str, JsonValue] = manifest
+    link = 0
+    while (previous := current.get("prev_manifest_sha256")) is not None:
+        link += 1
+        if link > MAX_CHAIN_LINKS:
+            problems.append(f"chain: longer than {MAX_CHAIN_LINKS} links; not followed further")
+            break
+        if previous in reached:
+            problems.append(f"chain: link {link}: manifest {previous} appears twice (a loop)")
+            break
+        reached.add(str(previous))
+        loaded, problem = _chain_link(chain, link, previous)
+        if loaded is None:
+            problems.append(problem)
+            break
+        current = loaded
+    if chain.is_dir() and not _is_link(chain):
+        head_copy = chain / f"{manifest_sha256(manifest)}.json"
+        problems.extend(
+            f"chain: chain/{path.name}: not linked from the head"
+            for path in sorted(chain.iterdir())
+            if path.suffix != ".json"
+            or path.stem not in reached
+            or (path == head_copy and _chain_link(chain, 0, path.stem)[0] is None)
+        )
+    return problems
+
+
+def verify_evidence(folder: Path, repo_root: Path = REPO_ROOT) -> list[str]:
+    """Recompute every hash of a case's evidence folder and follow its chain (never repairs).
+
+    Checks, each reported with the file and the expected and actual hash: every evidence file in
+    ``outputs`` (and that no file was added), every input file in ``inputs`` (relative to
+    ``repo_root``), every sealed result in ``result_sha256`` (and that none was added), and every
+    chain link back to the start (a missing, edited or unlinked manifest breaks it). A path from
+    the manifest that is absolute, uses ``..`` or goes through a link is not read.
+
+    Args:
+        folder: The case's evidence folder.
+        repo_root: The folder the input paths are relative to.
+
+    Returns:
+        One plain-text line per mismatch; empty when everything matches.
+    """
+    try:
+        manifest = _read_json_file(folder / MANIFEST_FILE)
+    except EvidenceInputError as exc:
+        return [f"manifest.json: {exc}"]
+    if not isinstance(manifest, dict):
+        return ["manifest.json: not a JSON object"]
+    if manifest.get("format") != EVIDENCE_FORMAT:
+        return [f"manifest.json: format is not {EVIDENCE_FORMAT}"]
+    return [
+        *_verify_outputs(folder, manifest),
+        *_verify_inputs(manifest, repo_root),
+        *_verify_results(folder, manifest),
+        *_verify_chain(folder, manifest),
+    ]
+
+
+def seal_case(
+    cases_dir: Path, evidence_dir: Path, case: tuple[str, str], git_commit: str
+) -> dict[str, JsonValue]:
+    """Run the pipeline on a case's saved evidence and seal its results into a new link.
+
+    Args:
+        cases_dir: The cases folder.
+        evidence_dir: The evidence folder.
+        case: The case group and name, for example ``("demo", "case1")``.
+        git_commit: The commit written into the results.
+
+    Returns:
+        The new head.
+
+    Raises:
+        EvidenceInputError: If a name or folder is rejected.
+        ChangeTwinError: If the pipeline cannot produce valid results.
+    """
+    from changetwin.pipeline import (  # noqa: PLC0415 - only this command needs the engine
+        EvidenceSource,
+        RunStamp,
+        load_case_folder,
+        result_bytes,
+        run_case,
+    )
+
+    group, name = case
+    case_dir = resolve_case_dir(cases_dir, group, name)
+    out_dir = resolve_output_dir(evidence_dir, group, name)
+    now = dt.datetime.now(dt.UTC).replace(microsecond=0)
+    folder = load_case_folder(case_dir, base=cases_dir)
+    run = run_case(folder, EvidenceSource(out_dir), RunStamp(git_commit, now))
+    results = {str(workflow): result_bytes(result) for workflow, result in run.results.items()}
+    return seal_results(out_dir, results, now)
 
 
 # ------------------------------------------------------------------ Batfish I/O edge
@@ -1412,12 +1722,110 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _chain_parser(command: str) -> argparse.ArgumentParser:
+    """Build the parser of the ``verify`` or ``seal`` command."""
+    what = {
+        "verify": "Check every hash and chain link of each case's evidence (never repairs).",
+        "seal": "Run the pipeline on each case's saved evidence and record the results as a link.",
+    }[command]
+    parser = argparse.ArgumentParser(prog=f"python -m tools.evidence {command}", description=what)
+    parser.add_argument("cases", nargs="*", help="case names (default: every case of the group)")
+    parser.add_argument("--group", default=DEFAULT_GROUP, help="case group (default: demo)")
+    parser.add_argument("--cases-dir", type=Path, default=CASES_DIR, help="default: cases/")
+    parser.add_argument(
+        "--evidence-dir", type=Path, default=EVIDENCE_DIR, help="default: evidence/"
+    )
+    if command == "seal":
+        parser.add_argument("--git-commit", help="commit for the results (default: from .git)")
+    return parser
+
+
+def verify_main(argv: Sequence[str]) -> int:
+    """Run ``verify``: report every mismatch of each case's evidence.
+
+    Exit codes: 0 everything matches; 1 at least one mismatch (each is logged with the file and
+    the expected and actual hash); 2 an input was rejected.
+
+    Args:
+        argv: The arguments after ``verify``.
+
+    Returns:
+        The process exit code.
+    """
+    args = _chain_parser("verify").parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
+    try:
+        names = args.cases or _list_cases(args.cases_dir, args.group)
+        folders = [
+            (name, resolve_output_dir(args.evidence_dir, args.group, name)) for name in names
+        ]
+    except EvidenceInputError as exc:
+        LOGGER.error("verify: %s", exc)
+        return EXIT_BAD_INPUT
+    failed = False
+    for name, folder in folders:
+        problems = verify_evidence(folder)
+        for problem in problems:
+            LOGGER.error("%s/%s: %s", args.group, name, problem)
+        if problems:
+            failed = True
+        else:
+            LOGGER.info("%s/%s: verified (head %s)", args.group, name, _head_text(folder))
+    return EXIT_MISMATCH if failed else EXIT_OK
+
+
+def _head_text(folder: Path) -> str:
+    """The chain hash of a verified head, for the log."""
+    return manifest_sha256(_read_json_file(folder / MANIFEST_FILE))
+
+
+def seal_main(argv: Sequence[str]) -> int:
+    """Run ``seal``: compute each case's results from its saved evidence and add a chain link.
+
+    Exit codes: 0 every case was sealed; 2 an input was rejected or the results could not be
+    built (nothing is changed for that case).
+
+    Args:
+        argv: The arguments after ``seal``.
+
+    Returns:
+        The process exit code.
+    """
+    from changetwin.cli import read_git_commit  # noqa: PLC0415 - only this command needs it
+
+    args = _chain_parser("seal").parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
+    try:
+        commit = args.git_commit or read_git_commit(REPO_ROOT)
+        if commit is None or not re.fullmatch(r"[0-9a-f]{7,40}", commit):
+            raise EvidenceInputError("cannot read the git commit; pass --git-commit <sha>")
+        names = args.cases or _list_cases(args.cases_dir, args.group)
+        for name in names:
+            head = seal_case(args.cases_dir, args.evidence_dir, (args.group, name), commit)
+            LOGGER.info(
+                "%s/%s: sealed %s (head %s)",
+                args.group,
+                name,
+                ", ".join(sorted(head["result_sha256"])),
+                manifest_sha256(head),
+            )
+    except ChangeTwinError as exc:
+        LOGGER.error("seal: %s", exc)
+        return EXIT_BAD_INPUT
+    except OSError as exc:
+        LOGGER.error("seal: could not read or write a file: %s", exc.strerror or exc)
+        return EXIT_BAD_INPUT
+    return EXIT_OK
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Write the evidence of the chosen cases and return the exit code.
 
-    Exit codes: 0 the evidence of every case was written; 2 an input was rejected (nothing is sent
-    to Batfish and nothing is written); 3 Batfish could not be reached or returned an error (the
-    evidence written before the error is kept, the case being written is left as it was).
+    ``verify ...`` and ``seal ...`` as the first argument run :func:`verify_main` and
+    :func:`seal_main` instead. Exit codes: 0 the evidence of every case was written; 2 an input
+    was rejected (nothing is sent to Batfish and nothing is written); 3 Batfish could not be
+    reached or returned an error (the evidence written before the error is kept, the case being
+    written is left as it was).
 
     Args:
         argv: The arguments without the program name; ``None`` means ``sys.argv[1:]``.
@@ -1425,7 +1833,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     Returns:
         The process exit code.
     """
-    args = _build_parser().parse_args(argv)
+    given = list(sys.argv[1:] if argv is None else argv)
+    if given[:1] == ["verify"]:
+        return verify_main(given[1:])
+    if given[:1] == ["seal"]:
+        return seal_main(given[1:])
+    args = _build_parser().parse_args(given)
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
     try:
         if not NETWORK_PREFIX_PATTERN.fullmatch(args.network_prefix):

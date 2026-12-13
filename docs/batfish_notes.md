@@ -1713,6 +1713,17 @@ exp10-shadowing parsed: UnreachableLine(sources=('edge: GUEST_IN',), line='30 pe
 4. Lines are given as text (`<seq> <entry>`), not line numbers; `Sources` is `node: ACL`. M1's lint (task 11)
    maps them to blocks and lines by text, as for `testFilters`.
 
+**Used by the client (Phase 2 task 13, issue #80).** `changetwin/batfish_client.py` asks
+`filterLineReachability(nodes=<node>)` on the `new` snapshot (`PybatfishBackend.filter_line_reachability`,
+the arguments above) and checks the answer like every other question: `status` `SUCCESS` and exactly the
+seven columns of conclusion 1 (`EXPECTED_COLUMNS["filterLineReachability"]`); a renamed or missing column
+raises `BatfishAnswerError`. The pipeline gives the rows to M1's `confirm_with_batfish` to set
+`batfish_confirmed`. The columns are those measured above (Batfish `2026.12.02.3951`, pybatfish
+`2026.09.17.3748`). The unit tests use the rows printed above. The live integration tests were **not**
+re-run for this task (the machine had about 1 GB of free memory, and the shared Batfish container was
+not to be used), so the client's live `filterLineReachability` call against the current image
+(`test-2026.12.08.3965`) is still unchecked: run `nox -s integration` before relying on it.
+
 ### The client built on these results (`changetwin/batfish_client.py`)
 
 `tests/integration/test_batfish_client.py` (`uv run --group integration pytest -q -m integration

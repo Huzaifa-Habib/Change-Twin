@@ -5,7 +5,8 @@ them as frozen dataclasses (:class:`CaseFacts`). It has three layers, kept apart
 
 1. **Pure answer parsing** (:func:`parse_file_status`, :func:`parse_init_issues`,
    :func:`parse_parse_warnings`, :func:`parse_layer3_edges`, :func:`parse_undefined_references`,
-   :func:`parse_reachability`, :func:`parse_differential`). Each takes a raw answer, the JSON dict
+   :func:`parse_reachability`, :func:`parse_differential`, :func:`parse_test_filters`,
+   :func:`parse_filter_line_reachability`). Each takes a raw answer, the JSON dict
    the Batfish service sent (the same shape ``tools/evidence.py`` saves under ``evidence/``),
    checks its status and the column names measured in ``docs/batfish_notes.md``, and raises
    :class:`~changetwin.errors.BatfishAnswerError` for anything else. It never guesses a value.
@@ -13,7 +14,10 @@ them as frozen dataclasses (:class:`CaseFacts`). It has three layers, kept apart
    are asked of which snapshot, against a :class:`BatfishBackend`. No pybatfish here either, so
    the same code runs on the saved demo evidence in unit tests.
 3. **The Batfish I/O edge** (:class:`PybatfishBackend`, :class:`BatfishClient`,
-   :func:`temporary_network`). Only this layer imports pybatfish, and only inside its functions
+   :class:`LiveCase`, :func:`temporary_network`). :meth:`BatfishClient.open_case` keeps the
+   network open while the pipeline (M3) asks the follow-up questions of one case:
+   ``testFilters`` for the root cause (experiment 8) and ``filterLineReachability`` for the ACL
+   lint (experiment 10, issue #80). Only this layer imports pybatfish, and only inside its functions
    (through :func:`importlib.import_module`, so ``mypy --strict`` passes with and without
    pybatfish installed), so the rest of the package works without the ``integration`` group.
    Every run uses its own network ``<prefix>-<12 hex digits>`` that is deleted when the run
@@ -58,7 +62,7 @@ import logging
 import re
 import uuid
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Protocol
@@ -88,6 +92,7 @@ __all__ = [
     "InitIssue",
     "InterfaceRef",
     "Layer3Edge",
+    "LiveCase",
     "PacketSpec",
     "ParseWarning",
     "PybatfishBackend",
@@ -104,6 +109,7 @@ __all__ = [
     "load_evidence_facts",
     "parse_differential",
     "parse_file_status",
+    "parse_filter_line_reachability",
     "parse_init_issues",
     "parse_layer3_edges",
     "parse_parse_warnings",
@@ -162,6 +168,17 @@ EXPECTED_COLUMNS: Final[Mapping[str, frozenset[str]]] = {
         }
     ),
     "testFilters": frozenset({"Node", "Filter_Name", "Flow", "Action", "Line_Content", "Trace"}),
+    "filterLineReachability": frozenset(
+        {
+            "Sources",
+            "Unreachable_Line",
+            "Unreachable_Line_Action",
+            "Blocking_Lines",
+            "Different_Action",
+            "Reason",
+            "Additional_Info",
+        }
+    ),
 }
 """The columns each question returned on the pinned image (``docs/batfish_notes.md``)."""
 
@@ -1076,6 +1093,27 @@ def parse_test_filters(answer: object) -> FilterMatch | None:
     )
 
 
+def parse_filter_line_reachability(answer: object) -> tuple[Mapping[str, object], ...]:
+    """Check a ``filterLineReachability`` answer and return its rows as plain JSON objects.
+
+    Experiment 10 (``docs/batfish_notes.md``) measured the columns ``Sources, Unreachable_Line,
+    Unreachable_Line_Action, Blocking_Lines, Different_Action, Reason, Additional_Info``. Only the
+    envelope and the columns are checked here; the advisory lint (M1,
+    ``changetwin.acl_lint.parse_unreachable_rows``) reads the row values strictly.
+
+    Args:
+        answer: The raw answer.
+
+    Returns:
+        The rows, in Batfish's order.
+
+    Raises:
+        BatfishAnswerError: If the answer does not have the measured shape (status, one answer
+            element, the measured columns, a list of row objects).
+    """
+    return tuple(_table(answer, "filterLineReachability"))
+
+
 def zones_touched(
     differential: RuleDifferential, inventories: Iterable[Inventory]
 ) -> tuple[str, ...]:
@@ -1586,6 +1624,19 @@ class PybatfishBackend:
             kwargs["startLocation"] = start
         return self._raw(self._session.q.testFilters(**kwargs).answer(snapshot=snapshot))
 
+    def filter_line_reachability(self, snapshot: str, node: str) -> object:
+        """Run ``filterLineReachability`` for the ACLs of one node (experiment 10's arguments).
+
+        Args:
+            snapshot: The snapshot name.
+            node: The node whose ACLs are checked.
+
+        Returns:
+            The raw answer (check it with :func:`parse_filter_line_reachability`).
+        """
+        question = self._session.q.filterLineReachability(nodes=node)
+        return self._raw(question.answer(snapshot=snapshot))
+
     def versions(self) -> BatfishVersions:
         """Return the versions the service and package report.
 
@@ -1613,6 +1664,72 @@ def _service_errors() -> tuple[type[BaseException], ...]:
     exception = importlib.import_module("pybatfish.exception")
     batfish_exception: type[BaseException] = exception.BatfishException
     return (OSError, batfish_exception)
+
+
+@dataclass(frozen=True)
+class LiveCase:
+    """One case loaded in a live Batfish network: its facts and its follow-up questions.
+
+    Made by :meth:`BatfishClient.open_case` and valid only inside its ``with`` block (the network
+    is deleted when the block ends). Service failures of the follow-up questions are raised as
+    :class:`~changetwin.errors.BatfishServiceError`, like those of :meth:`BatfishClient.collect`.
+
+    Attributes:
+        facts: The facts of both snapshots.
+        backend: The backend bound to the open network.
+        service_errors: The exception types that mean "the Batfish service failed".
+    """
+
+    facts: CaseFacts
+    backend: PybatfishBackend
+    service_errors: tuple[type[BaseException], ...]
+
+    def test_filters(
+        self, snapshot: str, node: str, filter_name: str, flow: Flow, start: str | None, /
+    ) -> FilterMatch | None:
+        """Ask ``testFilters`` for one ACL and one flow (the root cause's ``FilterLookup``).
+
+        Args:
+            snapshot: ``old`` or ``new``.
+            node: The node of the ACL.
+            filter_name: The ACL name.
+            flow: The flow.
+            start: The start location ``@enter(node[interface])``, or ``None``.
+
+        Returns:
+            The parsed row, or ``None`` when Batfish returned no row.
+
+        Raises:
+            BatfishServiceError: If the service fails.
+            BatfishAnswerError: If the answer does not have the measured shape.
+        """
+        try:
+            raw = self.backend.test_filters(snapshot, node, filter_name, flow, start)
+        except self.service_errors as exc:
+            LOGGER.error("testFilters failed: %s", exc)
+            raise BatfishServiceError("Batfish failed while asking testFilters") from exc
+        return parse_test_filters(raw)
+
+    def filter_lines(self, snapshot: str, node: str) -> tuple[Mapping[str, object], ...]:
+        """Ask ``filterLineReachability`` for the ACLs of one node (the lint's confirmation).
+
+        Args:
+            snapshot: ``old`` or ``new``.
+            node: The node.
+
+        Returns:
+            The checked rows (:func:`parse_filter_line_reachability`).
+
+        Raises:
+            BatfishServiceError: If the service fails.
+            BatfishAnswerError: If the answer does not have the measured shape.
+        """
+        try:
+            raw = self.backend.filter_line_reachability(snapshot, node)
+        except self.service_errors as exc:
+            LOGGER.error("filterLineReachability failed: %s", exc)
+            raise BatfishServiceError("Batfish failed while asking filterLineReachability") from exc
+        return parse_filter_line_reachability(raw)
 
 
 @dataclass(frozen=True)
@@ -1646,15 +1763,42 @@ class BatfishClient:
             BatfishServiceError: If Batfish cannot be reached or fails.
             BatfishAnswerError: If an answer does not have the measured shape.
         """
+        with self.open_case(case) as live:
+            return live.facts
+
+    @contextmanager
+    def open_case(self, case: CaseInput) -> Iterator[LiveCase]:
+        """Load a case in a new network, keep it open for follow-up questions, then delete it.
+
+        Args:
+            case: The folders and packets.
+
+        Yields:
+            The facts and the follow-up questions of the case (:class:`LiveCase`).
+
+        Raises:
+            BatfishInputError: If a folder, the packets or the prefix are not acceptable.
+            BatfishServiceError: If Batfish cannot be reached or fails while the facts are
+                collected.
+            BatfishAnswerError: If an answer does not have the measured shape.
+        """
         unique_network_name(self.network_prefix)  # validate before connecting
         errors = _service_errors()
-        try:
-            session = self.session_factory(self.host, self.port)
-            with temporary_network(session, self.network_prefix, errors) as network:
+        with ExitStack() as stack:
+            try:
+                session = self.session_factory(self.host, self.port)
+                network = stack.enter_context(
+                    temporary_network(session, self.network_prefix, errors)
+                )
                 LOGGER.info("collecting Batfish facts in network %s", network)
-                return collect_case_facts(PybatfishBackend(session), case)
-        except errors as exc:
-            LOGGER.error("Batfish at %s:%d failed: %s", self.host, self.port, exc)
-            raise BatfishServiceError(
-                f"Batfish at {self.host}:{self.port} failed; is it running (docker compose up -d)?"
-            ) from exc
+                backend = PybatfishBackend(session)
+                facts = collect_case_facts(backend, case)
+            except errors as exc:
+                LOGGER.error("Batfish at %s:%d failed: %s", self.host, self.port, exc)
+                raise BatfishServiceError(
+                    f"Batfish at {self.host}:{self.port} failed; "
+                    "is it running (docker compose up -d)?"
+                ) from exc
+            # Errors raised by the caller's block pass through unchanged; the network is still
+            # deleted. LiveCase wraps the service errors of its own questions.
+            yield LiveCase(facts, backend, errors)

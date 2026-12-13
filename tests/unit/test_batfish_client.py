@@ -898,6 +898,160 @@ def test_backend_asks_test_filters_with_experiment_8_arguments(start: str | None
     assert session.calls[1][0]["headers"].kwargs["dstPorts"] is None
 
 
+# ------------------------------------------------------------------ filterLineReachability (exp 10)
+
+# The three rows experiment 10 printed for the shadowing_line fixture (docs/batfish_notes.md).
+EXP10_SHADOWING_ROWS: list[dict[str, Any]] = [
+    {
+        "Sources": ["edge: GUEST_IN"],
+        "Unreachable_Line_Action": action,
+        "Unreachable_Line": line,
+        "Blocking_Lines": ["5 deny ip 10.1.10.0 0.0.0.255 any"],
+        "Different_Action": different,
+        "Reason": "BLOCKING_LINES",
+        "Additional_Info": None,
+    }
+    for action, line, different in (
+        ("DENY", "10 deny ip 10.1.10.0 0.0.0.255 10.0.0.0 0.255.255.255", False),
+        ("PERMIT", "20 permit tcp 10.1.10.0 0.0.0.255 any eq www", True),
+        ("PERMIT", "30 permit tcp 10.1.10.0 0.0.0.255 any eq 443", True),
+    )
+]
+EXP10_SHADOWING_ANSWER = _envelope("filterLineReachability", EXP10_SHADOWING_ROWS)
+
+
+def test_filter_line_reachability_columns_are_experiment_10s() -> None:
+    assert bc.EXPECTED_COLUMNS["filterLineReachability"] == frozenset(
+        {
+            "Sources",
+            "Unreachable_Line",
+            "Unreachable_Line_Action",
+            "Blocking_Lines",
+            "Different_Action",
+            "Reason",
+            "Additional_Info",
+        }
+    )
+
+
+def test_parse_filter_line_reachability_keeps_the_rows_in_order() -> None:
+    rows = bc.parse_filter_line_reachability(EXP10_SHADOWING_ANSWER)
+    assert [row["Unreachable_Line"] for row in rows] == [
+        row["Unreachable_Line"] for row in EXP10_SHADOWING_ROWS
+    ]
+    assert bc.parse_filter_line_reachability(_envelope("filterLineReachability", [])) == ()
+
+
+def test_parse_filter_line_reachability_refuses_a_renamed_column() -> None:
+    renamed = copy.deepcopy(EXP10_SHADOWING_ANSWER)
+    columns = renamed["answerElements"][0]["metadata"]["columnMetadata"]
+    for column in columns:
+        if column["name"] == "Blocking_Lines":
+            column["name"] = "Blocking_Line"
+    with pytest.raises(BatfishAnswerError, match="filterLineReachability"):
+        bc.parse_filter_line_reachability(renamed)
+    with pytest.raises(BatfishAnswerError):
+        bc.parse_filter_line_reachability(_envelope("filterLineReachability", [], "FAILURE"))
+
+
+class LinesSession:
+    """A fake session that records the ``filterLineReachability`` call."""
+
+    def __init__(self, answer: object) -> None:
+        self.q = self
+        self.answer_value = answer
+        self.calls: list[tuple[Mapping[str, Any], str]] = []
+
+    def filterLineReachability(self, **kwargs: Any) -> LinesSession:  # noqa: N802 - pybatfish's
+        self.kwargs = kwargs
+        return self
+
+    def answer(self, snapshot: str) -> object:
+        self.calls.append((self.kwargs, snapshot))
+        return self.answer_value
+
+
+def test_backend_asks_filter_line_reachability_with_experiment_10_arguments() -> None:
+    session = LinesSession(EXP10_SHADOWING_ANSWER)
+    raw = bc.PybatfishBackend(session).filter_line_reachability("new", "edge")
+    assert raw == EXP10_SHADOWING_ANSWER
+    assert session.calls == [({"nodes": "edge"}, "new")]
+
+
+class _DownError(Exception):
+    """Stands in for a service failure type."""
+
+
+class _LiveBackend:
+    def __init__(self, error: Exception | None) -> None:
+        self.error = error
+
+    def test_filters(self, *args: object) -> object:
+        if self.error:
+            raise self.error
+        return EXP8_PERMIT_ANSWER
+
+    def filter_line_reachability(self, snapshot: str, node: str) -> object:
+        if self.error:
+            raise self.error
+        return EXP10_SHADOWING_ANSWER
+
+
+def _live(error: Exception | None = None) -> bc.LiveCase:
+    facts = bc.load_evidence_facts(EVIDENCE / "case5")
+    return bc.LiveCase(facts, _LiveBackend(error), (_DownError,))  # type: ignore[arg-type]
+
+
+FLOW = bc.Flow(
+    "edge", "GigabitEthernet0/1", "10.1.10.0", "10.1.200.10", "TCP", 49152, 443, None, None
+)
+
+
+def test_live_case_parses_the_follow_up_answers() -> None:
+    live = _live()
+    assert live.test_filters("new", "edge", "GUEST_IN", FLOW, None) == bc.FilterMatch(
+        "PERMIT", EXP8_PERMIT_LINE, "configs/edge.cfg"
+    )
+    assert len(live.filter_lines("new", "edge")) == len(EXP10_SHADOWING_ROWS)
+
+
+def test_live_case_wraps_service_failures(caplog: pytest.LogCaptureFixture) -> None:
+    live = _live(_DownError("connection reset"))
+    with pytest.raises(BatfishServiceError, match="testFilters"):
+        live.test_filters("new", "edge", "GUEST_IN", FLOW, None)
+    with pytest.raises(BatfishServiceError, match="filterLineReachability"):
+        live.filter_lines("new", "edge")
+    assert "connection reset" in caplog.text
+
+
+def test_live_case_lets_other_errors_through() -> None:
+    with pytest.raises(KeyError):
+        _live(KeyError("bug")).filter_lines("new", "edge")
+
+
+@pytest.mark.usefixtures("fake_pybatfish")
+def test_open_case_keeps_the_network_until_the_block_ends() -> None:
+    session, case = _fake_session("case5")
+    client = bc.BatfishClient(
+        network_prefix="changetwin-unit", session_factory=lambda h, p: session
+    )
+    with client.open_case(case) as live:
+        assert live.facts == bc.load_evidence_facts(EVIDENCE / "case5")
+        assert [kind for kind, _ in session.events] == ["set"]
+    assert [kind for kind, _ in session.events] == ["set", "delete"]
+
+
+@pytest.mark.usefixtures("fake_pybatfish")
+def test_open_case_does_not_rename_the_callers_errors() -> None:
+    session, case = _fake_session("case5")
+    client = bc.BatfishClient(
+        network_prefix="changetwin-unit", session_factory=lambda h, p: session
+    )
+    with pytest.raises(OSError, match="the caller's own"), client.open_case(case):
+        raise OSError("the caller's own")
+    assert [kind for kind, _ in session.events] == ["set", "delete"]
+
+
 @pytest.mark.usefixtures("fake_pybatfish")
 def test_default_session_factory_opens_a_pybatfish_session() -> None:
     assert bc.BatfishClient().session_factory("127.0.0.1", 9996) == (
