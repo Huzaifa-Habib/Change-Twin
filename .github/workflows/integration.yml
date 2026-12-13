@@ -1,0 +1,150 @@
+# ChangeTwin integration tests against a real Batfish service (ADR 0010, "integration job").
+# `nox -s integration` needs Batfish on 127.0.0.1:9996. The service is started with `docker compose`, so the
+# image digest, entrypoint, user, read-only root, tmpfs and healthcheck all come from docker-compose.yml,
+# the same file members use locally (one source of truth).
+# Security notes (CLAUDE.md "Security rules", docs/threat_model.md):
+# - Every action is pinned to a full commit SHA, the same versions as ci.yml.
+# - The workflow token is read-only; no job needs secrets. Triggered by `pull_request`, never
+#   `pull_request_target`, so a fork PR gets no write token and no secrets.
+# - No event text (PR title, branch name) is interpolated into a `run:` step.
+name: Integration
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Mondays 04:30 UTC, after the Scorecard run: catches a Batfish or pybatfish change that no PR touched.
+    - cron: "30 4 * * 1"
+  # Only PRs that change how ChangeTwin talks to Batfish, or what the integration tests run on. Other PRs are
+  # covered offline by the golden regression (nox -s regression), which needs no Batfish.
+  pull_request:
+    paths:
+      - changetwin/batfish_client.py
+      - changetwin/root_cause.py
+      - changetwin/pipeline.py
+      - tools/evidence.py
+      - docker-compose.yml
+      - tests/integration/**
+      - uv.lock
+      - noxfile.py
+      - .github/workflows/integration.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integration-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  UV_VERSION: "0.13.10"
+  NOX_VERSION: "2026.10.20"
+  HYPOTHESIS_PROFILE: ci
+  FORCE_COLOR: "1"
+
+defaults:
+  run:
+    # Explicit `bash` gives `-eo pipefail`, so `nox ... | tee` fails when nox fails.
+    shell: bash
+
+jobs:
+  integration:
+    name: integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Install nox
+        run: uv tool install "nox==${NOX_VERSION}"
+
+      - name: Read the pinned Batfish image from docker-compose.yml (digest required)
+        id: image
+        run: |
+          images="$(bash .github/scripts/compose-images.sh docker-compose.yml)"
+          if [[ "$(printf '%s\n' "${images}" | wc -l)" -ne 1 ]]; then
+            echo "expected exactly one image in docker-compose.yml, got:" >&2
+            printf '%s\n' "${images}" >&2
+            exit 1
+          fi
+          echo "pinned=${images}" >> "${GITHUB_OUTPUT}"
+          echo "pinned image: ${images}"
+
+      - name: Start Batfish with docker compose and wait for the healthcheck
+        run: |
+          docker compose version
+          docker compose pull --quiet batfish
+          docker compose up --detach --wait --wait-timeout 300 batfish
+          docker compose ps batfish
+
+      - name: Fail unless the running container uses the compose digest
+        env:
+          PINNED: ${{ steps.image.outputs.pinned }}
+        run: |
+          container="$(docker compose ps --quiet batfish)"
+          running="$(docker inspect --format '{{.Config.Image}}' "${container}")"
+          repo_digests="$(docker image inspect --format '{{join .RepoDigests "\n"}}' "${running}")"
+          echo "compose pin:      ${PINNED}"
+          echo "container image:  ${running}"
+          echo "repo digests:     ${repo_digests}"
+          if [[ "${running}" != "${PINNED}" ]]; then
+            echo "the container was not started from the compose digest" >&2
+            exit 1
+          fi
+          if ! grep -qxF "${PINNED}" <<< "${repo_digests}"; then
+            echo "the local image does not carry the pinned digest ${PINNED}" >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 10 http://127.0.0.1:9996/v2/version
+          echo
+
+      - name: nox -s integration
+        run: |
+          mkdir -p integration-results
+          nox -s integration -- --junitxml=integration-results/junit.xml \
+            2>&1 | tee integration-results/integration.log
+
+      # A green run must mean the tests ran: fail if none were collected or any was skipped.
+      - name: Check that integration tests ran and none was skipped
+        run: |
+          python -I - integration-results/junit.xml <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET  # our own pytest output, not untrusted input
+
+          root = ET.parse(sys.argv[1]).getroot()
+          suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+          total = sum(int(s.get("tests", 0)) for s in suites)
+          skipped = sum(int(s.get("skipped", 0)) for s in suites)
+          failed = sum(int(s.get("failures", 0)) + int(s.get("errors", 0)) for s in suites)
+          cases = list(root.iter("testcase"))
+          root_cause = [c for c in cases if "root_cause" in (c.get("classname", "") + c.get("name", ""))]
+          print(f"tests={total} skipped={skipped} failed_or_error={failed} root_cause_tests={len(root_cause)}")
+          if total == 0 or skipped or failed:
+              sys.exit("integration tests did not all run and pass")
+          PY
+
+      - name: Batfish logs (on failure)
+        if: failure()
+        run: docker compose logs --no-color --timestamps batfish
+
+      - name: Upload the integration log and JUnit report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: integration-results
+          path: integration-results/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Tear down Batfish
+        if: always()
+        run: docker compose down --volumes --remove-orphans
