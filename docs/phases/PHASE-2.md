@@ -216,7 +216,7 @@ below depends on them; none of them is re-guessed here.
   passes on the demo evidence and fails with the right message on an edited copy; an architecture test of the
   import layers (M1 → M2 → M3; nothing in `changetwin/` imports `api/`, `web/` or `ml/`).
 
-#### 14. [ ] Golden regression for the demo cases
+#### 14. [x] Golden regression for the demo cases (done by huzaifa-m5, review: Huzaifa; #89)
 - **Owner:** Huzaifa (`huzaifa-m5`), run by Hasan · **Branch:** `m5/golden-demo` · **Depends on:** 13
 - **Files:** the golden generator in `changetwin/golden.py` and `noxfile.py` (`update-golden`),
   `tests/golden/demo/`, `docs/golden-changes.md`.

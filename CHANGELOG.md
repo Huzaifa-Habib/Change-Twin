@@ -22,6 +22,8 @@ All notable changes to ChangeTwin are listed here. The format follows
 - Phase 2 task 13 (13 Dec 2026): `changetwin/pipeline.py` and the `changetwin` CLI run one case under one or all three
   workflows and write one `result.json` each; `filterLineReachability` in the Batfish client; the evidence hash
   chain (`result_sha256`, `prev_manifest_sha256`) with `python -m tools.evidence verify <case>` (#87).
+- Phase 2 task 14 (13 Dec 2026): the first golden files, 5 demo cases x 3 workflows in `tests/golden/demo/`, made by
+  `nox -s update-golden` and checked by `nox -s regression` (#89; reason approved by the lead).
 
 ### Changed
 - Batfish image pinned to test build `test-2026.12.08.3965` (`sha256:0d0fa270...`, #83): the old pin

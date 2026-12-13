@@ -1,7 +1,7 @@
 # ChangeTwin progress
 
 **Current phase:** 2 (Core engine), plan approved 5 Dec 2026, in progress
-**Active:** Huzaifa (huzaifa-m5) · Phase 2 · Task 14: golden regression for the demo cases (`m5/golden-demo`; the first `update-golden` reason needs the user's approval). Tasks 1–13 merged (task 10's live ADR 0006 integration checks still to run). Master tracker: `docs/TRACKER.md`.
+**Active:** Coordinator · Phase 2 close: verification evidence (`nox -s verify`, `nox -s integration` incl. task 10's ADR 0006 live checks), CHANGELOG, tag `v0.3-engine` proposal. All 14 tasks merged. Master tracker: `docs/TRACKER.md`.
 **Last updated:** 13 Dec 2026
 
 | Phase | Status | Tag | Evidence |
