@@ -1,0 +1,422 @@
+{
+  "case_id": "T1-INC-LNK-01",
+  "change_type": "ACL",
+  "lint": [],
+  "rollback": {
+    "rules": [
+      {
+        "reason": "C2: link missing (new): core GigabitEthernet0/1 to dc GigabitEthernet0/0",
+        "rule": "R1",
+        "verdict": "UNKNOWN"
+      },
+      {
+        "reason": "rollback (new to old), C1 to C3 passed: the traffic still reaches every destination (ALLOW rule, traffic got through: new yes, old yes)",
+        "rule": "R2",
+        "verdict": "PASS"
+      },
+      {
+        "reason": "C2: link missing (new): core GigabitEthernet0/1 to dc GigabitEthernet0/0",
+        "rule": "R3",
+        "verdict": "UNKNOWN"
+      },
+      {
+        "reason": "C2: link missing (new): core GigabitEthernet0/1 to dc GigabitEthernet0/0",
+        "rule": "R4",
+        "verdict": "UNKNOWN"
+      },
+      {
+        "reason": "rollback (new to old), C1 to C3 passed: the traffic stays denied (DENY rule, traffic got through: new no, old no)",
+        "rule": "R5",
+        "verdict": "PASS"
+      },
+      {
+        "reason": "C2: link missing (new): core GigabitEthernet0/1 to dc GigabitEthernet0/0",
+        "rule": "R6",
+        "verdict": "UNKNOWN"
+      }
+    ],
+    "status": "unknown"
+  },
+  "rules": [
+    {
+      "batfish": {
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "dispositions": [
+          "DENIED_IN",
+          "LOOP"
+        ],
+        "new_ok": false,
+        "old_ok": false,
+        "trace_hops": 3
+      },
+      "checks": {
+        "C1": "pass",
+        "C2": "fail",
+        "C3": "skipped"
+      },
+      "dependency_coverage": {
+        "blocks": {
+          "not_understood": [
+            {
+              "block": "interface GigabitEthernet0/1",
+              "device": "core"
+            }
+          ],
+          "ok": 30,
+          "total": 31
+        },
+        "devices": {
+          "missing": [],
+          "ok": 3,
+          "total": 3
+        },
+        "links": {
+          "missing": [
+            {
+              "a": "core",
+              "a_if": "GigabitEthernet0/1",
+              "b": "dc",
+              "b_if": "GigabitEthernet0/0"
+            }
+          ],
+          "ok": 1,
+          "total": 2
+        },
+        "ratio": 0.9444
+      },
+      "expect": "DENY",
+      "missing_devices": [],
+      "missing_links": [
+        {
+          "a": "core",
+          "a_if": "GigabitEthernet0/1",
+          "b": "dc",
+          "b_if": "GigabitEthernet0/0"
+        }
+      ],
+      "name": "Guest to Payroll",
+      "priority": null,
+      "protected": true,
+      "reason": "C2: link missing (new): core GigabitEthernet0/1 to dc GigabitEthernet0/0",
+      "related_warnings": [],
+      "root_cause": null,
+      "rule": "R1",
+      "rule_priority": 3,
+      "unrelated_warnings": [],
+      "verdict": "UNKNOWN"
+    },
+    {
+      "batfish": {
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "dispositions": [
+          "EXITS_NETWORK"
+        ],
+        "new_ok": true,
+        "old_ok": true,
+        "trace_hops": 1
+      },
+      "checks": {
+        "C1": "pass",
+        "C2": "pass",
+        "C3": "pass"
+      },
+      "dependency_coverage": {
+        "blocks": {
+          "not_understood": [],
+          "ok": 15,
+          "total": 15
+        },
+        "devices": {
+          "missing": [],
+          "ok": 1,
+          "total": 1
+        },
+        "links": {
+          "missing": [],
+          "ok": 0,
+          "total": 0
+        },
+        "ratio": 1.0
+      },
+      "expect": "ALLOW",
+      "missing_devices": [],
+      "missing_links": [],
+      "name": "Guest to Internet",
+      "priority": null,
+      "protected": false,
+      "reason": "C1 to C3 passed: the traffic still reaches every destination (ALLOW rule, traffic got through: old yes, new yes)",
+      "related_warnings": [],
+      "root_cause": null,
+      "rule": "R2",
+      "rule_priority": 1,
+      "unrelated_warnings": [],
+      "verdict": "PASS"
+    },
+    {
+      "batfish": {
+        "diff_flows": 1,
+        "diff_zones": 2,
+        "dispositions": [
+          "DELIVERED_TO_SUBNET",
+          "LOOP"
+        ],
+        "new_ok": false,
+        "old_ok": true,
+        "trace_hops": 4
+      },
+      "checks": {
+        "C1": "pass",
+        "C2": "fail",
+        "C3": "skipped"
+      },
+      "dependency_coverage": {
+        "blocks": {
+          "not_understood": [
+            {
+              "block": "interface GigabitEthernet0/1",
+              "device": "core"
+            }
+          ],
+          "ok": 18,
+          "total": 19
+        },
+        "devices": {
+          "missing": [],
+          "ok": 3,
+          "total": 3
+        },
+        "links": {
+          "missing": [
+            {
+              "a": "core",
+              "a_if": "GigabitEthernet0/1",
+              "b": "dc",
+              "b_if": "GigabitEthernet0/0"
+            }
+          ],
+          "ok": 1,
+          "total": 2
+        },
+        "ratio": 0.9167
+      },
+      "expect": "ALLOW",
+      "missing_devices": [],
+      "missing_links": [
+        {
+          "a": "core",
+          "a_if": "GigabitEthernet0/1",
+          "b": "dc",
+          "b_if": "GigabitEthernet0/0"
+        }
+      ],
+      "name": "Staff to DNS",
+      "priority": null,
+      "protected": true,
+      "reason": "C2: link missing (new): core GigabitEthernet0/1 to dc GigabitEthernet0/0",
+      "related_warnings": [],
+      "root_cause": null,
+      "rule": "R3",
+      "rule_priority": 3,
+      "unrelated_warnings": [],
+      "verdict": "UNKNOWN"
+    },
+    {
+      "batfish": {
+        "diff_flows": 1,
+        "diff_zones": 2,
+        "dispositions": [
+          "DELIVERED_TO_SUBNET",
+          "LOOP"
+        ],
+        "new_ok": false,
+        "old_ok": true,
+        "trace_hops": 4
+      },
+      "checks": {
+        "C1": "pass",
+        "C2": "fail",
+        "C3": "skipped"
+      },
+      "dependency_coverage": {
+        "blocks": {
+          "not_understood": [
+            {
+              "block": "interface GigabitEthernet0/1",
+              "device": "core"
+            }
+          ],
+          "ok": 18,
+          "total": 19
+        },
+        "devices": {
+          "missing": [],
+          "ok": 3,
+          "total": 3
+        },
+        "links": {
+          "missing": [
+            {
+              "a": "core",
+              "a_if": "GigabitEthernet0/1",
+              "b": "dc",
+              "b_if": "GigabitEthernet0/0"
+            }
+          ],
+          "ok": 1,
+          "total": 2
+        },
+        "ratio": 0.9167
+      },
+      "expect": "ALLOW",
+      "missing_devices": [],
+      "missing_links": [
+        {
+          "a": "core",
+          "a_if": "GigabitEthernet0/1",
+          "b": "dc",
+          "b_if": "GigabitEthernet0/0"
+        }
+      ],
+      "name": "Staff to Payroll",
+      "priority": null,
+      "protected": true,
+      "reason": "C2: link missing (new): core GigabitEthernet0/1 to dc GigabitEthernet0/0",
+      "related_warnings": [],
+      "root_cause": null,
+      "rule": "R4",
+      "rule_priority": 2,
+      "unrelated_warnings": [],
+      "verdict": "UNKNOWN"
+    },
+    {
+      "batfish": {
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "dispositions": [
+          "DENIED_IN"
+        ],
+        "new_ok": false,
+        "old_ok": false,
+        "trace_hops": 1
+      },
+      "checks": {
+        "C1": "pass",
+        "C2": "pass",
+        "C3": "pass"
+      },
+      "dependency_coverage": {
+        "blocks": {
+          "not_understood": [],
+          "ok": 31,
+          "total": 31
+        },
+        "devices": {
+          "missing": [],
+          "ok": 3,
+          "total": 3
+        },
+        "links": {
+          "missing": [],
+          "ok": 2,
+          "total": 2
+        },
+        "ratio": 1.0
+      },
+      "expect": "DENY",
+      "missing_devices": [],
+      "missing_links": [],
+      "name": "Printer to Staff",
+      "priority": null,
+      "protected": false,
+      "reason": "C1 to C3 passed: the traffic stays denied (DENY rule, traffic got through: old no, new no)",
+      "related_warnings": [],
+      "root_cause": null,
+      "rule": "R5",
+      "rule_priority": 2,
+      "unrelated_warnings": [],
+      "verdict": "PASS"
+    },
+    {
+      "batfish": {
+        "diff_flows": 1,
+        "diff_zones": 1,
+        "dispositions": [
+          "ACCEPTED",
+          "LOOP"
+        ],
+        "new_ok": false,
+        "old_ok": true,
+        "trace_hops": 4
+      },
+      "checks": {
+        "C1": "pass",
+        "C2": "fail",
+        "C3": "skipped"
+      },
+      "dependency_coverage": {
+        "blocks": {
+          "not_understood": [
+            {
+              "block": "interface GigabitEthernet0/1",
+              "device": "core"
+            }
+          ],
+          "ok": 34,
+          "total": 35
+        },
+        "devices": {
+          "missing": [],
+          "ok": 5,
+          "total": 5
+        },
+        "links": {
+          "missing": [
+            {
+              "a": "core",
+              "a_if": "GigabitEthernet0/1",
+              "b": "dc",
+              "b_if": "GigabitEthernet0/0"
+            }
+          ],
+          "ok": 3,
+          "total": 4
+        },
+        "ratio": 0.9545
+      },
+      "expect": "ALLOW",
+      "missing_devices": [],
+      "missing_links": [
+        {
+          "a": "core",
+          "a_if": "GigabitEthernet0/1",
+          "b": "dc",
+          "b_if": "GigabitEthernet0/0"
+        }
+      ],
+      "name": "Management to routers",
+      "priority": null,
+      "protected": true,
+      "reason": "C2: link missing (new): core GigabitEthernet0/1 to dc GigabitEthernet0/0",
+      "related_warnings": [],
+      "root_cause": null,
+      "rule": "R6",
+      "rule_priority": 3,
+      "unrelated_warnings": [],
+      "verdict": "UNKNOWN"
+    }
+  ],
+  "tool_versions": {
+    "batfish_image": "sha256:0d0fa270b04855894d1581769467e82aefc935927d872c0a807d11b277c459fa",
+    "pybatfish": "2026.09.17.3748"
+  },
+  "unintended_impact": {
+    "flows": [],
+    "flows_found": 0,
+    "groups": [],
+    "status": "error",
+    "status_reason": "the impact query was not asked: this run read saved evidence, which holds no zone-bounded differentialReachability answers"
+  },
+  "workflow": "changetwin"
+}
