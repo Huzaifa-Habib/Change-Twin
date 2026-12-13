@@ -49,4 +49,4 @@ and its tests; the R1 letter of every cell equals the confirmed table above, and
 | case4 | PPPPPP | UUUUUU | UUPPPP |
 | case5 | PPPPPP | UUUUUU | PPPPUP |
 
-- **R2 to R6 confirmed by a member:** _(blank: to be filled in by a team member after reading the results)_
+- **R2 to R6 confirmed by a member:** Huzaifa (team lead), for the team, 13 Dec 2026, relayed to the coordinator in the session after reading the golden verdict table
