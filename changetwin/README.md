@@ -13,9 +13,16 @@ and failure ranking (M4). The engine modules arrive in Phase 2.
   parse YAML only with `yaml.safe_load`, and raise `SchemaError` with a short message. Cross-file checks
   `check_rules_against_inventory`, `check_result_against_rules`, `check_result_against_case`; also
   `is_valid_identifier` and `json_schema`.
-- `golden.py`: the golden regression checker used by `nox -s regression` and `nox -s update-golden`.
-  A golden file has the shape of `schema.ResultBody`. Public functions: `load_golden_dir`,
-  `load_golden_case`, `summary_line`, `format_change_line`, `record_golden_change`, `main`.
+- `golden.py` (M5, Phase 2 task 14): the golden generator and regression check used by
+  `nox -s regression` and `nox -s update-golden`. `generate_golden` runs every case of `GOLDEN_SETS`
+  (the five demo cases) offline from `evidence/` through `pipeline.run_case` under all three workflows;
+  `golden_bytes` drops the volatile fields (`created_at`, `git_commit`) and writes sorted, indented UTF-8
+  JSON with an LF end, so a run twice gives byte-identical files. `compare_golden` lists every missing,
+  differing or extra file; `write_golden` makes the folder match. Set, case and workflow names must
+  match the id pattern (`check_name`) and every path stays inside its base folder. A golden file has
+  the shape of `schema.ResultBody`. Other public functions: `load_golden_dir`, `load_golden_case`,
+  `golden_relpath`, `golden_body`, `summary_line`, `format_change_line`, `record_golden_change`, `main`.
+  Because it runs the pipeline, it sits in the top import layer with `cli`.
 
 **Example**
 ```python
@@ -28,13 +35,15 @@ check_rules_against_inventory(rules, load_inventory(examples / "inventory.json")
 rules.by_id("R1").expect
 # <Expect.DENY: 'DENY'>
 
-from changetwin.golden import load_golden_dir, summary_line
+from changetwin.golden import compare_golden, generate_golden
 
-cases = load_golden_dir(Path("tests/golden"))
-summary_line(cases, Path("tests/golden"))
-# 'regression: 0 golden cases (tests/golden has no case files yet)'
+fresh = generate_golden(Path("cases"), Path("evidence"))  # 15 files, offline
+compare_golden(fresh, Path("tests/golden"))
+# []  (one message per missing, differing or extra file otherwise)
 ```
-Command line: `uv run python -m changetwin.golden check tests/golden`.
+Command line: `uv run python -m changetwin.golden check tests/golden` (what `nox -s regression` runs) and
+`uv run python -m changetwin.golden update tests/golden --reason "<why>"` (what `nox -s update-golden`
+runs; use the nox session).
 
 ## `ios_blocks.py`: config blocks and line mapping (M1, Phase 2 task 1)
 

@@ -90,6 +90,7 @@ Then practise section (e) aloud until you can give it in about a minute.
 | #83 | Hasan (M2) | Batfish image `test-2026.12.08.3965` for the Trivy gate | [`PR-83.md`](PR-83.md) |
 | #85 | Hasan (M3) | Root cause, verified fix and unintended impact (Phase 2 task 10) | [`PR-85.md`](PR-85.md) |
 | #87 | Hasan (M3) | Pipeline, CLI and the evidence hash chain (Phase 2 task 13) | [`PR-87.md`](PR-87.md) |
+| #89 | Huzaifa (M5) | Golden regression for the demo cases (Phase 2 task 14) | [`PR-89.md`](PR-89.md) |
 
 Packs for the other members' merged PRs (#4, #10, #19, #20, #22, #23) are written by their own agents.
 

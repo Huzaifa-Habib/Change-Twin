@@ -1,0 +1,406 @@
+{
+  "case_id": "T1-INC-CMD-01",
+  "change_type": "ACL",
+  "lint": [],
+  "rollback": {
+    "rules": [
+      {
+        "reason": "C3: warning in a dependency block (new): configs/edge.cfg line 37 (ip access-list extended GUEST_IN)",
+        "rule": "R1",
+        "verdict": "UNKNOWN"
+      },
+      {
+        "reason": "C3: warning in a dependency block (new): configs/edge.cfg line 37 (ip access-list extended GUEST_IN)",
+        "rule": "R2",
+        "verdict": "UNKNOWN"
+      },
+      {
+        "reason": "rollback (new to old), C1 to C3 passed: the traffic still reaches every destination (ALLOW rule, traffic got through: new yes, old yes)",
+        "rule": "R3",
+        "verdict": "PASS"
+      },
+      {
+        "reason": "rollback (new to old), C1 to C3 passed: the traffic still reaches every destination (ALLOW rule, traffic got through: new yes, old yes)",
+        "rule": "R4",
+        "verdict": "PASS"
+      },
+      {
+        "reason": "rollback (new to old), C1 to C3 passed: the traffic stays denied (DENY rule, traffic got through: new no, old no)",
+        "rule": "R5",
+        "verdict": "PASS"
+      },
+      {
+        "reason": "rollback (new to old), C1 to C3 passed: the traffic still reaches every destination (ALLOW rule, traffic got through: new yes, old yes)",
+        "rule": "R6",
+        "verdict": "PASS"
+      }
+    ],
+    "status": "unknown"
+  },
+  "rules": [
+    {
+      "batfish": {
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "dispositions": [
+          "DENIED_IN"
+        ],
+        "new_ok": false,
+        "old_ok": false,
+        "trace_hops": 1
+      },
+      "checks": {
+        "C1": "pass",
+        "C2": "pass",
+        "C3": "fail"
+      },
+      "dependency_coverage": {
+        "blocks": {
+          "not_understood": [
+            {
+              "block": "ip access-list extended GUEST_IN",
+              "device": "edge"
+            }
+          ],
+          "ok": 30,
+          "total": 31
+        },
+        "devices": {
+          "missing": [],
+          "ok": 3,
+          "total": 3
+        },
+        "links": {
+          "missing": [],
+          "ok": 2,
+          "total": 2
+        },
+        "ratio": 0.9722
+      },
+      "expect": "DENY",
+      "missing_devices": [],
+      "missing_links": [],
+      "name": "Guest to Payroll",
+      "priority": null,
+      "protected": true,
+      "reason": "C3: warning in a dependency block (new): configs/edge.cfg line 37 (ip access-list extended GUEST_IN)",
+      "related_warnings": [
+        {
+          "block": "ip access-list extended GUEST_IN",
+          "device": "edge",
+          "file": "configs/edge.cfg",
+          "line": 37,
+          "snapshot": "new",
+          "text": "5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG"
+        }
+      ],
+      "root_cause": null,
+      "rule": "R1",
+      "rule_priority": 3,
+      "unrelated_warnings": [],
+      "verdict": "UNKNOWN"
+    },
+    {
+      "batfish": {
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "dispositions": [
+          "EXITS_NETWORK"
+        ],
+        "new_ok": true,
+        "old_ok": true,
+        "trace_hops": 1
+      },
+      "checks": {
+        "C1": "pass",
+        "C2": "pass",
+        "C3": "fail"
+      },
+      "dependency_coverage": {
+        "blocks": {
+          "not_understood": [
+            {
+              "block": "ip access-list extended GUEST_IN",
+              "device": "edge"
+            }
+          ],
+          "ok": 14,
+          "total": 15
+        },
+        "devices": {
+          "missing": [],
+          "ok": 1,
+          "total": 1
+        },
+        "links": {
+          "missing": [],
+          "ok": 0,
+          "total": 0
+        },
+        "ratio": 0.9375
+      },
+      "expect": "ALLOW",
+      "missing_devices": [],
+      "missing_links": [],
+      "name": "Guest to Internet",
+      "priority": null,
+      "protected": false,
+      "reason": "C3: warning in a dependency block (new): configs/edge.cfg line 37 (ip access-list extended GUEST_IN)",
+      "related_warnings": [
+        {
+          "block": "ip access-list extended GUEST_IN",
+          "device": "edge",
+          "file": "configs/edge.cfg",
+          "line": 37,
+          "snapshot": "new",
+          "text": "5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG"
+        }
+      ],
+      "root_cause": null,
+      "rule": "R2",
+      "rule_priority": 1,
+      "unrelated_warnings": [],
+      "verdict": "UNKNOWN"
+    },
+    {
+      "batfish": {
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "dispositions": [
+          "DELIVERED_TO_SUBNET"
+        ],
+        "new_ok": true,
+        "old_ok": true,
+        "trace_hops": 3
+      },
+      "checks": {
+        "C1": "pass",
+        "C2": "pass",
+        "C3": "pass"
+      },
+      "dependency_coverage": {
+        "blocks": {
+          "not_understood": [],
+          "ok": 19,
+          "total": 19
+        },
+        "devices": {
+          "missing": [],
+          "ok": 3,
+          "total": 3
+        },
+        "links": {
+          "missing": [],
+          "ok": 2,
+          "total": 2
+        },
+        "ratio": 1.0
+      },
+      "expect": "ALLOW",
+      "missing_devices": [],
+      "missing_links": [],
+      "name": "Staff to DNS",
+      "priority": null,
+      "protected": true,
+      "reason": "C1 to C3 passed: the traffic still reaches every destination (ALLOW rule, traffic got through: old yes, new yes)",
+      "related_warnings": [],
+      "root_cause": null,
+      "rule": "R3",
+      "rule_priority": 3,
+      "unrelated_warnings": [
+        {
+          "block": "ip access-list extended GUEST_IN",
+          "device": "edge",
+          "file": "configs/edge.cfg",
+          "line": 37,
+          "snapshot": "new",
+          "text": "5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG"
+        }
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "batfish": {
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "dispositions": [
+          "DELIVERED_TO_SUBNET"
+        ],
+        "new_ok": true,
+        "old_ok": true,
+        "trace_hops": 3
+      },
+      "checks": {
+        "C1": "pass",
+        "C2": "pass",
+        "C3": "pass"
+      },
+      "dependency_coverage": {
+        "blocks": {
+          "not_understood": [],
+          "ok": 19,
+          "total": 19
+        },
+        "devices": {
+          "missing": [],
+          "ok": 3,
+          "total": 3
+        },
+        "links": {
+          "missing": [],
+          "ok": 2,
+          "total": 2
+        },
+        "ratio": 1.0
+      },
+      "expect": "ALLOW",
+      "missing_devices": [],
+      "missing_links": [],
+      "name": "Staff to Payroll",
+      "priority": null,
+      "protected": true,
+      "reason": "C1 to C3 passed: the traffic still reaches every destination (ALLOW rule, traffic got through: old yes, new yes)",
+      "related_warnings": [],
+      "root_cause": null,
+      "rule": "R4",
+      "rule_priority": 2,
+      "unrelated_warnings": [
+        {
+          "block": "ip access-list extended GUEST_IN",
+          "device": "edge",
+          "file": "configs/edge.cfg",
+          "line": 37,
+          "snapshot": "new",
+          "text": "5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG"
+        }
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "batfish": {
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "dispositions": [
+          "DENIED_IN"
+        ],
+        "new_ok": false,
+        "old_ok": false,
+        "trace_hops": 1
+      },
+      "checks": {
+        "C1": "pass",
+        "C2": "pass",
+        "C3": "pass"
+      },
+      "dependency_coverage": {
+        "blocks": {
+          "not_understood": [],
+          "ok": 31,
+          "total": 31
+        },
+        "devices": {
+          "missing": [],
+          "ok": 3,
+          "total": 3
+        },
+        "links": {
+          "missing": [],
+          "ok": 2,
+          "total": 2
+        },
+        "ratio": 1.0
+      },
+      "expect": "DENY",
+      "missing_devices": [],
+      "missing_links": [],
+      "name": "Printer to Staff",
+      "priority": null,
+      "protected": false,
+      "reason": "C1 to C3 passed: the traffic stays denied (DENY rule, traffic got through: old no, new no)",
+      "related_warnings": [],
+      "root_cause": null,
+      "rule": "R5",
+      "rule_priority": 2,
+      "unrelated_warnings": [
+        {
+          "block": "ip access-list extended GUEST_IN",
+          "device": "edge",
+          "file": "configs/edge.cfg",
+          "line": 37,
+          "snapshot": "new",
+          "text": "5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG"
+        }
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "batfish": {
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "dispositions": [
+          "ACCEPTED"
+        ],
+        "new_ok": true,
+        "old_ok": true,
+        "trace_hops": 3
+      },
+      "checks": {
+        "C1": "pass",
+        "C2": "pass",
+        "C3": "pass"
+      },
+      "dependency_coverage": {
+        "blocks": {
+          "not_understood": [],
+          "ok": 35,
+          "total": 35
+        },
+        "devices": {
+          "missing": [],
+          "ok": 5,
+          "total": 5
+        },
+        "links": {
+          "missing": [],
+          "ok": 4,
+          "total": 4
+        },
+        "ratio": 1.0
+      },
+      "expect": "ALLOW",
+      "missing_devices": [],
+      "missing_links": [],
+      "name": "Management to routers",
+      "priority": null,
+      "protected": true,
+      "reason": "C1 to C3 passed: the traffic still reaches every destination (ALLOW rule, traffic got through: old yes, new yes)",
+      "related_warnings": [],
+      "root_cause": null,
+      "rule": "R6",
+      "rule_priority": 3,
+      "unrelated_warnings": [
+        {
+          "block": "ip access-list extended GUEST_IN",
+          "device": "edge",
+          "file": "configs/edge.cfg",
+          "line": 37,
+          "snapshot": "new",
+          "text": "5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG"
+        }
+      ],
+      "verdict": "PASS"
+    }
+  ],
+  "tool_versions": {
+    "batfish_image": "sha256:0d0fa270b04855894d1581769467e82aefc935927d872c0a807d11b277c459fa",
+    "pybatfish": "2026.09.17.3748"
+  },
+  "unintended_impact": {
+    "flows": [],
+    "flows_found": 0,
+    "groups": [],
+    "status": "error",
+    "status_reason": "the impact query was not asked: this run read saved evidence, which holds no zone-bounded differentialReachability answers"
+  },
+  "workflow": "changetwin"
+}

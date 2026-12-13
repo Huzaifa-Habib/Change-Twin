@@ -150,10 +150,11 @@ def security(session: nox.Session) -> None:
 
 @nox.session(python=PYTHON)
 def regression(session: nox.Session) -> None:
-    """Check every golden file in ``tests/golden/`` (D6).
+    """Compare every golden file in ``tests/golden/`` with freshly generated results (D6).
 
-    The session fails if any golden file is malformed. With no case files it prints
-    ``regression: 0 golden cases (...)`` and passes. Comparing fresh results arrives in Phase 2.
+    The generator (``changetwin.golden``) runs the golden cases from their saved evidence under all
+    three workflows, offline, and the session fails on a malformed golden file, any byte
+    difference, a missing golden file or a ``*.json`` file the generator does not produce.
 
     Args:
         session: The running nox session.
@@ -244,11 +245,13 @@ def _parse_reason(posargs: list[str]) -> str | None:
 
 @nox.session(name="update-golden", python=PYTHON)
 def update_golden(session: nox.Session) -> None:
-    """Record why the golden files change, then regenerate them (generator arrives in Phase 2).
+    """Regenerate the golden files and record why they changed.
 
-    Usage: ``nox -s update-golden -- --reason "<why>"``. Without a reason the session refuses
-    to run.
-    Golden files change only with the user's approval (CLAUDE.md).
+    Usage: ``nox -s update-golden -- --reason "<why>"``. Without a non-empty reason the session
+    refuses to run. The generator checks the reason again before writing anything, rewrites
+    ``tests/golden/`` from the saved evidence and appends the reason to
+    ``docs/golden-changes.md`` marked "user approval: pending". Golden files change only with the
+    user's approval (CLAUDE.md).
 
     Args:
         session: The running nox session.
@@ -264,13 +267,10 @@ def update_golden(session: nox.Session) -> None:
         "python",
         "-m",
         "changetwin.golden",
-        "record",
+        "update",
+        GOLDEN_DIR,
         "--reason",
         reason,
         "--log",
         GOLDEN_CHANGE_LOG,
-    )
-    session.log(
-        "update-golden: no golden generator exists yet (it arrives with the engine in Phase 2); "
-        "only the reason was recorded and no golden file was changed."
     )

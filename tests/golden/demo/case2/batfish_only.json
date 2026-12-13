@@ -1,0 +1,204 @@
+{
+  "case_id": "T1-INC-LNK-01",
+  "change_type": "ACL",
+  "lint": null,
+  "rollback": null,
+  "rules": [
+    {
+      "batfish": {
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "dispositions": [
+          "DENIED_IN",
+          "LOOP"
+        ],
+        "new_ok": false,
+        "old_ok": false,
+        "trace_hops": 3
+      },
+      "checks": {
+        "C1": "skipped",
+        "C2": "skipped",
+        "C3": "skipped"
+      },
+      "dependency_coverage": null,
+      "expect": "DENY",
+      "missing_devices": [],
+      "missing_links": [],
+      "name": "Guest to Payroll",
+      "priority": null,
+      "protected": true,
+      "reason": "Batfish verdict, no coverage gate: the traffic stays denied (DENY rule, traffic got through: old no, new no)",
+      "related_warnings": [],
+      "root_cause": null,
+      "rule": "R1",
+      "rule_priority": 3,
+      "unrelated_warnings": [],
+      "verdict": "PASS"
+    },
+    {
+      "batfish": {
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "dispositions": [
+          "EXITS_NETWORK"
+        ],
+        "new_ok": true,
+        "old_ok": true,
+        "trace_hops": 1
+      },
+      "checks": {
+        "C1": "skipped",
+        "C2": "skipped",
+        "C3": "skipped"
+      },
+      "dependency_coverage": null,
+      "expect": "ALLOW",
+      "missing_devices": [],
+      "missing_links": [],
+      "name": "Guest to Internet",
+      "priority": null,
+      "protected": false,
+      "reason": "Batfish verdict, no coverage gate: the traffic still reaches every destination (ALLOW rule, traffic got through: old yes, new yes)",
+      "related_warnings": [],
+      "root_cause": null,
+      "rule": "R2",
+      "rule_priority": 1,
+      "unrelated_warnings": [],
+      "verdict": "PASS"
+    },
+    {
+      "batfish": {
+        "diff_flows": 1,
+        "diff_zones": 2,
+        "dispositions": [
+          "DELIVERED_TO_SUBNET",
+          "LOOP"
+        ],
+        "new_ok": false,
+        "old_ok": true,
+        "trace_hops": 4
+      },
+      "checks": {
+        "C1": "skipped",
+        "C2": "skipped",
+        "C3": "skipped"
+      },
+      "dependency_coverage": null,
+      "expect": "ALLOW",
+      "missing_devices": [],
+      "missing_links": [],
+      "name": "Staff to DNS",
+      "priority": null,
+      "protected": true,
+      "reason": "Batfish verdict, no coverage gate: traffic that must be allowed no longer reaches every destination in new (ALLOW rule, traffic got through: old yes, new no)",
+      "related_warnings": [],
+      "root_cause": null,
+      "rule": "R3",
+      "rule_priority": 3,
+      "unrelated_warnings": [],
+      "verdict": "FAIL"
+    },
+    {
+      "batfish": {
+        "diff_flows": 1,
+        "diff_zones": 2,
+        "dispositions": [
+          "DELIVERED_TO_SUBNET",
+          "LOOP"
+        ],
+        "new_ok": false,
+        "old_ok": true,
+        "trace_hops": 4
+      },
+      "checks": {
+        "C1": "skipped",
+        "C2": "skipped",
+        "C3": "skipped"
+      },
+      "dependency_coverage": null,
+      "expect": "ALLOW",
+      "missing_devices": [],
+      "missing_links": [],
+      "name": "Staff to Payroll",
+      "priority": null,
+      "protected": true,
+      "reason": "Batfish verdict, no coverage gate: traffic that must be allowed no longer reaches every destination in new (ALLOW rule, traffic got through: old yes, new no)",
+      "related_warnings": [],
+      "root_cause": null,
+      "rule": "R4",
+      "rule_priority": 2,
+      "unrelated_warnings": [],
+      "verdict": "FAIL"
+    },
+    {
+      "batfish": {
+        "diff_flows": 0,
+        "diff_zones": 0,
+        "dispositions": [
+          "DENIED_IN"
+        ],
+        "new_ok": false,
+        "old_ok": false,
+        "trace_hops": 1
+      },
+      "checks": {
+        "C1": "skipped",
+        "C2": "skipped",
+        "C3": "skipped"
+      },
+      "dependency_coverage": null,
+      "expect": "DENY",
+      "missing_devices": [],
+      "missing_links": [],
+      "name": "Printer to Staff",
+      "priority": null,
+      "protected": false,
+      "reason": "Batfish verdict, no coverage gate: the traffic stays denied (DENY rule, traffic got through: old no, new no)",
+      "related_warnings": [],
+      "root_cause": null,
+      "rule": "R5",
+      "rule_priority": 2,
+      "unrelated_warnings": [],
+      "verdict": "PASS"
+    },
+    {
+      "batfish": {
+        "diff_flows": 1,
+        "diff_zones": 1,
+        "dispositions": [
+          "ACCEPTED",
+          "LOOP"
+        ],
+        "new_ok": false,
+        "old_ok": true,
+        "trace_hops": 4
+      },
+      "checks": {
+        "C1": "skipped",
+        "C2": "skipped",
+        "C3": "skipped"
+      },
+      "dependency_coverage": null,
+      "expect": "ALLOW",
+      "missing_devices": [],
+      "missing_links": [],
+      "name": "Management to routers",
+      "priority": null,
+      "protected": true,
+      "reason": "Batfish verdict, no coverage gate: traffic that must be allowed no longer reaches every destination in new (ALLOW rule, traffic got through: old yes, new no)",
+      "related_warnings": [],
+      "root_cause": null,
+      "rule": "R6",
+      "rule_priority": 3,
+      "unrelated_warnings": [],
+      "verdict": "FAIL"
+    }
+  ],
+  "tool_versions": {
+    "batfish_image": "sha256:0d0fa270b04855894d1581769467e82aefc935927d872c0a807d11b277c459fa",
+    "pybatfish": "2026.09.17.3748"
+  },
+  "unintended_impact": null,
+  "workflow": "batfish_only"
+}
