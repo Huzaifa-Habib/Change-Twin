@@ -1414,6 +1414,7 @@ New fixtures, each T1 plus one declared edit (`tools/experiments/common.py`, che
 | `printer_dns_deny` | ` 15 deny udp 10.1.30.0 0.0.0.255 10.1.201.0 0.0.0.255 eq domain` in `PRINTER_IN` (edge) | no rule (a side effect) |
 | `shadowed_line` | ` 15 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443` below `GUEST_IN` line 10 | no rule (lint) |
 | `shadowing_line` | ` 5 deny ip 10.1.10.0 0.0.0.255 any` above every `GUEST_IN` entry | R2 (lint fixture) |
+| `https_moved_up` (added 13 Dec 2026, issue #92) | `GUEST_IN`'s ` 30 permit tcp 10.1.10.0 0.0.0.255 any eq 443` removed and ` 5 permit tcp 10.1.10.0 0.0.0.255 any eq 443` put above line 10 | R1 (ACL); its fix (remove line 5) breaks R2. Not used by experiments 8 to 10 |
 
 The existing `permit` fixture (the demo permit at the top of `GUEST_IN`) is the R1 ACL FAIL fixture.
 
@@ -1871,4 +1872,37 @@ any learned route (`ospf`, `connected`).
 (`route_null`) fixtures give the right line and a `verified` fix with the live client as the judge; a fix that
 breaks another rule gives `not_verified`; a forced tiny time limit gives `not_verified` and an unchanged verdict.
 The unit tests check the same logic with experiment 8's traces and `testFilters` rows built by hand from the
-printed output above and a fake judge; they are not a substitute for the live run.
+printed output above and a fake judge; they are not a substitute for the live run. These were run on 13 Dec
+2026; see the next section.
+
+## Root cause live checks (ADR 0006 acceptance, issue #92, 13 Dec 2026)
+
+**Where and on what.** GitHub Actions job `integration` of PR #93
+(<https://github.com/Huzaifa-Habib/Change-Twin/actions/runs/49123262608>, `ubuntu-24.04`). The job started the
+compose service and printed `compose pin: batfish/allinone@sha256:0d0fa270b04855894d1581769467e82aefc935927d872c0a807d11b277c459fa`,
+the same value for `container image` and `repo digests`, and `GET /v2/version` returned
+`{"Batfish":"2026.12.08.3965","api_version":"0.0.0"}`. The client was `pybatfish==2026.9.17.3748` (installed by
+`uv sync --locked`). Nothing was run on a local Batfish.
+
+**What ran.** `tests/integration/test_root_cause_live.py`, four tests. Each builds a case folder with T1 as the
+old snapshot and one fixture as the new one, and runs `pipeline.run_case` with
+`BatfishSource(BatfishClient(network_prefix="changetwin-it-rootcause"), <compose digest>)`. The failing flow and
+both traces, the `testFilters` lines and the fix verification therefore all come from this Batfish; the judge
+is the pipeline's own (`_live_judge`: Batfish, the gate and the `changetwin` verdicts on the patched copy).
+
+**Result.** `80 passed, 2654 deselected in 208.92s (0:03:28)`; the job's JUnit check printed
+`tests=80 skipped=0 failed_or_error=0 root_cause_tests=4`. Every assertion below held on the live answers, so
+each is what Batfish and the pipeline returned (the test file holds the exact values):
+
+| Check | Fixture | What the run returned |
+|---|---|---|
+| ACL line and verified fix | `permit` | Verdicts `FPPPPP` in all three workflows. R1 failing flow TCP to `10.1.200.10:443` from the guest subnet, start `@enter(edge[GigabitEthernet0/1])`; old path `edge` (`DENIED_IN`), new path `edge, core, dc` (`DELIVERED_TO_SUBNET`). Responsible line: `acl_line`, `added`, `edge`, `configs/edge.cfg`, block `ip access-list extended GUEST_IN`, new line 37, `5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443`. Fix `remove_line`, status `verified`, "on the patched copy R1 passes with C1 to C3 passed and no rule that passed turns to FAIL". The case folder was byte-identical after the run |
+| Route line and verified fix | `route_null` | Verdicts `PPPFPP`. R4 failing flow TCP to `10.1.200.10:443` from the staff subnet, start `@enter(acc[GigabitEthernet0/1])`; old path `acc, core, dc` (`DELIVERED_TO_SUBNET`), new path `acc, core` (`NULL_ROUTED`). Responsible line: `route`, `changed`, `core`, `configs/core.cfg`, block and text `ip route 10.1.200.0 255.255.255.0 Null0`, old and new line 38. Fix `restore_route` with `ip route 10.1.200.0 255.255.255.0 10.1.255.6`, status `verified` (same note, R4) |
+| A fix that breaks another rule | `https_moved_up` | Verdicts `FPPPPP` (R2 still passes through the moved line). Responsible line: `acl_line`, `added`, edge line 37, `5 permit tcp 10.1.10.0 0.0.0.255 any eq 443`. Fix `remove_line`, status `not_verified`, "the fix breaks R2: PASS on the new snapshot, FAIL on the patched copy" |
+| Forced time limit | `permit`, `FixVerifier` with `time_limit=0.001` | Fix status `not_verified`, "timed out after 0.001 s". The `RuleVerdict`s of all three workflows equal those of the normal `permit` run, and the root cause is the same except the fix status and its reason. The verification thread was then waited for, and no `changetwin-it-rootcause-` network was left |
+
+After every test no network with the test prefix was left. Per-test times (JUnit): 14.3 s (includes the shared
+`permit` run), 14.2 s, 15.0 s and 7.6 s.
+
+**Not measured here.** The tests do not show what the timed-out verification thread did after the time limit
+(the pipeline does not log it); they only show it ended and left no network.

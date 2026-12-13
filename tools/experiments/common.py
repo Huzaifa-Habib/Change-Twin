@@ -288,6 +288,13 @@ SHADOWED_PERMIT = " 15 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443"
 SHADOWING_DENY = " 5 deny ip 10.1.10.0 0.0.0.255 any"
 """A deny placed above every ``GUEST_IN`` entry; it matches every packet the later lines match."""
 
+GUEST_IN_R2_HTTPS = " 30 permit tcp 10.1.10.0 0.0.0.255 any eq 443"
+"""The R2 https permit in ``GUEST_IN`` on edge (T1)."""
+
+HTTPS_ANY_TOP = " 5 permit tcp 10.1.10.0 0.0.0.255 any eq 443"
+"""The R2 https permit moved above the R1 deny: it lets guest https reach payroll (R1 FAIL), and
+after the move R2's https traffic passes only through it, so removing it breaks R2 (ADR 0006)."""
+
 FIXTURES: tuple[FixtureSpec, ...] = (
     FixtureSpec(
         "permit",
@@ -340,6 +347,15 @@ FIXTURES: tuple[FixtureSpec, ...] = (
         "shadowing_line",
         "T1 with a guest deny-any added above every GUEST_IN entry (ADR 0013 item 9).",
         (Edit("edge.cfg", "insert_before", GUEST_IN_FIRST_LINE, (SHADOWING_DENY,)),),
+    ),
+    # ---- Phase 2 issue #92 (ADR 0006 acceptance: a fix that breaks another rule)
+    FixtureSpec(
+        "https_moved_up",
+        "T1 with GUEST_IN's https permit moved above the R1 deny (R1 FAIL; its fix breaks R2).",
+        (
+            Edit("edge.cfg", "insert_before", GUEST_IN_FIRST_LINE, (HTTPS_ANY_TOP,)),
+            Edit("edge.cfg", "replace", GUEST_IN_R2_HTTPS, ()),
+        ),
     ),
 )
 """Fixtures shared by experiments 3 to 10. Experiments 1 and 2 add their own."""
