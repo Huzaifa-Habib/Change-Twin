@@ -73,6 +73,21 @@
           "not_understood": []
         },
         "ratio": 0.625
+      },
+      "fix_hint": {
+        "check": "C1",
+        "summary": "Supply the config of device core as configs/core.cfg in the new snapshot, then run the check again.",
+        "devices": [
+          {
+            "device": "core",
+            "expected_file": "configs/core.cfg",
+            "present_files": []
+          }
+        ],
+        "insufficient_info": false,
+        "links": [],
+        "lines": [],
+        "blocks": []
       }
     },
     {
@@ -133,6 +148,21 @@
           "not_understood": []
         },
         "ratio": 0.6
+      },
+      "fix_hint": {
+        "check": "C1",
+        "summary": "Supply the config of device core as configs/core.cfg in the new snapshot, then run the check again.",
+        "devices": [
+          {
+            "device": "core",
+            "expected_file": "configs/core.cfg",
+            "present_files": []
+          }
+        ],
+        "insufficient_info": false,
+        "links": [],
+        "lines": [],
+        "blocks": []
       }
     },
     {
@@ -199,6 +229,21 @@
           "not_understood": []
         },
         "ratio": 0.625
+      },
+      "fix_hint": {
+        "check": "C1",
+        "summary": "Supply the config of device core as configs/core.cfg in the new snapshot, then run the check again.",
+        "devices": [
+          {
+            "device": "core",
+            "expected_file": "configs/core.cfg",
+            "present_files": []
+          }
+        ],
+        "insufficient_info": false,
+        "links": [],
+        "lines": [],
+        "blocks": []
       }
     },
     {
@@ -265,6 +310,21 @@
           "not_understood": []
         },
         "ratio": 0.625
+      },
+      "fix_hint": {
+        "check": "C1",
+        "summary": "Supply the config of device core as configs/core.cfg in the new snapshot, then run the check again.",
+        "devices": [
+          {
+            "device": "core",
+            "expected_file": "configs/core.cfg",
+            "present_files": []
+          }
+        ],
+        "insufficient_info": false,
+        "links": [],
+        "lines": [],
+        "blocks": []
       }
     },
     {
@@ -331,6 +391,21 @@
           "not_understood": []
         },
         "ratio": 0.625
+      },
+      "fix_hint": {
+        "check": "C1",
+        "summary": "Supply the config of device core as configs/core.cfg in the new snapshot, then run the check again.",
+        "devices": [
+          {
+            "device": "core",
+            "expected_file": "configs/core.cfg",
+            "present_files": []
+          }
+        ],
+        "insufficient_info": false,
+        "links": [],
+        "lines": [],
+        "blocks": []
       }
     },
     {
@@ -409,6 +484,21 @@
           "not_understood": []
         },
         "ratio": 0.6429
+      },
+      "fix_hint": {
+        "check": "C1",
+        "summary": "Supply the config of device core as configs/core.cfg in the new snapshot, then run the check again.",
+        "devices": [
+          {
+            "device": "core",
+            "expected_file": "configs/core.cfg",
+            "present_files": []
+          }
+        ],
+        "insufficient_info": false,
+        "links": [],
+        "lines": [],
+        "blocks": []
       }
     }
   ],
@@ -454,5 +544,20 @@
     "flows": [],
     "groups": []
   },
-  "lint": []
+  "lint": [],
+  "rollout": {
+    "status": "incomplete_input",
+    "status_reason": "A gate check failed for the change (C1: core.cfg missing), so intermediate states cannot be judged.",
+    "devices_changed": [
+      "edge"
+    ],
+    "user_order": null,
+    "exhaustive": false,
+    "safe_order": null,
+    "states_checked": 0,
+    "snapshot_cap": 14,
+    "unsafe_states_found": 0,
+    "unsafe_states": []
+  },
+  "lint_incomplete": []
 }

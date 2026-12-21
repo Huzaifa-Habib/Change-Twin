@@ -12,6 +12,9 @@
  * Phase 2 leave them out, and the baseline workflows set them to `null`. All text in them (config
  * lines, block and ACL names, reasons) is untrusted and is rendered as plain text only.
  *
+ * Phase 3 (ADR 0012 upgrade 3, ADR 0013 item 7, issue #81) added `rules[*].fix_hint`, `rollout` and
+ * `lint_incomplete`, optional in the same way. The server leaves them out when they are null.
+ *
  * `parseResult` adds two cross-field checks the web page relies on (rules R1 to R6 in order, and
  * a priority only on a `changetwin` FAIL). The other cross-field rules are enforced by the Pydantic
  * models on the server; the page does not repeat them.
@@ -71,6 +74,21 @@ export const LINT_CODES = [
   "DENY_WITHOUT_LOG",
 ] as const;
 
+export const GATE_CHECKS = ["C1", "C2", "C3"] as const;
+export const CONFIG_BLOCK_KINDS = ["acl", "routing", "interface", "banner", "other"] as const;
+export const HINT_LINE_STATUSES = ["found", "no_line", "file_not_read", "outside_file"] as const;
+export const BLOCK_PROBLEMS = ["not_defined", "not_found"] as const;
+export const ROLLOUT_STATUSES = [
+  "safe_order_found",
+  "no_safe_order_found",
+  "not_applicable",
+  "not_checked",
+  "capped",
+  "timed_out",
+  "incomplete_input",
+  "error",
+] as const;
+
 export type RuleId = (typeof RULE_IDS)[number];
 export type Verdict = (typeof VERDICTS)[number];
 export type CheckStatus = (typeof CHECK_STATUSES)[number];
@@ -88,6 +106,11 @@ export type ImpactDirection = (typeof IMPACT_DIRECTIONS)[number];
 export type ImpactStatus = (typeof IMPACT_STATUSES)[number];
 export type RollbackStatus = (typeof ROLLBACK_STATUSES)[number];
 export type LintCode = (typeof LINT_CODES)[number];
+export type GateCheck = (typeof GATE_CHECKS)[number];
+export type ConfigBlockKind = (typeof CONFIG_BLOCK_KINDS)[number];
+export type HintLineStatus = (typeof HINT_LINE_STATUSES)[number];
+export type BlockProblem = (typeof BLOCK_PROBLEMS)[number];
+export type RolloutStatus = (typeof ROLLOUT_STATUSES)[number];
 
 /** Outcome of the coverage-gate checks C1 (device), C2 (link) and C3 (warning). */
 export interface Checks {
@@ -212,6 +235,66 @@ export interface DependencyCoverage {
   readonly ratio: number;
 }
 
+/** C1: a dependency device without a usable config file. */
+export interface DeviceHint {
+  readonly device: string;
+  readonly expected_file: string;
+  readonly present_files: readonly string[];
+}
+
+/** One end of a missing link. */
+export interface LinkEndHint {
+  readonly device: string;
+  readonly interface: string;
+  readonly config_file: string | null;
+  readonly interface_configured: boolean | null;
+}
+
+/** C2: a dependency link missing from `layer3Edges`. */
+export interface LinkHint {
+  readonly a: LinkEndHint;
+  readonly b: LinkEndHint;
+}
+
+/** A config block named by a line hint. `name` is untrusted: plain text only. */
+export interface HintBlock {
+  readonly kind: ConfigBlockKind;
+  readonly name: string;
+  readonly name_cut: boolean;
+  readonly start: number;
+  readonly end: number;
+}
+
+/** C3: the line a related warning names. `text` is untrusted: plain text only. */
+export interface LineHint {
+  readonly snapshot: Snapshot;
+  readonly file: string;
+  readonly line: number | null;
+  readonly status: HintLineStatus;
+  readonly text: string | null;
+  readonly text_cut: boolean;
+  readonly block: HintBlock | null;
+  readonly previous: HintBlock | null;
+}
+
+/** C3: a dependency block that is undefined or not found. */
+export interface BlockHint {
+  readonly device: string;
+  readonly block: string;
+  readonly problem: BlockProblem;
+}
+
+/** What input to supply for a `changetwin` UNKNOWN (ADR 0012 upgrade 3). Advice only. */
+export interface FixHint {
+  readonly check: GateCheck;
+  readonly summary: string;
+  readonly devices: readonly DeviceHint[];
+  readonly insufficient_info: boolean;
+  readonly links: readonly LinkHint[];
+  readonly lines: readonly LineHint[];
+  readonly blocks: readonly BlockHint[];
+}
+
 /** The result for one rule. */
 export interface RuleResult {
   readonly rule: RuleId;
@@ -230,6 +313,8 @@ export interface RuleResult {
   readonly priority: Priority | null;
   readonly root_cause?: RootCause | null;
   readonly dependency_coverage?: DependencyCoverage | null;
+  readonly fix_hint?: FixHint | null;
+  readonly root_cause_not_built?: string | null;
 }
 
 /** The rollback verdict for one rule (ADR 0013 item 4). */
@@ -285,6 +370,37 @@ export interface LintFinding {
   readonly batfish_confirmed: boolean | null;
 }
 
+/** An intermediate state that breaks a rule (ADR 0013 item 7). */
+export interface UnsafeState {
+  readonly applied: readonly string[];
+  readonly rule: RuleId;
+  readonly verdict: Verdict;
+  readonly reason: string;
+}
+
+/** The safe rollout order check. Only `safe_order_found` may be shown as safe. */
+export interface Rollout {
+  readonly status: RolloutStatus;
+  readonly status_reason: string | null;
+  readonly devices_changed: readonly string[];
+  readonly user_order: readonly string[] | null;
+  readonly exhaustive: boolean;
+  readonly safe_order: readonly string[] | null;
+  readonly states_checked: number;
+  readonly snapshot_cap: number;
+  readonly unsafe_states_found: number;
+  readonly unsafe_states: readonly UnsafeState[];
+}
+
+/** A line or block the ACL lint could not read (issue #81). `text` is untrusted. */
+export interface LintNotUnderstood {
+  readonly file: string;
+  readonly block: string | null;
+  readonly line: number | null;
+  readonly text: string | null;
+  readonly reason: string;
+}
+
 /** Versions of the analysis tools used for a result. */
 export interface ToolVersions {
   readonly batfish_image: string;
@@ -301,6 +417,8 @@ export interface Result {
   readonly rollback?: Rollback | null;
   readonly unintended_impact?: UnintendedImpact | null;
   readonly lint?: readonly LintFinding[] | null;
+  readonly rollout?: Rollout | null;
+  readonly lint_incomplete?: readonly LintNotUnderstood[] | null;
   readonly git_commit: string;
   readonly created_at: string;
 }
@@ -473,6 +591,92 @@ const lintFindingReader = objectOf<LintFinding>("LintFinding", {
   batfish_confirmed: nullable(boolean),
 });
 
+const HINT_TEXT = String.raw`^[^\x00-\x08\x0a-\x1f\x7f]*$`;
+const hintText = string({ pattern: HINT_TEXT, maxLength: 1000 });
+const deviceList = arrayOf(deviceName, { maxItems: 64 });
+
+const linkEndHintReader = objectOf<LinkEndHint>("LinkEndHint", {
+  device: deviceName,
+  interface: interfaceName,
+  config_file: nullable(configFile),
+  interface_configured: nullable(boolean),
+});
+
+const hintBlockReader = objectOf<HintBlock>("HintBlock", {
+  kind: enumOf("ConfigBlockKind", CONFIG_BLOCK_KINDS),
+  name: hintText,
+  name_cut: boolean,
+  start: lineNumber,
+  end: lineNumber,
+});
+
+const fixHintReader = objectOf<FixHint>("FixHint", {
+  check: enumOf("GateCheck", GATE_CHECKS),
+  summary: reasonText,
+  devices: arrayOf(
+    objectOf<DeviceHint>("DeviceHint", {
+      device: deviceName,
+      expected_file: configFile,
+      present_files: arrayOf(configFile, { maxItems: 2 }),
+    }),
+    { maxItems: 64 },
+  ),
+  insufficient_info: boolean,
+  links: arrayOf(objectOf<LinkHint>("LinkHint", { a: linkEndHintReader, b: linkEndHintReader }), {
+    maxItems: 256,
+  }),
+  lines: arrayOf(
+    objectOf<LineHint>("LineHint", {
+      snapshot: enumOf("Snapshot", SNAPSHOTS),
+      file: configFile,
+      line: nullable(lineNumber),
+      status: enumOf("HintLineStatus", HINT_LINE_STATUSES),
+      text: nullable(hintText),
+      text_cut: boolean,
+      block: nullable(hintBlockReader),
+      previous: nullable(hintBlockReader),
+    }),
+    { maxItems: 1000 },
+  ),
+  blocks: arrayOf(
+    objectOf<BlockHint>("BlockHint", {
+      device: deviceName,
+      block: blockName,
+      problem: enumOf("BlockProblem", BLOCK_PROBLEMS),
+    }),
+    { maxItems: 1000 },
+  ),
+});
+
+const rolloutReader = objectOf<Rollout>("Rollout", {
+  status: enumOf("RolloutStatus", ROLLOUT_STATUSES),
+  status_reason: nullable(reasonText),
+  devices_changed: deviceList,
+  user_order: nullable(deviceList),
+  exhaustive: boolean,
+  safe_order: nullable(deviceList),
+  states_checked: integer(0, COUNT_MAX),
+  snapshot_cap: integer(1, 10_000),
+  unsafe_states_found: integer(0, COUNT_MAX),
+  unsafe_states: arrayOf(
+    objectOf<UnsafeState>("UnsafeState", {
+      applied: arrayOf(deviceName, { minItems: 1, maxItems: 64 }),
+      rule: enumOf("RuleId", RULE_IDS),
+      verdict: enumOf("Verdict", VERDICTS),
+      reason: reasonText,
+    }),
+    { maxItems: 64 },
+  ),
+});
+
+const lintNotUnderstoodReader = objectOf<LintNotUnderstood>("LintNotUnderstood", {
+  file: configFile,
+  block: nullable(blockName),
+  line: nullable(lineNumber),
+  text: nullable(configText),
+  reason: reasonText,
+});
+
 const ruleResultReader = objectOf<RuleResult>("RuleResult", {
   rule: enumOf("RuleId", RULE_IDS),
   name: string({ pattern: ONE_LINE, maxLength: 80 }),
@@ -490,6 +694,8 @@ const ruleResultReader = objectOf<RuleResult>("RuleResult", {
   priority: nullable(enumOf("Priority", PRIORITIES)),
   root_cause: optional(nullable(rootCauseReader)),
   dependency_coverage: optional(nullable(dependencyCoverageReader)),
+  fix_hint: optional(nullable(fixHintReader)),
+  root_cause_not_built: optional(nullable(reasonText)),
 });
 
 const toolVersionsReader = objectOf<ToolVersions>("ToolVersions", {
@@ -507,6 +713,8 @@ export const resultReader: Reader<Result> = objectOf<Result>("Result", {
   rollback: optional(nullable(rollbackReader)),
   unintended_impact: optional(nullable(unintendedImpactReader)),
   lint: optional(nullable(arrayOf(lintFindingReader, { maxItems: 1000 }))),
+  rollout: optional(nullable(rolloutReader)),
+  lint_incomplete: optional(nullable(arrayOf(lintNotUnderstoodReader, { maxItems: 1000 }))),
   git_commit: string({ pattern: "^[0-9a-f]{7,40}$" }),
   created_at: string({ format: "date-time" }),
 });

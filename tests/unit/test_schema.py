@@ -110,6 +110,8 @@ def passing_result() -> Data:
         entry["batfish"]["new_ok"] = ok
         entry["batfish"]["dispositions"] = ["DELIVERED_TO_SUBNET"] if ok else ["DENIED_IN"]
         entry["dependency_coverage"] = coverage
+        entry["fix_hint"] = None  # a fix hint belongs only to an UNKNOWN (Phase 3)
+    data["rollout"] = fail_example()["rollout"]  # no gate failure: not the "incomplete_input" one
     data["rollback"] = {
         "status": "restores_all",
         "rules": [
@@ -502,17 +504,18 @@ def _top(**changes: Any) -> Mutation:
 
 
 def _baseline(workflow: str) -> Mutation:
-    """Turn a changetwin result into a baseline one: no gate checks and no Phase 2 sections."""
+    """Turn a changetwin result into a baseline one: no gate checks, no Phase 2 or 3 sections."""
 
     def apply(data: Data) -> None:
         data["workflow"] = workflow
-        for key in ("rollback", "unintended_impact", "lint"):
+        for key in ("rollback", "unintended_impact", "lint", "rollout", "lint_incomplete"):
             data[key] = None
         for entry in data["rules"]:
             entry["checks"] = {"C1": "skipped", "C2": "skipped", "C3": "skipped"}
             entry["priority"] = None
             entry["root_cause"] = None
             entry["dependency_coverage"] = None
+            entry["fix_hint"] = None
 
     return apply
 

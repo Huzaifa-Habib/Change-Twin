@@ -23,6 +23,11 @@ full dependency coverage, a rollback that restores every rule, two changed flows
 covered by R1, one side effect) and one `lint` finding. The FAIL is not ranked (`priority` is null), because
 ranking arrives in Phase 4.
 
+Since Phase 3, `result.json` also has a C1 `fix_hint` on every rule (supply `configs/core.cfg`), an
+`incomplete_input` rollout and an empty `lint_incomplete` list; `api/mock_results/T1-INC-DEV-01/result.json` is
+another byte copy. `result-fail.json` has a `not_applicable` rollout (one changed device) and one
+`lint_incomplete` entry; its rules carry no `fix_hint`, because a hint belongs only to an UNKNOWN.
+
 The Phase 0 version of `result.json`, without any Phase 2 field, is kept in
 `tests/unit/data/phase-0-result.json` to prove that results written before Phase 2 still load.
 
