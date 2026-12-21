@@ -430,7 +430,7 @@
     }
   ],
   "tool_versions": {
-    "batfish_image": "sha256:0d0fa270b04855894d1581769467e82aefc935927d872c0a807d11b277c459fa",
+    "batfish_image": "sha256:d4e9691bbae02cc5759ba7dbbac77c8153bf8dc958eebb2bde206860ada78f32",
     "pybatfish": "2026.09.17.3748"
   },
   "unintended_impact": {
