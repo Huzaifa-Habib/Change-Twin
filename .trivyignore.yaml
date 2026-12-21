@@ -34,7 +34,18 @@
 #   Also: our compose entrypoint starts only Batfish (never pip or easy_install), and the container is
 #   bound to 127.0.0.1 and runs as uid 1000 with read_only, cap_drop ALL and no-new-privileges.
 #   Review by: when the next official Batfish release is published (re-scan it and drop this entry if it is
-#   clean), or 2027-01-31, whichever is first.
+#   clean), or 2027-01-31, whichever is first.#
+# CVE-2026-97044, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050, CVE-2026-97053 (Go standard library
+#   net/http and mime header handling; fixed in Go 1.26.12 / 1.27.5)
+#   Image:   batfish/allinone@sha256:d4e9691bbae02cc5759ba7dbbac77c8153bf8dc958eebb2bde206860ada78f32
+#            (test-2026.12.20.3993, pinned on 21 Dec 2026). The newest Batfish build on that date; no build
+#            with Go 1.27.5 exists yet.
+#   Applies to: pkg:golang/stdlib@v1.27.3 compiled into usr/bin/pebble (the base image's service manager)
+#            only. The same ids in any other binary, package or Go version are still reported.
+#   Why accepted: our compose entrypoint starts only Batfish; the container is bound to 127.0.0.1, runs as
+#   uid 1000 with read_only, cap_drop ALL and no-new-privileges, and receives no outside traffic.
+#   Approved by the lead (Huzaifa) in the Claude Code session on 21 Dec 2026 (ADR 0010). Review by: the next
+#   Batfish build that ships Go >= 1.27.5 (re-pin and drop these entries), or 2027-01-31, whichever is first.
 vulnerabilities:
   - id: CVE-2025-47273
     purls:
@@ -46,3 +57,43 @@ vulnerabilities:
       pkg_resources from it), the installed setuptools is 84.2.1 (fixed in 78.1.1), and no package_index.py
       exists in the image. Review when the next official Batfish release is published or on 2027-01-31,
       whichever is first.
+  - id: CVE-2026-97044
+    purls:
+      - "pkg:golang/stdlib@v1.27.3"
+    paths:
+      - "usr/bin/pebble"
+    expired_at: 2027-01-31
+    statement: >-
+      Added: 2026-12-21. Reviewer: Huzaifa (lead), approved 2026-12-21 in the Claude Code session. Go stdlib v1.27.3 compiled into the base image's pebble binary; Batfish is bound to 127.0.0.1 and receives no outside traffic; no Batfish build with Go 1.27.5 exists yet. Review when such a build is published or on 2027-01-31, whichever is first.
+  - id: CVE-2026-97048
+    purls:
+      - "pkg:golang/stdlib@v1.27.3"
+    paths:
+      - "usr/bin/pebble"
+    expired_at: 2027-01-31
+    statement: >-
+      Added: 2026-12-21. Reviewer: Huzaifa (lead), approved 2026-12-21 in the Claude Code session. Go stdlib v1.27.3 compiled into the base image's pebble binary; Batfish is bound to 127.0.0.1 and receives no outside traffic; no Batfish build with Go 1.27.5 exists yet. Review when such a build is published or on 2027-01-31, whichever is first.
+  - id: CVE-2026-97049
+    purls:
+      - "pkg:golang/stdlib@v1.27.3"
+    paths:
+      - "usr/bin/pebble"
+    expired_at: 2027-01-31
+    statement: >-
+      Added: 2026-12-21. Reviewer: Huzaifa (lead), approved 2026-12-21 in the Claude Code session. Go stdlib v1.27.3 compiled into the base image's pebble binary; Batfish is bound to 127.0.0.1 and receives no outside traffic; no Batfish build with Go 1.27.5 exists yet. Review when such a build is published or on 2027-01-31, whichever is first.
+  - id: CVE-2026-97050
+    purls:
+      - "pkg:golang/stdlib@v1.27.3"
+    paths:
+      - "usr/bin/pebble"
+    expired_at: 2027-01-31
+    statement: >-
+      Added: 2026-12-21. Reviewer: Huzaifa (lead), approved 2026-12-21 in the Claude Code session. Go stdlib v1.27.3 compiled into the base image's pebble binary; Batfish is bound to 127.0.0.1 and receives no outside traffic; no Batfish build with Go 1.27.5 exists yet. Review when such a build is published or on 2027-01-31, whichever is first.
+  - id: CVE-2026-97053
+    purls:
+      - "pkg:golang/stdlib@v1.27.3"
+    paths:
+      - "usr/bin/pebble"
+    expired_at: 2027-01-31
+    statement: >-
+      Added: 2026-12-21. Reviewer: Huzaifa (lead), approved 2026-12-21 in the Claude Code session. Go stdlib v1.27.3 compiled into the base image's pebble binary; Batfish is bound to 127.0.0.1 and receives no outside traffic; no Batfish build with Go 1.27.5 exists yet. Review when such a build is published or on 2027-01-31, whichever is first.
