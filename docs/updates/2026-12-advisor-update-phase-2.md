@@ -117,7 +117,10 @@ recorded with a version tag.
 
 ## 7. Open points
 
-- **Three small follow-up issues** are open, none blocking: #94 (Hasan), #80 (Hasan), #81 (Huzaifa).
+- **Three small follow-up issues** are open, none blocking:
+  - #94 (Hasan): how the pipeline handles a root cause it cannot build;
+  - #81 (Huzaifa): show the ACL blocks the lint could not read;
+  - #58: keep the demo case ids reserved in Phase 4.
 - **Members' learning notes** for Phase 2 still need to be written by each member before the viva.
 - **The laptop has little free memory,** so the heavy checks run online in GitHub Actions instead.
   The results are the same, and they are recorded.
