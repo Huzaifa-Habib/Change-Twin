@@ -67,7 +67,7 @@ CASES = ROOT / "cases"
 EVIDENCE = ROOT / "evidence" / "demo"
 T1 = ROOT / "networks" / "T1"
 FIXTURES = ROOT / "tests" / "integration" / "fixtures" / "experiments"
-IMAGE = "sha256:0d0fa270b04855894d1581769467e82aefc935927d872c0a807d11b277c459fa"
+IMAGE = "sha256:d4e9691bbae02cc5759ba7dbbac77c8153bf8dc958eebb2bde206860ada78f32"
 STAMP = pl.RunStamp("0000000", dt.datetime(2026, 12, 10, 12, 0, tzinfo=dt.UTC))
 CASE_NAMES = ("case1", "case2", "case3", "case4", "case5")
 

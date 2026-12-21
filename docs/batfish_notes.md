@@ -1987,3 +1987,35 @@ needs a machine with enough memory and is left to the coordinator.
     new image match the saved answers apart from the volatile fields.
 
   Every other integration test passed on the new image, including the four root-cause live checks.
+
+**Demo evidence regenerated in GitHub Actions (21 Dec 2026).** New workflow `.github/workflows/evidence-regen.yml`
+(read-only token, no secrets, the action SHAs of `integration.yml`, never pushes). Run 50827693486 on PR #104
+(commit `35fa768`): it started Batfish from `docker-compose.yml`, checked that the container runs the compose digest,
+copied the committed `evidence/demo` into a fresh folder `$RUNNER_TEMP/evidence-regen/evidence`, ran
+`uv run --locked --group integration python -m tools.evidence --group demo --evidence-dir <that folder>` (each case:
+`wrote 44 files ... (masked values: 0)`), then `python -m tools.evidence verify` (all five `verified`), and uploaded
+the folder as artifact `evidence-regen`. `GET /v2/version` in the job: `{"Batfish":"2026.12.20.3993","api_version":"0.0.0"}`.
+The committed evidence was copied in first so that the evidence script extends each case's hash chain; it did not
+exist before this run because the PR #83 evidence was written before the chain (ADR 0013).
+
+The artifact was fetched with `gh run download 50827693486 -n evidence-regen` and copied into `evidence/demo/`
+unchanged (`diff -rq` against the download: no difference). Nothing was edited. `git diff` of the result:
+
+- 200 answer files: exactly 1 line out and 1 in each, the random `instanceName`. No row, column or value changed.
+- 5 `manifest.json`: `versions.batfish` `2026.12.08.3965` to `2026.12.20.3993`, `versions.image` to
+  `sha256:d4e9691b…`, `run.started_at`, `run.duration_s`, the output SHA-256 values (from the new
+  `instanceName`), and the new chain fields `result_sha256: null` and `prev_manifest_sha256`.
+- 5 new files `chain/<sha256>.json`; for case1 `cmp` shows the link equals the manifest committed before.
+- `summary.json`, `summary.txt` and `change.diff` did not change.
+
+`uv run python -m tools.evidence verify caseN` on the laptop for case1 to case5: each `demo/caseN: verified (head …)`,
+exit code 0 (heads `130832a7…`, `37091860…`, `3c73073d…`, `ad2c3ff3…`, `47db2ed7…`). The expected versions in
+`tests/unit/test_pipeline.py` (`IMAGE`) and `tests/unit/test_batfish_client.py` now name the regenerated values.
+
+Still open, from these runs: `changetwin.golden check` fails on 15 files, each differing only in
+`tool_versions.batfish_image` (`0d0fa270…` to `d4e9691b…`); it needs `nox -s update-golden` with the user's
+approval. `tests/unit/test_evidence.py::test_saved_demo_outputs_match_their_manifest_hashes` fails for all five
+cases because it expects every file except `manifest.json` to be an output, and the new `chain/` link is not one.
+The test was not changed; whether to scope it to outputs (the chain is checked by `verify`) or to regenerate
+without extending the chain is for the owner and the coordinator to decide. The five pebble Go `stdlib` findings
+still fail `image-scan`: no ignore entry was added in this branch.
