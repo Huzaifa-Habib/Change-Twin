@@ -13,9 +13,9 @@
 # - No secret is needed or copied. .dockerignore keeps .env, .git and local caches out of the context.
 
 # ---------------------------------------------------------------- build stage
-FROM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
-FROM python:3.12.16-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS build
+FROM python:3.15.2-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS build
 
 COPY --from=uv /uv /usr/local/bin/uv
 
@@ -40,7 +40,7 @@ COPY api/ api/
 RUN python -m compileall -q changetwin api
 
 # ---------------------------------------------------------------- final stage
-FROM python:3.12.16-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS final
+FROM python:3.15.2-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS final
 
 # pip of the base image is not needed at run time (the virtual environment has no pip either);
 # removing it also removes its findings from the image scan.
