@@ -98,6 +98,9 @@ Then practise section (e) aloud until you can give it in about a minute.
 | #106 | Jahanzaib (M4) | Evaluation dry run (Phase 3 task 4) | [`PR-106.md`](PR-106.md) |
 | #108 | Hasan (M3) | RootCauseError handling and abandoned fix-verify log (Phase 3 task 0a, #94) | [`PR-108.md`](PR-108.md) |
 | #109 | Owais (M1) | 20 pilot case folders with drafted expected verdicts (Phase 3 task 2) | [`PR-109.md`](PR-109.md) |
+| #112 | Hasan (M3) | Desk review of the 20 pilot drafts (Phase 3 task 2) | [`PR-112.md`](PR-112.md) |
+| #116 | Huzaifa (M5) | Containers, compose stack and clean-machine CI job (Phase 3 task 5) | [`PR-116.md`](PR-116.md) |
+| #117 | Owais (M1) | Pilot route cases kept inside the lab (#114, #115) | [`PR-117.md`](PR-117.md) |
 
 Packs for the other members' merged PRs (#4, #10, #19, #20, #22, #23) are written by their own agents.
 

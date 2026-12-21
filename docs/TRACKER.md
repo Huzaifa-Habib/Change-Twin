@@ -13,7 +13,7 @@ decision or new item.
   rows and supervisor records are done by people.
 - Dates are real dates. "Days left" is counted from the "Last updated" date.
 
-**Last updated:** 22 Dec 2026 · **Current phase:** 3 (Product & pilot), plan approved 21 Dec 2026, in progress (2 / 13 tasks + 0a merged; task 2 first half #109) · **Next tag:** `v0.5-pilot`
+**Last updated:** 22 Dec 2026 · **Current phase:** 3 (Product & pilot), plan approved 21 Dec 2026, in progress (5 / 13 tasks + 0a, 0c merged; task 3 waiting for the four-member review) · **Next tag:** `v0.5-pilot`
 
 ## 1. Countdown
 
@@ -33,7 +33,7 @@ decision or new item.
 | 0 Setup & foundations | to 7 Dec 2026 | `v0.0-foundation` | ✅ closed 1 Dec 2026 (#31) | 9 / 9 |
 | 1 Lab networks & proof | to 31 Jan 2027 | `v0.1-labs` | ✅ closed 5 Dec 2026 | 9 / 9 |
 | 2 Core engine M1–M3 | 1 Feb – 10 Mar 2027 | `v0.3-engine` | ✅ closed 13 Dec 2026 (#95), tag confirmed 21 Dec 2026 | 14 / 14 |
-| 3 Product & pilot | 1 – 31 Mar 2027 | `v0.5-pilot` | 🔄 in progress (plan approved 21 Dec 2026, #103) | 2 / 13 |
+| 3 Product & pilot | 1 – 31 Mar 2027 | `v0.5-pilot` | 🔄 in progress (plan approved 21 Dec 2026, #103) | 5 / 13 |
 | 4 150 cases & ML | 15 Mar – 30 Apr 2027 | `v0.9-dataset` | ⏳ not started | 0 |
 | 5 Evaluation & hardening | 1 May – 15 Jun 2027 | `v1.0` | ⏳ not started | 0 |
 | 6 Report & defence | 15 – 30 Jun 2027 | `v1.0.x` | ⏳ not started | 0 |
