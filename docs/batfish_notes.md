@@ -2016,6 +2016,9 @@ Still open, from these runs: `changetwin.golden check` fails on 15 files, each d
 `tool_versions.batfish_image` (`0d0fa270…` to `d4e9691b…`); it needs `nox -s update-golden` with the user's
 approval. `tests/unit/test_evidence.py::test_saved_demo_outputs_match_their_manifest_hashes` fails for all five
 cases because it expects every file except `manifest.json` to be an output, and the new `chain/` link is not one.
-The test was not changed; whether to scope it to outputs (the chain is checked by `verify`) or to regenerate
-without extending the chain is for the owner and the coordinator to decide. The five pebble Go `stdlib` findings
+Decision relayed by the coordinator on 21 Dec 2026 ("check chain files apart"): the test now still requires every
+non-`chain/` file to be a listed output with a matching SHA-256 (and still 43 outputs), and in addition checks that
+each `chain/<name>.json` is named by the chain hash of its content (`manifest_sha256`) and that the head's
+`prev_manifest_sha256` names an existing link (or, with no previous head, that there are no links). With the
+regenerated evidence it passes for all five cases. The five pebble Go `stdlib` findings
 still fail `image-scan`: no ignore entry was added in this branch.
