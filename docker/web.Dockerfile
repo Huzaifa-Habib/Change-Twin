@@ -29,8 +29,17 @@ RUN npm run build
 # ---------------------------------------------------------------- final stage
 FROM nginx:1.31.11-alpine3.24@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8 AS final
 
-# The next two steps change root-owned files, so they run as root (the base image's default user).
+# The next steps change root-owned files, so they run as root (the base image's default user).
 USER 0:0
+
+# Security fix with a version floor. The newest official nginx alpine build (14 Dec 2026, alpine 3.24.4)
+# still ships busybox, busybox-binsh and ssl_client 1.37.0-r31, which fail the Trivy gate on 9 fixable
+# HIGH findings (CVE-2026-124747, fixed in -r35; CVE-2026-140044, -r32; CVE-2026-38754, -r33; compose CI
+# run 50886122308, 22 Dec 2026). No newer nginx alpine digest existed on 22 Dec 2026, and Alpine v3.24/main
+# has 1.37.0-r35 (pkgs.alpinelinux.org). Only these three packages are upgraded, and the `>=` floor makes
+# the build fail if the repository cannot supply a fixed version. Remove this step once the base image
+# ships -r35 or later (tests/unit/test_containers.py checks the floor while it is here).
+RUN apk add --no-cache --upgrade 'busybox>=1.37.0-r35' 'busybox-binsh>=1.37.0-r35' 'ssl_client>=1.37.0-r35'
 
 # Replace the whole nginx configuration (not only a conf.d file), so no default server, default page or
 # setting from the base image is left behind. The base image's entrypoint scripts (which rewrite files

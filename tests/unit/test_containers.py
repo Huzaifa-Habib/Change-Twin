@@ -339,6 +339,23 @@ def test_web_image_installs_from_the_lock_without_scripts() -> None:
     assert "COPY docker/nginx.conf /etc/nginx/nginx.conf" in final
 
 
+BUSYBOX_FLOOR = "1.37.0-r35"
+BUSYBOX_PACKAGES = ("busybox", "busybox-binsh", "ssl_client")
+
+
+def test_web_image_upgrades_only_the_busybox_packages_with_a_version_floor() -> None:
+    # CVE-2026-124747, -140044 and -38754 (compose CI run 50886122308), all fixed by 1.37.0-r35.
+    final = _last_stage(_dockerfile(_services()["web"]))
+    apk = [ins for ins in final if ins.startswith("RUN apk")]
+    assert apk == [
+        "RUN apk add --no-cache --upgrade "
+        + " ".join(f"'{name}>={BUSYBOX_FLOOR}'" for name in BUSYBOX_PACKAGES)
+    ]
+    # The upgrade runs as root before the final non-root USER.
+    users = [i for i, ins in enumerate(final) if ins.startswith("USER ")]
+    assert final.index(apk[0]) < users[-1]
+
+
 def test_dockerignore_is_an_allow_list() -> None:
     lines = [
         line.strip()
