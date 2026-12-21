@@ -1964,3 +1964,26 @@ So the evidence has to be regenerated on the new image by `python -m tools.evide
 (as in PR #83), followed by `nox -s update-golden` with the user's approval (the golden `batfish_image` would
 change) and the expected versions in `tests/unit/test_pipeline.py` and `tests/unit/test_batfish_client.py`. That
 needs a machine with enough memory and is left to the coordinator.
+
+**CI results on PR #104 (21 Dec 2026).** Both read with `gh api repos/.../actions/jobs/<id>/logs`.
+
+- `image-scan` (run 50824099169, job 156853967662), Trivy 0.76.2 with the unchanged flags on
+  `batfish/allinone@sha256:d4e9691b…`: **exit code 1**. The ubuntu target is now `0` (CVE-2026-150246 in
+  `login.defs`/`passwd` is gone), but `usr/bin/pebble (gobinary)` still gives `Total: 5 (HIGH: 5, CRITICAL: 0)`:
+  `stdlib` `v1.27.3`, `CVE-2026-97044`, `CVE-2026-97048`, `CVE-2026-97049`, `CVE-2026-97050`, `CVE-2026-97053`
+  (fixed `1.27.5`). So this build does **not** pass the gate on its own. On 21 Dec 2026 it was still the newest
+  Batfish tag on Docker Hub. No ignore entry was added; that is a lead decision under ADR 0010.
+- `Integration` (run 50824099184, job 156853966913): the job printed `compose pin:` and `container image:` both
+  `batfish/allinone@sha256:d4e9691bbae02cc5759ba7dbbac77c8153bf8dc958eebb2bde206860ada78f32`, and `GET /v2/version`
+  returned `{"Batfish":"2026.12.20.3993","api_version":"0.0.0"}`. Result: **`6 failed, 74 passed, 2654 deselected
+  in 197.12s`**, `nox > Session integration failed.` The six failures are exactly the evidence-version checks
+  described above:
+  - `test_batfish_client.py::test_demo_case_facts_equal_saved_evidence[case1..case5]`, each at line 110,
+    `assert '2026.12.20.3993' == '2026.12.08.3965'`. The three assertions before it (`live.old == saved.old`,
+    `live.new == saved.new`, `live.differential == saved.differential`) held, so the parsed Batfish facts of all
+    five demo cases on the new image equal the saved ones;
+  - `test_evidence.py::test_case1_evidence_regenerates_identically` at line 40 (the `versions` block: Batfish
+    version and image). The line before it, `compare_evidence(SAVED, out) == []`, held, so the case1 answers on the
+    new image match the saved answers apart from the volatile fields.
+
+  Every other integration test passed on the new image, including the four root-cause live checks.
