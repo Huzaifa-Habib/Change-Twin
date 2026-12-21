@@ -36,7 +36,7 @@ Turn the engine into a product a user can run, and prove it on 20 new cases. By 
 ## Tasks, in order
 
 ### Round 0: carried over from Phase 2 (small, run first)
-#### 0a. Root-cause error handling (issue #94), owner Hasan (`hasan-m2-m3`)
+#### 0a. [x] Root-cause error handling (issue #94), owner Hasan (`hasan-m2-m3`) (done by hasan-m2-m3, review: Hasan; #108; follow-up #107 in task 3)
 - Decide and test what `pipeline._root_cause` does when `build_root_cause` raises `RootCauseError`: the
   verdict stays, `root_cause` records "not built" with the reason, and the run does not fail. Log the abandoned
   fix-verify thread after a timeout.
@@ -57,7 +57,7 @@ Turn the engine into a product a user can run, and prove it on 20 new cases. By 
 - 20 case folders in `cases/pilot/` (mix in decision D1), each with old/new snapshots, `case.yaml` and a drafted
   `expected` per rule, marked `expected_confirmed_by: null`. Owais builds the configs; Hasan drafts the expected
   verdicts from the spec, before any case is run.
-- `cases/pilot/LOG.md` started.
+- `cases/pilot/LOG.md` started. *(Owais's part done by owais-m1, review: Owais; #109 — interim ids `Tn-<code>-9k` until task 3 widens the id pattern; Hasan's review of the drafts in progress.)*
 - 🔔 **Human gate:** a member reads each draft and sets their name in `expected_confirmed_by` before task 12
   runs the cases. No case runs before that.
 #### 3. Result format changes for Phase 3, owner Huzaifa (`huzaifa-m5`)

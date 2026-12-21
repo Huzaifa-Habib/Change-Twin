@@ -13,7 +13,7 @@ decision or new item.
   rows and supervisor records are done by people.
 - Dates are real dates. "Days left" is counted from the "Last updated" date.
 
-**Last updated:** 21 Dec 2026 · **Current phase:** 3 (Product & pilot), plan approved 21 Dec 2026, in progress (2 / 13 tasks merged) · **Next tag:** `v0.5-pilot`
+**Last updated:** 22 Dec 2026 · **Current phase:** 3 (Product & pilot), plan approved 21 Dec 2026, in progress (2 / 13 tasks + 0a merged; task 2 first half #109) · **Next tag:** `v0.5-pilot`
 
 ## 1. Countdown
 
