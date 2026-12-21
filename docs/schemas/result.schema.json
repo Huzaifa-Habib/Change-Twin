@@ -84,6 +84,42 @@
       "title": "BlockCoverage",
       "type": "object"
     },
+    "BlockHint": {
+      "additionalProperties": false,
+      "description": "C3: a dependency block that failed without a warning on one of its lines.\n\nAttributes:\n    device: The device.\n    block: The block name as the gate stores it (untrusted, plain text only).\n    problem: ``not_defined`` (an applied ACL is not defined) or ``not_found``.",
+      "properties": {
+        "block": {
+          "maxLength": 300,
+          "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f]+$",
+          "title": "Block",
+          "type": "string"
+        },
+        "device": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+          "title": "Device",
+          "type": "string"
+        },
+        "problem": {
+          "$ref": "#/$defs/BlockProblem"
+        }
+      },
+      "required": [
+        "device",
+        "block",
+        "problem"
+      ],
+      "title": "BlockHint",
+      "type": "object"
+    },
+    "BlockProblem": {
+      "description": "Why a dependency block failed C3 without a warning on one of its lines.",
+      "enum": [
+        "not_defined",
+        "not_found"
+      ],
+      "title": "BlockProblem",
+      "type": "string"
+    },
     "BlockRef": {
       "additionalProperties": false,
       "description": "One config block of one device.\n\nAttributes:\n    device: The device.\n    block: The block's first line, as M1's block parser names it.",
@@ -148,6 +184,18 @@
       ],
       "title": "Checks",
       "type": "object"
+    },
+    "ConfigBlockKind": {
+      "description": "What a config block configures; the values of M1's ``ios_blocks.BlockKind``.",
+      "enum": [
+        "acl",
+        "routing",
+        "interface",
+        "banner",
+        "other"
+      ],
+      "title": "ConfigBlockKind",
+      "type": "string"
     },
     "ConfigWarning": {
       "additionalProperties": false,
@@ -280,6 +328,38 @@
       "title": "DeviceCoverage",
       "type": "object"
     },
+    "DeviceHint": {
+      "additionalProperties": false,
+      "description": "C1: a dependency device without a usable config file (from M1 ``DeviceFileFact``).\n\nAttributes:\n    device: The device name from the inventory.\n    expected_file: The file the engineer should supply, always ``configs/<device>.cfg``.\n    present_files: The files of this device that are present, sorted. Empty means the file is\n        missing; one or more means a file is there but Batfish could not use it.",
+      "properties": {
+        "device": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+          "title": "Device",
+          "type": "string"
+        },
+        "expected_file": {
+          "pattern": "^configs/[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\.(cfg|txt)$",
+          "title": "Expected File",
+          "type": "string"
+        },
+        "present_files": {
+          "items": {
+            "pattern": "^configs/[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\.(cfg|txt)$",
+            "type": "string"
+          },
+          "maxItems": 2,
+          "title": "Present Files",
+          "type": "array"
+        }
+      },
+      "required": [
+        "device",
+        "expected_file",
+        "present_files"
+      ],
+      "title": "DeviceHint",
+      "type": "object"
+    },
     "Disposition": {
       "description": "Batfish flow dispositions (pybatfish \"Disposition Specifier\": Success and Failure groups).",
       "enum": [
@@ -316,6 +396,68 @@
       ],
       "title": "FixAction",
       "type": "string"
+    },
+    "FixHint": {
+      "additionalProperties": false,
+      "description": "What input to supply so a ``changetwin`` UNKNOWN can be answered (ADR 0012 upgrade 3).\n\nAdvice in words only: a hint never holds a config edit, is never run through Batfish and never\nchanges the verdict. It answers the first gate check that failed (the later ones are skipped),\nand only the fields of that check are filled. All text is untrusted and shown as plain text.\n\nAttributes:\n    check: The failed gate check the hint answers.\n    summary: One short sentence for the engineer, from a fixed template.\n    devices: C1, devices without a usable file, sorted by device.\n    insufficient_info: C1, whether a traced flow ended in ``INSUFFICIENT_INFO``.\n    links: C2, missing links, sorted by link.\n    lines: C3, lines that related warnings name, sorted.\n    blocks: C3, dependency blocks that are undefined or not found, sorted.",
+      "properties": {
+        "blocks": {
+          "items": {
+            "$ref": "#/$defs/BlockHint"
+          },
+          "maxItems": 1000,
+          "title": "Blocks",
+          "type": "array"
+        },
+        "check": {
+          "$ref": "#/$defs/GateCheck"
+        },
+        "devices": {
+          "items": {
+            "$ref": "#/$defs/DeviceHint"
+          },
+          "maxItems": 64,
+          "title": "Devices",
+          "type": "array"
+        },
+        "insufficient_info": {
+          "title": "Insufficient Info",
+          "type": "boolean"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/LineHint"
+          },
+          "maxItems": 1000,
+          "title": "Lines",
+          "type": "array"
+        },
+        "links": {
+          "items": {
+            "$ref": "#/$defs/LinkHint"
+          },
+          "maxItems": 256,
+          "title": "Links",
+          "type": "array"
+        },
+        "summary": {
+          "maxLength": 500,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "check",
+        "summary",
+        "devices",
+        "insufficient_info",
+        "links",
+        "lines",
+        "blocks"
+      ],
+      "title": "FixHint",
+      "type": "object"
     },
     "FixStatus": {
       "description": "Whether Batfish confirmed a fix on a patched copy (ADR 0006).",
@@ -437,6 +579,67 @@
       ],
       "title": "Flow",
       "type": "object"
+    },
+    "GateCheck": {
+      "description": "The coverage-gate check a fix hint answers: ``C1`` device, ``C2`` link, ``C3`` warning.",
+      "enum": [
+        "C1",
+        "C2",
+        "C3"
+      ],
+      "title": "GateCheck",
+      "type": "string"
+    },
+    "HintBlock": {
+      "additionalProperties": false,
+      "description": "A config block named by a line hint (from M1 ``BlockFact``).\n\nAttributes:\n    kind: What the block configures.\n    name: The block header, cut to :data:`MAX_HINT_TEXT_CHARS` (untrusted, plain text only).\n    name_cut: Whether the name was cut.\n    start: The 1-based line of the header.\n    end: The 1-based last line, inclusive.",
+      "properties": {
+        "end": {
+          "maximum": 10000000,
+          "minimum": 1,
+          "title": "End",
+          "type": "integer"
+        },
+        "kind": {
+          "$ref": "#/$defs/ConfigBlockKind"
+        },
+        "name": {
+          "maxLength": 1000,
+          "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "name_cut": {
+          "title": "Name Cut",
+          "type": "boolean"
+        },
+        "start": {
+          "maximum": 10000000,
+          "minimum": 1,
+          "title": "Start",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "name_cut",
+        "start",
+        "end"
+      ],
+      "title": "HintBlock",
+      "type": "object"
+    },
+    "HintLineStatus": {
+      "description": "Whether the line a warning names was found in the parsed configs (M1 ``LineStatus``).",
+      "enum": [
+        "found",
+        "no_line",
+        "file_not_read",
+        "outside_file"
+      ],
+      "title": "HintLineStatus",
+      "type": "string"
     },
     "ImpactDirection": {
       "description": "How a flow outside the rule checks changed between old and new (ADR 0007).",
@@ -592,6 +795,85 @@
       "title": "LineChange",
       "type": "string"
     },
+    "LineHint": {
+      "additionalProperties": false,
+      "description": "C3: the line a related warning names, quoted with its block (from M1 ``LineFact``).\n\nThe hint quotes the line Batfish warned about and never claims it is the culprit, because some\nwarnings name the line after the command (Phase 1 experiment 1, i01 and i02); ``previous`` is\nthe block that ends just before it.\n\nAttributes:\n    snapshot: The snapshot of the warning.\n    file: Config path inside the snapshot.\n    line: 1-based line number, or ``None`` if the warning gives none.\n    status: Whether the line was found in the parsed config.\n    text: The line as in the file (escaped, untrusted, plain text only), or ``None`` unless\n        ``status`` is ``found``. May be empty for a blank line.\n    text_cut: Whether ``text`` was cut to :data:`MAX_HINT_TEXT_CHARS`.\n    block: The block that holds the line, or ``None``.\n    previous: The block that ends on the line before, when that is another block, or ``None``.",
+      "properties": {
+        "block": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HintBlock"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "file": {
+          "pattern": "^configs/[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\.(cfg|txt)$",
+          "title": "File",
+          "type": "string"
+        },
+        "line": {
+          "anyOf": [
+            {
+              "maximum": 10000000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Line"
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HintBlock"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "snapshot": {
+          "$ref": "#/$defs/Snapshot"
+        },
+        "status": {
+          "$ref": "#/$defs/HintLineStatus"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Text"
+        },
+        "text_cut": {
+          "title": "Text Cut",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "snapshot",
+        "file",
+        "line",
+        "status",
+        "text",
+        "text_cut",
+        "block",
+        "previous"
+      ],
+      "title": "LineHint",
+      "type": "object"
+    },
     "Link": {
       "additionalProperties": false,
       "description": "A point-to-point link between two device interfaces.\n\nAttributes:\n    a: Device at one end.\n    a_if: Its interface, written in full.\n    b: Device at the other end; must differ from ``a``.\n    b_if: Its interface, written in full.",
@@ -659,6 +941,72 @@
         "missing"
       ],
       "title": "LinkCoverage",
+      "type": "object"
+    },
+    "LinkEndHint": {
+      "additionalProperties": false,
+      "description": "One end of a missing link (from M1 ``LinkEndFact``).\n\nAttributes:\n    device: The device name.\n    interface: The interface name, written in full.\n    config_file: The device's parsed config file, or ``None`` when it has no single one.\n    interface_configured: Whether that config has an ``interface <name>`` block, or ``None``\n        when there is no config file to look in.",
+      "properties": {
+        "config_file": {
+          "anyOf": [
+            {
+              "pattern": "^configs/[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\.(cfg|txt)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Config File"
+        },
+        "device": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+          "title": "Device",
+          "type": "string"
+        },
+        "interface": {
+          "maxLength": 64,
+          "pattern": "^(GigabitEthernet|FastEthernet|TenGigabitEthernet|Ethernet|Loopback|Serial|Tunnel|Vlan|Port-channel)[0-9]+(/[0-9]+){0,2}(\\.[0-9]+)?$",
+          "title": "Interface",
+          "type": "string"
+        },
+        "interface_configured": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Interface Configured"
+        }
+      },
+      "required": [
+        "device",
+        "interface",
+        "config_file",
+        "interface_configured"
+      ],
+      "title": "LinkEndHint",
+      "type": "object"
+    },
+    "LinkHint": {
+      "additionalProperties": false,
+      "description": "C2: a dependency link missing from ``layer3Edges``, both ends as the inventory writes them.\n\nAttributes:\n    a: The end the inventory lists as ``a``.\n    b: The end the inventory lists as ``b``.",
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/LinkEndHint"
+        },
+        "b": {
+          "$ref": "#/$defs/LinkEndHint"
+        }
+      },
+      "required": [
+        "a",
+        "b"
+      ],
+      "title": "LinkHint",
       "type": "object"
     },
     "LintCode": {
@@ -737,6 +1085,71 @@
         "batfish_confirmed"
       ],
       "title": "LintFinding",
+      "type": "object"
+    },
+    "LintNotUnderstood": {
+      "additionalProperties": false,
+      "description": "A line or block the ACL lint could not read, so its lint is incomplete (issue #81).\n\nWith any entry here, an empty ``lint`` does not mean the ACL is clean. Copied from M1's\n``acl_lint.NotUnderstood``.\n\nAttributes:\n    file: Config path inside the snapshot.\n    block: The block name, or ``None`` when the whole file was skipped.\n    line: The 1-based line (old file for a removed line, otherwise the new file), or ``None``.\n    text: The line text (escaped, untrusted, plain text only), or ``None`` when there is none.\n    reason: Why it was not understood (fixed wording).",
+      "properties": {
+        "block": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Block"
+        },
+        "file": {
+          "pattern": "^configs/[A-Za-z0-9][A-Za-z0-9_-]{0,63}\\.(cfg|txt)$",
+          "title": "File",
+          "type": "string"
+        },
+        "line": {
+          "anyOf": [
+            {
+              "maximum": 10000000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Line"
+        },
+        "reason": {
+          "maxLength": 500,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Reason",
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "pattern": "^[^\\x00-\\x08\\x0a-\\x1f\\x7f]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Text"
+        }
+      },
+      "required": [
+        "file",
+        "block",
+        "line",
+        "text",
+        "reason"
+      ],
+      "title": "LintNotUnderstood",
       "type": "object"
     },
     "Priority": {
@@ -889,6 +1302,128 @@
       "title": "RollbackStatus",
       "type": "string"
     },
+    "Rollout": {
+      "additionalProperties": false,
+      "description": "The safe rollout order check over intermediate states (ADR 0013 item 7).\n\nEach intermediate state is the old configs with the new configs of some changed devices\napplied. An order is safe when no state on it has a FAIL or UNKNOWN. The check never changes\nthe forward verdicts, and only ``safe_order_found`` may be shown as safe.\n\nAttributes:\n    status: The outcome, one of :class:`RolloutStatus`.\n    status_reason: Why the search did not run or did not finish (required for\n        ``not_checked``, ``capped``, ``timed_out``, ``incomplete_input`` and ``error``).\n    devices_changed: The devices the change touches, sorted.\n    user_order: The order the user gave, checked first, or ``None``.\n    exhaustive: True when the search covered every order (a finished search of at most\n        :data:`MAX_EXHAUSTIVE_DEVICES` devices), so ``no_safe_order_found`` is a proof. False\n        for the greedy search, which is shown as \"not exhaustive\", and when no search ran.\n    safe_order: The safe order, set only for ``safe_order_found``.\n    states_checked: How many intermediate snapshots were evaluated.\n    snapshot_cap: The most intermediate snapshots the run allowed.\n    unsafe_states_found: How many (state, rule) pairs were not PASS.\n    unsafe_states: At most :data:`MAX_UNSAFE_STATES` of them, in the fixed order.",
+      "properties": {
+        "devices_changed": {
+          "items": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Devices Changed",
+          "type": "array"
+        },
+        "exhaustive": {
+          "title": "Exhaustive",
+          "type": "boolean"
+        },
+        "safe_order": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+                "type": "string"
+              },
+              "maxItems": 64,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Safe Order"
+        },
+        "snapshot_cap": {
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Snapshot Cap",
+          "type": "integer"
+        },
+        "states_checked": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "title": "States Checked",
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/RolloutStatus"
+        },
+        "status_reason": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Status Reason"
+        },
+        "unsafe_states": {
+          "items": {
+            "$ref": "#/$defs/UnsafeState"
+          },
+          "maxItems": 64,
+          "title": "Unsafe States",
+          "type": "array"
+        },
+        "unsafe_states_found": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "title": "Unsafe States Found",
+          "type": "integer"
+        },
+        "user_order": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+                "type": "string"
+              },
+              "maxItems": 64,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "User Order"
+        }
+      },
+      "required": [
+        "status",
+        "status_reason",
+        "devices_changed",
+        "user_order",
+        "exhaustive",
+        "safe_order",
+        "states_checked",
+        "snapshot_cap",
+        "unsafe_states_found",
+        "unsafe_states"
+      ],
+      "title": "Rollout",
+      "type": "object"
+    },
+    "RolloutStatus": {
+      "description": "Outcome of the safe rollout order search (ADR 0013 item 7). A closed set.\n\nOnly ``safe_order_found`` names a safe order; every other status means \"no order is known to be\nsafe\" and is never shown as safe.",
+      "enum": [
+        "safe_order_found",
+        "no_safe_order_found",
+        "not_applicable",
+        "not_checked",
+        "capped",
+        "timed_out",
+        "incomplete_input",
+        "error"
+      ],
+      "title": "RolloutStatus",
+      "type": "string"
+    },
     "RootCause": {
       "additionalProperties": false,
       "description": "Why a ``changetwin`` FAIL happened: the flow, its paths, the line and the fix (ADR 0006).\n\nExactly one of ``responsible`` and ``not_found_reason`` is set: the tool never guesses a line\n(ADR 0012). A fix is proposed only for a found line, on the same device and file.\n\nAttributes:\n    flow: The failing flow (the first in the fixed sort order when several fail).\n    old_path: Its hops in the old snapshot.\n    new_path: Its hops in the new snapshot.\n    old_disposition: Its Batfish disposition in the old snapshot.\n    new_disposition: Its Batfish disposition in the new snapshot.\n    responsible: The responsible config line, or ``None`` if none was found.\n    not_found_reason: Why no line was found, or ``None`` if one was.\n    fix: The proposed fix, or ``None``.",
@@ -982,7 +1517,7 @@
     },
     "RuleResult": {
       "additionalProperties": false,
-      "description": "The result for one rule.\n\n``name``, ``expect``, ``rule_priority`` and ``protected`` are copies of the rule in\n``rules.yaml`` (the single source of truth); :func:`check_result_against_rules` verifies them\n(ADR 0004).\n\nAttributes:\n    rule: Rule id.\n    name: Copy of the rule name.\n    expect: Copy of the rule's ``expect``.\n    rule_priority: Copy of the rule's ``priority`` (1 to 3).\n    protected: Copy of the rule's ``protected`` flag.\n    verdict: PASS, FAIL or UNKNOWN.\n    reason: One line explaining the verdict.\n    checks: Coverage-gate outcomes.\n    missing_devices: Dependency devices without a usable file, sorted.\n    missing_links: Dependency links missing from ``layer3Edges``, sorted.\n    related_warnings: Warnings inside the dependency set (or unmapped), sorted.\n    unrelated_warnings: Warnings outside it, sorted; each has a block.\n    batfish: Batfish facts.\n    priority: Ranking output (High/Medium/Low) for a ChangeTwin FAIL, otherwise ``None``.\n    root_cause: Required on every ``changetwin`` FAIL, ``None`` everywhere else (ADRs 0006,\n        0012).\n    dependency_coverage: ``changetwin`` only (ADR 0013 item 8); ``ratio`` 1 on a PASS or FAIL.\n        ``None`` (or left out) in the baseline workflows and in results from before Phase 2.",
+      "description": "The result for one rule.\n\n``name``, ``expect``, ``rule_priority`` and ``protected`` are copies of the rule in\n``rules.yaml`` (the single source of truth); :func:`check_result_against_rules` verifies them\n(ADR 0004).\n\nAttributes:\n    rule: Rule id.\n    name: Copy of the rule name.\n    expect: Copy of the rule's ``expect``.\n    rule_priority: Copy of the rule's ``priority`` (1 to 3).\n    protected: Copy of the rule's ``protected`` flag.\n    verdict: PASS, FAIL or UNKNOWN.\n    reason: One line explaining the verdict.\n    checks: Coverage-gate outcomes.\n    missing_devices: Dependency devices without a usable file, sorted.\n    missing_links: Dependency links missing from ``layer3Edges``, sorted.\n    related_warnings: Warnings inside the dependency set (or unmapped), sorted.\n    unrelated_warnings: Warnings outside it, sorted; each has a block.\n    batfish: Batfish facts.\n    priority: Ranking output (High/Medium/Low) for a ChangeTwin FAIL, otherwise ``None``.\n    root_cause: Required on every ``changetwin`` FAIL, ``None`` everywhere else (ADRs 0006,\n        0012).\n    dependency_coverage: ``changetwin`` only (ADR 0013 item 8); ``ratio`` 1 on a PASS or FAIL.\n        ``None`` (or left out) in the baseline workflows and in results from before Phase 2.\n    fix_hint: Set only on a ``changetwin`` UNKNOWN (ADR 0012 upgrade 3) and ``None``\n        everywhere else. Left out in results from before Phase 3;\n        :func:`check_result_complete_phase3` requires it on every ``changetwin`` UNKNOWN.\n    root_cause_not_built: Why no root cause could be built for a ``changetwin`` FAIL (no\n        failing flow or no path to report, issue #107). A ``changetwin`` FAIL has exactly one\n        of ``root_cause`` and this; ``None`` everywhere else. The verdict stays FAIL.",
       "properties": {
         "batfish": {
           "$ref": "#/$defs/BatfishFacts"
@@ -1003,6 +1538,17 @@
         },
         "expect": {
           "$ref": "#/$defs/Expect"
+        },
+        "fix_hint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FixHint"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "missing_devices": {
           "items": {
@@ -1065,6 +1611,20 @@
             }
           ],
           "default": null
+        },
+        "root_cause_not_built": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Root Cause Not Built"
         },
         "rule": {
           "$ref": "#/$defs/RuleId"
@@ -1254,6 +1814,42 @@
       "title": "UnintendedImpact",
       "type": "object"
     },
+    "UnsafeState": {
+      "additionalProperties": false,
+      "description": "An intermediate state that breaks a rule: old configs plus the new configs of ``applied``.\n\nAttributes:\n    applied: The changed devices whose new config is applied in this state, sorted.\n    rule: The rule that is not PASS in this state.\n    verdict: FAIL or UNKNOWN.\n    reason: One line explaining the verdict.",
+      "properties": {
+        "applied": {
+          "items": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "Applied",
+          "type": "array"
+        },
+        "reason": {
+          "maxLength": 500,
+          "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+          "title": "Reason",
+          "type": "string"
+        },
+        "rule": {
+          "$ref": "#/$defs/RuleId"
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        }
+      },
+      "required": [
+        "applied",
+        "rule",
+        "verdict",
+        "reason"
+      ],
+      "title": "UnsafeState",
+      "type": "object"
+    },
     "Verdict": {
       "description": "The answer for one rule. Values equal the names: ``\"PASS\"``, ``\"FAIL\"``, ``\"UNKNOWN\"``.",
       "enum": [
@@ -1313,10 +1909,37 @@
       "default": null,
       "title": "Lint"
     },
+    "lint_incomplete": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/LintNotUnderstood"
+          },
+          "maxItems": 1000,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Lint Incomplete"
+    },
     "rollback": {
       "anyOf": [
         {
           "$ref": "#/$defs/Rollback"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "rollout": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Rollout"
         },
         {
           "type": "null"

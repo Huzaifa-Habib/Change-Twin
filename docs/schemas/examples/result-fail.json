@@ -462,5 +462,28 @@
       "message": "Advisory: a deny line without log in an ACL on a guest, payroll, printer or staff interface",
       "batfish_confirmed": null
     }
+  ],
+  "rollout": {
+    "status": "not_applicable",
+    "status_reason": null,
+    "devices_changed": [
+      "edge"
+    ],
+    "user_order": null,
+    "exhaustive": false,
+    "safe_order": null,
+    "states_checked": 0,
+    "snapshot_cap": 14,
+    "unsafe_states_found": 0,
+    "unsafe_states": []
+  },
+  "lint_incomplete": [
+    {
+      "file": "configs/edge.cfg",
+      "block": "ip access-list extended GUEST_IN",
+      "line": 39,
+      "text": "permit tcp 10.1.10.0 0.0.0.255 any eq 8443 established",
+      "reason": "a word after the match is not an option understood here"
+    }
   ]
 }

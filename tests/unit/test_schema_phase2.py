@@ -125,13 +125,14 @@ def _baseline(workflow: str) -> Mutation:
 
     def apply(data: Data) -> None:
         data["workflow"] = workflow
-        for key in ("rollback", "unintended_impact", "lint"):
+        for key in ("rollback", "unintended_impact", "lint", "rollout", "lint_incomplete"):
             data[key] = None
         for entry in data["rules"]:
             entry["checks"] = {"C1": "skipped", "C2": "skipped", "C3": "skipped"}
             entry["priority"] = None
             entry["root_cause"] = None
             entry["dependency_coverage"] = None
+            entry["fix_hint"] = None
 
     return apply
 
@@ -924,6 +925,12 @@ ACCEPTS: list[tuple[str, Callable[[], Data], list[Mutation]]] = [
             lambda d: d["rules"][1].update(
                 dependency_coverage=fail_result()["rules"][1]["dependency_coverage"],
                 missing_devices=[],
+                # Phase 3: the hint names no missing device, only the INSUFFICIENT_INFO trace.
+                fix_hint={
+                    **d["rules"][1]["fix_hint"],
+                    "devices": [],
+                    "insufficient_info": True,
+                },
             )
         ],
     ),

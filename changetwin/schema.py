@@ -20,13 +20,19 @@ with a short message naming the file and the field. They raise no other exceptio
 
 Three checks compare files that belong together: :func:`check_rules_against_inventory`,
 :func:`check_result_against_rules` and :func:`check_result_against_case`.
-:func:`check_result_complete` checks that a ``changetwin`` result has every Phase 2 section.
+:func:`check_result_complete` checks that a ``changetwin`` result has every Phase 2 section, and
+:func:`check_result_complete_phase3` every Phase 2 and Phase 3 section.
 
 Phase 2 added to :class:`Result`, for the ``changetwin`` workflow only: ``rules[*].root_cause``
 (:class:`RootCause`, ADRs 0006, 0009 and 0012), ``rules[*].dependency_coverage``
 (:class:`DependencyCoverage`, ADR 0013 item 8), ``rollback`` (:class:`Rollback`, ADR 0013 item 4),
 ``unintended_impact`` (:class:`UnintendedImpact`, ADR 0007) and ``lint`` (:class:`LintFinding`,
 ADR 0013 item 9). Each may be left out, so results written before Phase 2 still load.
+
+Phase 3 added, again for ``changetwin`` only: ``rules[*].fix_hint`` (:class:`FixHint`, ADR 0012
+upgrade 3; only on an UNKNOWN), ``rollout`` (:class:`Rollout`, ADR 0013 item 7) and
+``lint_incomplete`` (:class:`LintNotUnderstood`, issue #81). They may be left out too;
+:func:`check_result_complete_phase3` requires them. Pilot case ids carry a ``P`` (``T2-RTE-P03``).
 
 Example:
     >>> inv = Inventory.model_validate({
@@ -78,42 +84,58 @@ __all__ = [
     "ID_PATTERN",
     "INTERFACE_PATTERN",
     "MAX_DEPTH",
+    "MAX_EXHAUSTIVE_DEVICES",
     "MAX_FILE_BYTES",
     "MAX_FIX_LINES",
+    "MAX_HINT_TEXT_CHARS",
     "MAX_IMPACT_FLOWS",
     "MAX_NODES",
     "MAX_PATH_HOPS",
+    "MAX_ROLLOUT_SNAPSHOTS",
+    "MAX_UNSAFE_STATES",
     "RESULT_VOLATILE_FIELDS",
     "RULE_IDS",
     "ZONE_PATTERN",
     "App",
     "BatfishFacts",
     "BlockCoverage",
+    "BlockHint",
+    "BlockProblem",
     "BlockRef",
     "CaseSpec",
     "Category",
     "ChangeType",
     "CheckStatus",
     "Checks",
+    "ConfigBlockKind",
     "ConfigWarning",
     "DependencyCoverage",
     "DeviceCoverage",
+    "DeviceHint",
     "Disposition",
     "Expect",
     "FixAction",
+    "FixHint",
     "FixStatus",
     "FixSuggestion",
     "Flow",
+    "GateCheck",
+    "HintBlock",
+    "HintLineStatus",
     "ImpactDirection",
     "ImpactFlow",
     "ImpactGroup",
     "ImpactStatus",
     "Inventory",
     "LineChange",
+    "LineHint",
     "Link",
     "LinkCoverage",
+    "LinkEndHint",
+    "LinkHint",
     "LintCode",
     "LintFinding",
+    "LintNotUnderstood",
     "Member",
     "Priority",
     "ResponsibleKind",
@@ -123,6 +145,8 @@ __all__ = [
     "Rollback",
     "RollbackRule",
     "RollbackStatus",
+    "Rollout",
+    "RolloutStatus",
     "RootCause",
     "Rule",
     "RuleId",
@@ -133,12 +157,14 @@ __all__ = [
     "Topology",
     "TraceHop",
     "UnintendedImpact",
+    "UnsafeState",
     "Verdict",
     "Workflow",
     "Zone",
     "check_result_against_case",
     "check_result_against_rules",
     "check_result_complete",
+    "check_result_complete_phase3",
     "check_rules_against_inventory",
     "is_valid_identifier",
     "json_schema",
@@ -166,9 +192,15 @@ ID_PATTERN: Final = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
 """Identifier rule for case ids and path parameters (CLAUDE.md, threat model C13)."""
 
 DATASET_CASE_ID_PATTERN: Final = (
-    r"^(T[1-3])-(ACL|RTE|INC-DEV|INC-LNK|INC-CMD|SAFE-UW|SAFE)-[0-9]{2}$"
+    r"^(T[1-3])-(ACL|RTE|INC-DEV|INC-LNK|INC-CMD|SAFE-UW|SAFE)-P?[0-9]{2}$"
 )
-"""Dataset case ids (PROJECT_SPEC section 7), e.g. ``T1-ACL-01`` or ``T1-SAFE-UW-02``."""
+"""Dataset case ids (PROJECT_SPEC section 7), e.g. ``T1-ACL-01`` or ``T1-SAFE-UW-02``.
+
+A pilot case carries a ``P`` before its number (``T2-RTE-P03``, Phase 3 decision D1), so the
+generated cases of Phase 4 can never reuse a pilot id.
+"""
+
+_DATASET_CASE_ID_RE: Final = re.compile(DATASET_CASE_ID_PATTERN)
 
 DEVICE_PATTERN: Final = r"^[a-z0-9][a-z0-9-]{0,62}$"
 """Device names: the lower-case hostname, which is also the config file name without ``.cfg``."""
@@ -188,6 +220,9 @@ _LINE_PATTERN: Final = r"^[^\x00-\x1f\x7f]+$"
 _CONFIG_TEXT_PATTERN: Final = r"^[^\x00-\x08\x0a-\x1f\x7f]+$"
 """One line of config text as Batfish reports it: like :data:`_LINE_PATTERN` but tabs allowed."""
 
+_HINT_TEXT_PATTERN: Final = r"^[^\x00-\x08\x0a-\x1f\x7f]*$"
+"""A config line quoted by a fix hint: like :data:`_CONFIG_TEXT_PATTERN`, but may be empty."""
+
 _WARNING_FILE_PATTERN: Final = r"^configs/[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.(cfg|txt)$"
 _PROTOCOL_PATTERN: Final = r"^[A-Z][A-Z0-9_]{0,31}$"
 _STEP_ACTION_PATTERN: Final = r"^[A-Z][A-Z_]{0,63}$"
@@ -204,6 +239,18 @@ MAX_FIX_LINES: Final = 64
 
 MAX_IMPACT_FLOWS: Final = 50
 """Most example flows listed as unintended impact; the rest are only counted (ADR 0007)."""
+
+MAX_HINT_TEXT_CHARS: Final = 1000
+"""Longest config line or block name a fix hint quotes; the same limit as ``ConfigWarning.text``."""
+
+MAX_EXHAUSTIVE_DEVICES: Final = 4
+"""Most changed devices for which the rollout search tries every order (ADR 0013 item 7)."""
+
+MAX_UNSAFE_STATES: Final = 64
+"""Most unsafe intermediate states a rollout lists; the rest are only counted (ADR 0013 item 7)."""
+
+MAX_ROLLOUT_SNAPSHOTS: Final = 10_000
+"""Largest snapshot cap a rollout may record."""
 
 _ID_RE: Final = re.compile(ID_PATTERN)
 
@@ -413,6 +460,67 @@ class RollbackStatus(StrEnum):
     UNKNOWN = "unknown"
 
 
+class GateCheck(StrEnum):
+    """The coverage-gate check a fix hint answers: ``C1`` device, ``C2`` link, ``C3`` warning."""
+
+    C1 = "C1"
+    C2 = "C2"
+    C3 = "C3"
+
+
+class ConfigBlockKind(StrEnum):
+    """What a config block configures; the values of M1's ``ios_blocks.BlockKind``."""
+
+    ACL = "acl"
+    ROUTING = "routing"
+    INTERFACE = "interface"
+    BANNER = "banner"
+    OTHER = "other"
+
+
+class HintLineStatus(StrEnum):
+    """Whether the line a warning names was found in the parsed configs (M1 ``LineStatus``)."""
+
+    FOUND = "found"
+    NO_LINE = "no_line"
+    FILE_NOT_READ = "file_not_read"
+    OUTSIDE_FILE = "outside_file"
+
+
+class BlockProblem(StrEnum):
+    """Why a dependency block failed C3 without a warning on one of its lines."""
+
+    NOT_DEFINED = "not_defined"
+    """An ACL is applied to an interface but not defined."""
+    NOT_FOUND = "not_found"
+    """The dependency block is not in the device's config."""
+
+
+class RolloutStatus(StrEnum):
+    """Outcome of the safe rollout order search (ADR 0013 item 7). A closed set.
+
+    Only ``safe_order_found`` names a safe order; every other status means "no order is known to be
+    safe" and is never shown as safe.
+    """
+
+    SAFE_ORDER_FOUND = "safe_order_found"
+    """An order was found whose every intermediate state has no FAIL and no UNKNOWN."""
+    NO_SAFE_ORDER_FOUND = "no_safe_order_found"
+    """The search ended without a safe order (a proof only when ``exhaustive`` is true)."""
+    NOT_APPLICABLE = "not_applicable"
+    """The change touches at most one device, so there are no intermediate states."""
+    NOT_CHECKED = "not_checked"
+    """The rollout check was turned off for this run."""
+    CAPPED = "capped"
+    """The search stopped at the snapshot cap."""
+    TIMED_OUT = "timed_out"
+    """The search stopped at the time limit."""
+    INCOMPLETE_INPUT = "incomplete_input"
+    """A gate check failed on the forward change, so intermediate states cannot be judged."""
+    ERROR = "error"
+    """The search failed; the reason says why."""
+
+
 class LintCode(StrEnum):
     """Advisory ACL lint codes (ADR 0013 item 9). A finding never changes a verdict."""
 
@@ -480,6 +588,12 @@ Location = Annotated[str, Strict(), StringConstraints(pattern=_LINE_PATTERN, max
 StepAction = Annotated[str, Strict(), StringConstraints(pattern=_STEP_ACTION_PATTERN)]
 FilterName = Annotated[str, Strict(), StringConstraints(pattern=_FILTER_NAME_PATTERN)]
 Ratio = Annotated[float, Strict(), Field(ge=0, le=1, allow_inf_nan=False)]
+HintText = Annotated[
+    str,
+    Strict(),
+    StringConstraints(pattern=_HINT_TEXT_PATTERN, max_length=MAX_HINT_TEXT_CHARS),
+]
+SnapshotCap = Annotated[int, Strict(), Field(ge=1, le=MAX_ROLLOUT_SNAPSHOTS)]
 
 
 def _string_or_datetime(value: object) -> object:
@@ -792,7 +906,8 @@ class CaseSpec(_Model):
     ``null`` for a draft, or the name of the member who confirmed the expected verdict (CLAUDE.md).
 
     Attributes:
-        id: Case id such as ``T1-INC-DEV-01``; its prefix must match ``topology`` and ``category``.
+        id: Case id such as ``T1-INC-DEV-01`` (or ``T1-INC-DEV-P01`` for a pilot case); its prefix
+            must match ``topology`` and ``category``.
         topology: Which lab network.
         category: One of the seven categories.
         change_type: ACL or ROUTE.
@@ -814,8 +929,12 @@ class CaseSpec(_Model):
     @model_validator(mode="after")
     def _consistent(self) -> CaseSpec:
         problems: list[str] = []
-        # The field pattern guarantees the shape "Tn-<code>-NN".
-        id_topology, id_code = self.id[:2], self.id[3:-3]
+        # The field pattern guarantees the shape "Tn-<code>-NN" or "Tn-<code>-PNN".
+        match = _DATASET_CASE_ID_RE.fullmatch(self.id)
+        if match is None:  # pragma: no cover - the field pattern already matched
+            msg = f"id '{self.id}' is not a dataset case id"
+            raise ValueError(msg)
+        id_topology, id_code = match.group(1), match.group(2)
         if id_topology != self.topology:
             problems.append(f"id '{self.id}' does not start with topology {self.topology}")
         if id_code != _CATEGORY_CODE[self.category]:
@@ -1439,6 +1558,509 @@ class LintFinding(_Model):
         )
 
 
+# ---------------------------------------------------------------- fix hint (ADR 0012 upgrade 3)
+
+
+def _device_files(device: str) -> tuple[str, str]:
+    """Return the two config files a device may have, ``.cfg`` first (PROJECT_SPEC section 2)."""
+    return (f"configs/{device}.cfg", f"configs/{device}.txt")
+
+
+class DeviceHint(_Model):
+    """C1: a dependency device without a usable config file (from M1 ``DeviceFileFact``).
+
+    Attributes:
+        device: The device name from the inventory.
+        expected_file: The file the engineer should supply, always ``configs/<device>.cfg``.
+        present_files: The files of this device that are present, sorted. Empty means the file is
+            missing; one or more means a file is there but Batfish could not use it.
+    """
+
+    device: DeviceName
+    expected_file: WarningFile
+    present_files: tuple[WarningFile, ...] = Field(max_length=2)
+
+    @model_validator(mode="after")
+    def _files_of_the_device(self) -> DeviceHint:
+        problems: list[str] = []
+        allowed = _device_files(self.device)
+        if self.expected_file != allowed[0]:
+            problems.append(f"expected_file must be {allowed[0]}")
+        if any(name not in allowed for name in self.present_files):
+            problems.append(f"present_files may only name {allowed[0]} or {allowed[1]}")
+        if not _strictly_increasing(list(self.present_files)):
+            problems.append("present_files must be sorted and listed once each")
+        _raise_if(problems)
+        return self
+
+
+class LinkEndHint(_Model):
+    """One end of a missing link (from M1 ``LinkEndFact``).
+
+    Attributes:
+        device: The device name.
+        interface: The interface name, written in full.
+        config_file: The device's parsed config file, or ``None`` when it has no single one.
+        interface_configured: Whether that config has an ``interface <name>`` block, or ``None``
+            when there is no config file to look in.
+    """
+
+    device: DeviceName
+    interface: InterfaceName
+    config_file: WarningFile | None
+    interface_configured: StrictBoolean | None
+
+    @model_validator(mode="after")
+    def _consistent(self) -> LinkEndHint:
+        problems: list[str] = []
+        if (self.config_file is None) != (self.interface_configured is None):
+            problems.append("interface_configured is set exactly when config_file is set")
+        if self.config_file is not None and self.config_file not in _device_files(self.device):
+            problems.append(f"config_file must be a file of device '{self.device}'")
+        _raise_if(problems)
+        return self
+
+
+class LinkHint(_Model):
+    """C2: a dependency link missing from ``layer3Edges``, both ends as the inventory writes them.
+
+    Attributes:
+        a: The end the inventory lists as ``a``.
+        b: The end the inventory lists as ``b``.
+    """
+
+    a: LinkEndHint
+    b: LinkEndHint
+
+    @model_validator(mode="after")
+    def _distinct_ends(self) -> LinkHint:
+        if self.a.device == self.b.device:
+            msg = f"link from '{self.a.device}' to itself is not allowed"
+            raise ValueError(msg)
+        return self
+
+    def link(self) -> Link:
+        """Return the link as ``missing_links`` stores it.
+
+        Returns:
+            The :class:`Link` with ``a``, ``a_if``, ``b`` and ``b_if``.
+        """
+        return Link(a=self.a.device, a_if=self.a.interface, b=self.b.device, b_if=self.b.interface)
+
+
+class HintBlock(_Model):
+    """A config block named by a line hint (from M1 ``BlockFact``).
+
+    Attributes:
+        kind: What the block configures.
+        name: The block header, cut to :data:`MAX_HINT_TEXT_CHARS` (untrusted, plain text only).
+        name_cut: Whether the name was cut.
+        start: The 1-based line of the header.
+        end: The 1-based last line, inclusive.
+    """
+
+    kind: ConfigBlockKind
+    name: HintText
+    name_cut: StrictBoolean
+    start: LineNumber
+    end: LineNumber
+
+    @model_validator(mode="after")
+    def _consistent(self) -> HintBlock:
+        problems: list[str] = []
+        if not self.name:
+            problems.append("a block name cannot be empty")
+        if self.start > self.end:
+            problems.append("a block cannot end before it starts")
+        if self.name_cut and len(self.name) != MAX_HINT_TEXT_CHARS:
+            problems.append(f"a cut name holds exactly {MAX_HINT_TEXT_CHARS} characters")
+        _raise_if(problems)
+        return self
+
+
+_HINT_STATUSES_WITH_LINE: Final = frozenset({HintLineStatus.FOUND, HintLineStatus.OUTSIDE_FILE})
+"""Line statuses that need a line number (``file_not_read`` may have one or not)."""
+
+
+class LineHint(_Model):
+    """C3: the line a related warning names, quoted with its block (from M1 ``LineFact``).
+
+    The hint quotes the line Batfish warned about and never claims it is the culprit, because some
+    warnings name the line after the command (Phase 1 experiment 1, i01 and i02); ``previous`` is
+    the block that ends just before it.
+
+    Attributes:
+        snapshot: The snapshot of the warning.
+        file: Config path inside the snapshot.
+        line: 1-based line number, or ``None`` if the warning gives none.
+        status: Whether the line was found in the parsed config.
+        text: The line as in the file (escaped, untrusted, plain text only), or ``None`` unless
+            ``status`` is ``found``. May be empty for a blank line.
+        text_cut: Whether ``text`` was cut to :data:`MAX_HINT_TEXT_CHARS`.
+        block: The block that holds the line, or ``None``.
+        previous: The block that ends on the line before, when that is another block, or ``None``.
+    """
+
+    snapshot: Snapshot
+    file: WarningFile
+    line: LineNumber | None
+    status: HintLineStatus
+    text: HintText | None
+    text_cut: StrictBoolean
+    block: HintBlock | None
+    previous: HintBlock | None
+
+    @model_validator(mode="after")
+    def _consistent(self) -> LineHint:
+        problems: list[str] = []
+        found = self.status == HintLineStatus.FOUND
+        if self.status == HintLineStatus.NO_LINE and self.line is not None:
+            problems.append("status no_line needs line null")
+        if self.line is None and self.status in _HINT_STATUSES_WITH_LINE:
+            problems.append(f"status {self.status} needs a line number")
+        if found != (self.text is not None):
+            problems.append("text is set exactly when status is found")
+        if self.text_cut and (self.text is None or len(self.text) != MAX_HINT_TEXT_CHARS):
+            problems.append(f"a cut text holds exactly {MAX_HINT_TEXT_CHARS} characters")
+        if not found and (self.block is not None or self.previous is not None):
+            problems.append("block and previous are set only for a found line")
+        if self.line is not None:
+            if self.block is not None and not self.block.start <= self.line <= self.block.end:
+                problems.append("block must hold the line")
+            if self.previous is not None and self.previous.end != self.line - 1:
+                problems.append("previous must end on the line before")
+        _raise_if(problems)
+        return self
+
+    def warning_key(self) -> tuple[str, str, int | None]:
+        """Return the key that ties this hint to a related warning.
+
+        Returns:
+            ``(snapshot, file, line)``.
+        """
+        return (self.snapshot, self.file, self.line)
+
+    def sort_key(self) -> tuple[str, str, int, str]:
+        """Return the key line hints are sorted by.
+
+        Returns:
+            ``(snapshot, file, line or 0, text or "")``.
+        """
+        return (self.snapshot, self.file, self.line or 0, self.text or "")
+
+
+class BlockHint(_Model):
+    """C3: a dependency block that failed without a warning on one of its lines.
+
+    Attributes:
+        device: The device.
+        block: The block name as the gate stores it (untrusted, plain text only).
+        problem: ``not_defined`` (an applied ACL is not defined) or ``not_found``.
+    """
+
+    device: DeviceName
+    block: BlockName
+    problem: BlockProblem
+
+    def sort_key(self) -> tuple[str, str, str]:
+        """Return the key block hints are sorted by.
+
+        Returns:
+            ``(device, block, problem)``.
+        """
+        return (self.device, self.block, self.problem)
+
+
+_HINT_PARTS: Final[dict[GateCheck, tuple[str, ...]]] = {
+    GateCheck.C1: ("devices", "insufficient_info"),
+    GateCheck.C2: ("links",),
+    GateCheck.C3: ("lines", "blocks"),
+}
+"""Which :class:`FixHint` fields belong to each gate check."""
+
+
+class FixHint(_Model):
+    """What input to supply so a ``changetwin`` UNKNOWN can be answered (ADR 0012 upgrade 3).
+
+    Advice in words only: a hint never holds a config edit, is never run through Batfish and never
+    changes the verdict. It answers the first gate check that failed (the later ones are skipped),
+    and only the fields of that check are filled. All text is untrusted and shown as plain text.
+
+    Attributes:
+        check: The failed gate check the hint answers.
+        summary: One short sentence for the engineer, from a fixed template.
+        devices: C1, devices without a usable file, sorted by device.
+        insufficient_info: C1, whether a traced flow ended in ``INSUFFICIENT_INFO``.
+        links: C2, missing links, sorted by link.
+        lines: C3, lines that related warnings name, sorted.
+        blocks: C3, dependency blocks that are undefined or not found, sorted.
+    """
+
+    check: GateCheck
+    summary: Reason
+    devices: tuple[DeviceHint, ...] = Field(max_length=64)
+    insufficient_info: StrictBoolean
+    links: tuple[LinkHint, ...] = Field(max_length=256)
+    lines: tuple[LineHint, ...] = Field(max_length=1000)
+    blocks: tuple[BlockHint, ...] = Field(max_length=1000)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> FixHint:
+        problems: list[str] = []
+        own = _HINT_PARTS[self.check]
+        filled = [name for parts in _HINT_PARTS.values() for name in parts if getattr(self, name)]
+        problems.extend(
+            f"{name} is for a {check} hint, not a {self.check} hint"
+            for check, parts in _HINT_PARTS.items()
+            for name in parts
+            if name in filled and name not in own
+        )
+        if not any(name in filled for name in own):
+            problems.append(f"a {self.check} hint needs at least one of: {_join(own)}")
+        ordered: dict[str, list[Any]] = {
+            "devices": [hint.device for hint in self.devices],
+            "links": [hint.link().sort_key() for hint in self.links],
+            "lines": [hint.sort_key() for hint in self.lines],
+            "blocks": [hint.sort_key() for hint in self.blocks],
+        }
+        problems.extend(
+            f"{name} must be sorted and listed once each"
+            for name, keys in ordered.items()
+            if not _strictly_increasing(keys)
+        )
+        _raise_if(problems)
+        return self
+
+
+# ---------------------------------------------------------------- rollout (ADR 0013 item 7)
+
+
+class UnsafeState(_Model):
+    """An intermediate state that breaks a rule: old configs plus the new configs of ``applied``.
+
+    Attributes:
+        applied: The changed devices whose new config is applied in this state, sorted.
+        rule: The rule that is not PASS in this state.
+        verdict: FAIL or UNKNOWN.
+        reason: One line explaining the verdict.
+    """
+
+    applied: tuple[DeviceName, ...] = Field(min_length=1, max_length=64)
+    rule: RuleId
+    verdict: Verdict
+    reason: Reason
+
+    @model_validator(mode="after")
+    def _consistent(self) -> UnsafeState:
+        problems: list[str] = []
+        if self.verdict == Verdict.PASS:
+            problems.append("an unsafe state has a FAIL or UNKNOWN verdict")
+        if not _strictly_increasing(list(self.applied)):
+            problems.append("applied must be sorted and listed once each")
+        _raise_if(problems)
+        return self
+
+    def sort_key(self) -> tuple[int, tuple[str, ...], str]:
+        """Return the fixed list order: fewer devices first, then the devices, then the rule.
+
+        Returns:
+            ``(len(applied), applied, rule)``.
+        """
+        return (len(self.applied), self.applied, self.rule)
+
+
+_ROLLOUT_SEARCHED: Final = frozenset(
+    {RolloutStatus.SAFE_ORDER_FOUND, RolloutStatus.NO_SAFE_ORDER_FOUND}
+)
+"""Statuses of a search that finished."""
+
+_ROLLOUT_NEEDS_TWO: Final = _ROLLOUT_SEARCHED | {RolloutStatus.CAPPED}
+"""Statuses that need at least two changed devices (there is something to order)."""
+
+_ROLLOUT_NOT_RUN: Final = frozenset({RolloutStatus.NOT_APPLICABLE, RolloutStatus.NOT_CHECKED})
+"""Statuses for which no intermediate state is evaluated."""
+
+_ROLLOUT_NEEDS_REASON: Final = frozenset(
+    {
+        RolloutStatus.NOT_CHECKED,
+        RolloutStatus.CAPPED,
+        RolloutStatus.TIMED_OUT,
+        RolloutStatus.INCOMPLETE_INPUT,
+        RolloutStatus.ERROR,
+    }
+)
+"""Statuses that need a ``status_reason``."""
+
+_ROLLOUT_AFTER_GATE_FAILURE: Final = frozenset(
+    {RolloutStatus.INCOMPLETE_INPUT, RolloutStatus.NOT_APPLICABLE, RolloutStatus.NOT_CHECKED}
+)
+"""The only rollout statuses allowed when a gate check failed on the forward change."""
+
+
+def _order_problems(
+    name: str, order: tuple[str, ...] | None, devices: tuple[str, ...]
+) -> list[str]:
+    """An order must hold every changed device exactly once."""
+    if order is not None and sorted(order) != list(devices):
+        return [f"{name} must be an order of exactly the changed devices"]
+    return []
+
+
+class Rollout(_Model):
+    """The safe rollout order check over intermediate states (ADR 0013 item 7).
+
+    Each intermediate state is the old configs with the new configs of some changed devices
+    applied. An order is safe when no state on it has a FAIL or UNKNOWN. The check never changes
+    the forward verdicts, and only ``safe_order_found`` may be shown as safe.
+
+    Attributes:
+        status: The outcome, one of :class:`RolloutStatus`.
+        status_reason: Why the search did not run or did not finish (required for
+            ``not_checked``, ``capped``, ``timed_out``, ``incomplete_input`` and ``error``).
+        devices_changed: The devices the change touches, sorted.
+        user_order: The order the user gave, checked first, or ``None``.
+        exhaustive: True when the search covered every order (a finished search of at most
+            :data:`MAX_EXHAUSTIVE_DEVICES` devices), so ``no_safe_order_found`` is a proof. False
+            for the greedy search, which is shown as "not exhaustive", and when no search ran.
+        safe_order: The safe order, set only for ``safe_order_found``.
+        states_checked: How many intermediate snapshots were evaluated.
+        snapshot_cap: The most intermediate snapshots the run allowed.
+        unsafe_states_found: How many (state, rule) pairs were not PASS.
+        unsafe_states: At most :data:`MAX_UNSAFE_STATES` of them, in the fixed order.
+    """
+
+    status: RolloutStatus
+    status_reason: Reason | None
+    devices_changed: tuple[DeviceName, ...] = Field(max_length=64)
+    user_order: tuple[DeviceName, ...] | None = Field(max_length=64)
+    exhaustive: StrictBoolean
+    safe_order: tuple[DeviceName, ...] | None = Field(max_length=64)
+    states_checked: Count
+    snapshot_cap: SnapshotCap
+    unsafe_states_found: Count
+    unsafe_states: tuple[UnsafeState, ...] = Field(max_length=MAX_UNSAFE_STATES)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Rollout:
+        devices = self.devices_changed
+        problems: list[str] = []
+        if not _strictly_increasing(list(devices)):
+            problems.append("devices_changed must be sorted and listed once each")
+        problems.extend(_order_problems("user_order", self.user_order, devices))
+        problems.extend(_order_problems("safe_order", self.safe_order, devices))
+        if (self.safe_order is not None) != (self.status == RolloutStatus.SAFE_ORDER_FOUND):
+            problems.append("safe_order is set exactly when status is safe_order_found")
+        if self.status in _ROLLOUT_NEEDS_REASON and self.status_reason is None:
+            problems.append(f"status {self.status} needs a status_reason")
+        if self.status == RolloutStatus.NOT_APPLICABLE and len(devices) > 1:
+            problems.append("status not_applicable is for at most one changed device")
+        if self.status in _ROLLOUT_NEEDS_TWO and len(devices) < 2:  # noqa: PLR2004
+            problems.append(f"status {self.status} needs at least two changed devices")
+        problems.extend(self._search_problems())
+        problems.extend(self._state_problems())
+        _raise_if(problems)
+        return self
+
+    def _search_problems(self) -> list[str]:
+        """Check ``exhaustive``, the state counts and the snapshot cap."""
+        count = len(self.devices_changed)
+        small = count <= MAX_EXHAUSTIVE_DEVICES
+        searched = self.status in _ROLLOUT_SEARCHED
+        problems: list[str] = []
+        if self.exhaustive and not (small and searched):
+            problems.append(
+                "exhaustive is true only for a finished search of at most "
+                f"{MAX_EXHAUSTIVE_DEVICES} changed devices"
+            )
+        if searched and small and not self.exhaustive:
+            problems.append(f"a search of at most {MAX_EXHAUSTIVE_DEVICES} devices is exhaustive")
+        if self.states_checked > self.snapshot_cap:
+            problems.append("states_checked cannot exceed snapshot_cap")
+        if self.status == RolloutStatus.CAPPED and self.states_checked != self.snapshot_cap:
+            problems.append("status capped needs states_checked equal to snapshot_cap")
+        if self.exhaustive and self.states_checked > 2**count - 2:
+            problems.append(f"an exhaustive search checks at most 2^k - 2 = {2**count - 2} states")
+        if self.status in _ROLLOUT_NOT_RUN and (self.states_checked or self.unsafe_states_found):
+            problems.append(f"status {self.status} checks no states")
+        if self.status == RolloutStatus.NO_SAFE_ORDER_FOUND and not self.unsafe_states_found:
+            problems.append("status no_safe_order_found needs at least one unsafe state")
+        return problems
+
+    def _state_problems(self) -> list[str]:
+        """Check the listed unsafe states and that the safe order avoids them."""
+        listed = len(self.unsafe_states)
+        problems: list[str] = []
+        if not _strictly_increasing([state.sort_key() for state in self.unsafe_states]):
+            problems.append("unsafe_states must be sorted and listed once each")
+        if listed > self.unsafe_states_found:
+            problems.append(
+                f"{listed} unsafe states listed but unsafe_states_found is "
+                f"{self.unsafe_states_found}"
+            )
+        elif listed < MAX_UNSAFE_STATES and listed != self.unsafe_states_found:
+            problems.append(f"unsafe_states lists every found state, up to {MAX_UNSAFE_STATES}")
+        if self.unsafe_states_found > self.states_checked * len(RULE_IDS):
+            problems.append("unsafe_states_found cannot exceed six rules per checked state")
+        changed = set(self.devices_changed)
+        if any(not set(state.applied) < changed for state in self.unsafe_states):
+            problems.append("each unsafe state applies a proper subset of devices_changed")
+        if self.safe_order is not None:
+            order = self.safe_order
+            passed = {tuple(sorted(order[:size])) for size in range(1, len(order))}
+            if any(state.applied in passed for state in self.unsafe_states):
+                problems.append("safe_order passes through a listed unsafe state")
+        return problems
+
+
+# ---------------------------------------------------------------- lint gaps (issue #81)
+
+
+_PHASE_3_RULE_FIELDS: Final = ("fix_hint", "root_cause_not_built")
+"""Fields of :class:`RuleResult` added in Phase 3."""
+
+
+def _drop_null(data: dict[str, Any], fields: tuple[str, ...]) -> dict[str, Any]:
+    """Leave Phase 3 fields out of the output when they are null.
+
+    Results and golden files written before Phase 3 do not have these keys, so a result without
+    them serialises to the same bytes as before (no golden change), and a result that has them
+    shows them.
+    """
+    for field in fields:
+        if data.get(field, False) is None:
+            del data[field]
+    return data
+
+
+class LintNotUnderstood(_Model):
+    """A line or block the ACL lint could not read, so its lint is incomplete (issue #81).
+
+    With any entry here, an empty ``lint`` does not mean the ACL is clean. Copied from M1's
+    ``acl_lint.NotUnderstood``.
+
+    Attributes:
+        file: Config path inside the snapshot.
+        block: The block name, or ``None`` when the whole file was skipped.
+        line: The 1-based line (old file for a removed line, otherwise the new file), or ``None``.
+        text: The line text (escaped, untrusted, plain text only), or ``None`` when there is none.
+        reason: Why it was not understood (fixed wording).
+    """
+
+    file: WarningFile
+    block: BlockName | None
+    line: LineNumber | None
+    text: ConfigText | None
+    reason: Reason
+
+    def sort_key(self) -> tuple[str, str, int, str, str]:
+        """Return the key results use to sort these entries; it orders every field.
+
+        Returns:
+            ``(file, block or "", line or 0, text or "", reason)``.
+        """
+        return (self.file, self.block or "", self.line or 0, self.text or "", self.reason)
+
+
 class RuleResult(_Model):
     """The result for one rule.
 
@@ -1465,6 +2087,12 @@ class RuleResult(_Model):
             0012).
         dependency_coverage: ``changetwin`` only (ADR 0013 item 8); ``ratio`` 1 on a PASS or FAIL.
             ``None`` (or left out) in the baseline workflows and in results from before Phase 2.
+        fix_hint: Set only on a ``changetwin`` UNKNOWN (ADR 0012 upgrade 3) and ``None``
+            everywhere else. Left out in results from before Phase 3;
+            :func:`check_result_complete_phase3` requires it on every ``changetwin`` UNKNOWN.
+        root_cause_not_built: Why no root cause could be built for a ``changetwin`` FAIL (no
+            failing flow or no path to report, issue #107). A ``changetwin`` FAIL has exactly one
+            of ``root_cause`` and this; ``None`` everywhere else. The verdict stays FAIL.
     """
 
     rule: RuleId
@@ -1483,6 +2111,12 @@ class RuleResult(_Model):
     priority: Priority | None
     root_cause: RootCause | None = None
     dependency_coverage: DependencyCoverage | None = None
+    fix_hint: FixHint | None = None
+    root_cause_not_built: Reason | None = None
+
+    @model_serializer(mode="wrap")
+    def _leave_out_absent(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        return _drop_null(handler(self), _PHASE_3_RULE_FIELDS)
 
     @model_validator(mode="after")
     def _consistent(self) -> RuleResult:
@@ -1558,20 +2192,55 @@ def _workflow_problems(workflow: Workflow, entry: RuleResult) -> list[str]:
 
 
 def _explanation_problems(workflow: Workflow, entry: RuleResult) -> list[str]:
-    """Check where ``root_cause`` and ``dependency_coverage`` may appear (ADRs 0012, 0013)."""
+    """Check where the explanation fields may appear (ADRs 0012, 0013; issue #107)."""
     where = f"rule {entry.rule}"
     problems: list[str] = []
     changetwin_fail = workflow == Workflow.CHANGETWIN and entry.verdict == Verdict.FAIL
-    if changetwin_fail and entry.root_cause is None:
-        problems.append(f"{where}: a changetwin FAIL needs a root_cause (ADR 0012)")
+    not_built = entry.root_cause_not_built
+    if changetwin_fail and entry.root_cause is None and not_built is None:
+        problems.append(
+            f"{where}: a changetwin FAIL needs a root_cause (ADR 0012) or root_cause_not_built"
+        )
+    if changetwin_fail and entry.root_cause is not None and not_built is not None:
+        problems.append(f"{where}: set exactly one of root_cause and root_cause_not_built")
     if entry.root_cause is not None and not changetwin_fail:
         problems.append(f"{where}: root_cause is set only for a changetwin FAIL")
+    if not_built is not None and not changetwin_fail:
+        problems.append(f"{where}: root_cause_not_built is set only for a changetwin FAIL")
     coverage = entry.dependency_coverage
     if coverage is not None:
         if workflow != Workflow.CHANGETWIN:
             problems.append(f"{where}: dependency_coverage is set only in the changetwin workflow")
         elif entry.verdict != Verdict.UNKNOWN and coverage.ratio != 1:
             problems.append(f"{where}: {entry.verdict} needs dependency_coverage ratio 1")
+    if entry.fix_hint is not None:
+        if workflow != Workflow.CHANGETWIN or entry.verdict != Verdict.UNKNOWN:
+            problems.append(f"{where}: fix_hint is set only on a changetwin UNKNOWN (ADR 0012)")
+        else:
+            problems.extend(f"{where}: {problem}" for problem in _hint_problems(entry))
+    return problems
+
+
+def _hint_problems(entry: RuleResult) -> list[str]:
+    """Check a fix hint against the gate outcome of its rule: same check, same findings."""
+    hint = entry.fix_hint
+    if hint is None:  # pragma: no cover - the caller checks
+        return []
+    failed = [
+        GateCheck(name)
+        for name, status in zip(("C1", "C2", "C3"), entry.checks.statuses(), strict=True)
+        if status == CheckStatus.FAIL
+    ]
+    problems: list[str] = []
+    if failed and hint.check != failed[0]:
+        problems.append(f"fix_hint answers {hint.check} but the first failed check is {failed[0]}")
+    if any(device.device not in entry.missing_devices for device in hint.devices):
+        problems.append("every fix_hint device must be in missing_devices")
+    if any(link.link() not in entry.missing_links for link in hint.links):
+        problems.append("every fix_hint link must be in missing_links")
+    warned = {(w.snapshot, w.file, w.line) for w in entry.related_warnings}
+    if any(line.warning_key() not in warned for line in hint.lines):
+        problems.append("every fix_hint line must match a related warning (snapshot, file, line)")
     return problems
 
 
@@ -1604,7 +2273,24 @@ def _impact_problems(rules: tuple[RuleResult, ...], impact: UnintendedImpact) ->
     return []
 
 
-_CHANGETWIN_ONLY_FIELDS: Final = ("rollback", "unintended_impact", "lint")
+def _rollout_problems(rules: tuple[RuleResult, ...], rollout: Rollout) -> list[str]:
+    """A failed gate check means intermediate states cannot be judged (ADR 0013 item 7)."""
+    gate_failed = any(CheckStatus.FAIL in entry.checks.statuses() for entry in rules)
+    if gate_failed and rollout.status not in _ROLLOUT_AFTER_GATE_FAILURE:
+        return [
+            "rollout: a failed gate check needs status incomplete_input, not_applicable "
+            "or not_checked"
+        ]
+    return []
+
+
+_PHASE_2_FIELDS: Final = ("rollback", "unintended_impact", "lint")
+"""Top-level fields added in Phase 2; :func:`check_result_complete` requires them."""
+
+_PHASE_3_FIELDS: Final = ("rollout", "lint_incomplete")
+"""Top-level fields added in Phase 3; :func:`check_result_complete_phase3` requires them."""
+
+_CHANGETWIN_ONLY_FIELDS: Final = _PHASE_2_FIELDS + _PHASE_3_FIELDS
 """Top-level :class:`ResultBody` fields that only the ``changetwin`` workflow sets."""
 
 
@@ -1620,10 +2306,14 @@ class ResultBody(_Model):
         rollback: The rollback check (ADR 0013 item 4).
         unintended_impact: Changed flows beyond R1 to R6 (ADR 0007).
         lint: Advisory ACL findings, sorted (ADR 0013 item 9).
+        rollout: The safe rollout order check (ADR 0013 item 7, Phase 3).
+        lint_incomplete: The lines and blocks the lint could not read, sorted (issue #81,
+            Phase 3). Empty means the lint read every changed ACL block.
 
-    The last three are set only in the ``changetwin`` workflow and are ``None`` (or left out) in
-    the baseline workflows and in results from before Phase 2, so older results still load.
-    :func:`check_result_complete` checks that a ``changetwin`` result has all of them.
+    The last five are set only in the ``changetwin`` workflow and are ``None`` (or left out) in
+    the baseline workflows and in older results, so those still load.
+    :func:`check_result_complete` checks that a ``changetwin`` result has the Phase 2 ones and
+    :func:`check_result_complete_phase3` the Phase 3 ones as well.
     """
 
     case_id: Identifier
@@ -1634,6 +2324,12 @@ class ResultBody(_Model):
     rollback: Rollback | None = None
     unintended_impact: UnintendedImpact | None = None
     lint: tuple[LintFinding, ...] | None = Field(default=None, max_length=1000)
+    rollout: Rollout | None = None
+    lint_incomplete: tuple[LintNotUnderstood, ...] | None = Field(default=None, max_length=1000)
+
+    @model_serializer(mode="wrap")
+    def _leave_out_absent(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        return _drop_null(handler(self), _PHASE_3_FIELDS)
 
     @model_validator(mode="after")
     def _consistent(self) -> ResultBody:
@@ -1654,10 +2350,16 @@ class ResultBody(_Model):
                 problems.extend(_rollback_problems(self.rules, self.rollback))
             if self.unintended_impact is not None:
                 problems.extend(_impact_problems(self.rules, self.unintended_impact))
+            if self.rollout is not None:
+                problems.extend(_rollout_problems(self.rules, self.rollout))
         if self.lint is not None and not _strictly_increasing(
             [finding.sort_key() for finding in self.lint]
         ):
             problems.append("lint must be sorted and listed once each")
+        if self.lint_incomplete is not None and not _strictly_increasing(
+            [item.sort_key() for item in self.lint_incomplete]
+        ):
+            problems.append("lint_incomplete must be sorted and listed once each")
         _raise_if(problems)
         return self
 
@@ -1777,11 +2479,39 @@ def check_result_complete(result: ResultBody) -> None:
     """
     if result.workflow != Workflow.CHANGETWIN:
         return
-    missing = [field for field in _CHANGETWIN_ONLY_FIELDS if getattr(result, field) is None]
+    missing = [field for field in _PHASE_2_FIELDS if getattr(result, field) is None]
     missing.extend(
         f"rules[{index}].dependency_coverage"
         for index, entry in enumerate(result.rules)
         if entry.dependency_coverage is None
+    )
+    if missing:
+        raise SchemaError(f"result {result.case_id} is missing: " + ", ".join(missing))
+
+
+def check_result_complete_phase3(result: ResultBody) -> None:
+    """Check that a ``changetwin`` result carries every Phase 2 and Phase 3 section.
+
+    On top of :func:`check_result_complete`, a ``changetwin`` result needs ``rollout`` (ADR 0013
+    item 7), ``lint_incomplete`` (issue #81) and a ``fix_hint`` on every UNKNOWN rule (ADR 0012
+    upgrade 3). The model itself already rejects a ``fix_hint`` anywhere else. Results written
+    before Phase 3 (the Phase 2 golden files) load but do not pass this check; the pipeline
+    switches to it once it writes these fields (Phase 3 tasks 6 and 8).
+
+    Args:
+        result: A validated result (or golden result body).
+
+    Raises:
+        SchemaError: If a ``changetwin`` result lacks one of these sections.
+    """
+    check_result_complete(result)
+    if result.workflow != Workflow.CHANGETWIN:
+        return
+    missing = [field for field in _PHASE_3_FIELDS if getattr(result, field) is None]
+    missing.extend(
+        f"rules[{index}].fix_hint"
+        for index, entry in enumerate(result.rules)
+        if entry.verdict == Verdict.UNKNOWN and entry.fix_hint is None
     )
     if missing:
         raise SchemaError(f"result {result.case_id} is missing: " + ", ".join(missing))

@@ -59,7 +59,7 @@ def valid_case(case_id: str = "T1-INC-DEV-01", workflow: str = "changetwin") -> 
     """A valid golden body: the committed example result without its volatile fields.
 
     For the baseline workflows the gate checks are skipped, the verdict is the Batfish verdict, and
-    the Phase 2 sections, which only the changetwin workflow sets, are left out.
+    the Phase 2 and Phase 3 sections, which only the changetwin workflow sets, are left out.
     """
     data: dict[str, Any] = json.loads(EXAMPLE_RESULT.read_text(encoding="utf-8"))
     for name in VOLATILE_FIELDS:
@@ -67,11 +67,12 @@ def valid_case(case_id: str = "T1-INC-DEV-01", workflow: str = "changetwin") -> 
     data["case_id"] = case_id
     data["workflow"] = workflow
     if workflow != "changetwin":
-        for name in ("rollback", "unintended_impact", "lint"):
+        for name in ("rollback", "unintended_impact", "lint", "rollout", "lint_incomplete"):
             data.pop(name, None)
         for entry in data["rules"]:
             entry.pop("dependency_coverage", None)
             entry.pop("root_cause", None)
+            entry.pop("fix_hint", None)
             facts = entry["batfish"]
             if entry["expect"] == "DENY":
                 fail = facts["new_ok"] and not facts["old_ok"]
