@@ -355,17 +355,35 @@ def test_saved_demo_manifest_matches_the_committed_inputs(name: str) -> None:
 
 @pytest.mark.parametrize("name", DEMO_CASES)
 def test_saved_demo_outputs_match_their_manifest_hashes(name: str) -> None:
-    """Every saved evidence file is listed in the manifest with its SHA-256, and nothing else is."""
+    """Every saved evidence file is listed in the manifest with its SHA-256, and nothing else is.
+
+    Files under ``chain/`` are earlier manifests, not outputs; each is checked apart: its name is
+    the chain hash of its content, and the head's ``prev_manifest_sha256`` names one of them.
+    """
     folder = EVIDENCE / "demo" / name
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     listed = {entry["path"]: entry["sha256"] for entry in manifest["outputs"]}
+    files = [path for path in folder.rglob("*") if path.is_file() and path.name != "manifest.json"]
+    chain = folder / ev.CHAIN_DIR
     on_disk = {
         path.relative_to(folder).as_posix(): ev.sha256_bytes(path.read_bytes())
-        for path in folder.rglob("*")
-        if path.is_file() and path.name != "manifest.json"
+        for path in files
+        if not path.is_relative_to(chain)
     }
     assert listed == on_disk
     assert len(listed) == NO_ANSWER_FILES + 3  # summary.json, summary.txt, change.diff
+
+    links = {
+        path.relative_to(chain).as_posix(): path for path in files if path.is_relative_to(chain)
+    }
+    for link_name, path in links.items():
+        assert re.fullmatch(r"[0-9a-f]{64}\.json", link_name), link_name
+        assert ev.manifest_sha256(json.loads(path.read_bytes())) == link_name.removesuffix(".json")
+    previous = manifest.get("prev_manifest_sha256")
+    if previous is None:
+        assert not links, "chain links without a prev_manifest_sha256 in the head"
+    else:
+        assert f"{previous}.json" in links
 
 
 # ------------------------------------------------------------------ inputs

@@ -106,6 +106,7 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | Item | Owner | Status | Where |
 |---|---|---|---|
 | CI integration job (cloud) + root-cause live checks | Huzaifa, Hasan | ✅ 13 Dec 2026 | #91, #93 |
+| Batfish image `test-2026.12.20.3993` (CI image-scan: new HIGH CVEs; evidence regenerated in CI; 5 scoped pebble Go stdlib exceptions until 2027-01-31, approved by the lead; golden `batfish_image` only) | Hasan, coordinator | ✅ 21 Dec 2026 | #104 |
 | Batfish image `test-2026.12.08.3965` (CI image-scan: 9 new HIGH CVEs in the old pin after the 9 Dec Trivy DB update; no new ignore entry) | Hasan | ✅ 10 Dec 2026 | #83 |
 | Records of merged PRs + agent workspace rules | Huzaifa | ✅ 4 Dec 2026 | #43 |
 | Quality upgrades plan (ADR 0012) | Huzaifa | ✅ 4 Dec 2026 | #44 |
@@ -187,6 +188,7 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 | 8 Dec 2026 | Four-member approval of the Phase 2 result format conveyed by the lead; coordinator authorised to record it | lead | `docs/approvals/phase-2-formats.md`, #71 |
 | 8 Dec 2026 | Every line and feature from now on is checked against an explicit threat checklist (OWASP Top 10 and API Top 10, injection/XSS, zip slip, ReDoS, size/time/rate limits, untrusted config and Batfish text); finish quickly to a production-ready standard | lead | this file |
 | 8 Dec 2026 | Dependabot #73 (Batfish image back to `54cb0ed`) not merged: the pinned test build `a399e6d` is required by ADR 0010 and #48 | coordinator | #73 |
+| 21 Dec 2026 | Batfish pin `test-2026.12.20.3993`; accept the 5 pebble Go stdlib findings as scoped exceptions expiring 2027-01-31; regenerate the demo evidence in GitHub Actions; golden reason approved | lead | #104, ADR 0010 |
 | 21 Dec 2026 | Phase 2 closed: tag `v0.3-engine` on `bf52256` confirmed; start Phase 3 planning; a short plain-English progress update for the supervisor | lead | `docs/phases/PHASE-2.md`, `docs/updates/2026-12-advisor-update-phase-2.md` |
 
 ## 9. Added scope (all within the approved proposal)
