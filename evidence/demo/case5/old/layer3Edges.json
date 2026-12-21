@@ -188,7 +188,7 @@
     "includeOneTableKeys": true,
     "instance": {
       "description": "Returns Layer 3 links.",
-      "instanceName": "__layer3Edges_335a7348-791d-4636-aa11-d676abcfcb47",
+      "instanceName": "__layer3Edges_dfe9809e-8b9c-423e-aa4e-5bd234808e2b",
       "longDescription": "Lists all Layer 3 edges in the network.",
       "orderedVariableNames": [
         "nodes",

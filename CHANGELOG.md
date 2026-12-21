@@ -6,6 +6,12 @@ All notable changes to ChangeTwin are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Batfish image pinned to test build `test-2026.12.20.3993` (`sha256:d4e9691b...`): the old pin `0d0fa270...`
+  (`test-2026.12.08.3965`) failed the Trivy gate on 7 fixable HIGH findings (CVE-2026-150246 in
+  `login.defs`/`passwd`; five Go `stdlib` 1.27.3 CVEs in `usr/bin/pebble`). No new Trivy ignore entry. The demo
+  evidence in `evidence/demo/` was captured on `test-2026.12.08.3965` and is not regenerated in this change.
+
 ## [v0.3-engine] - 2026-12-13 (proposed; the tag is created after the user confirms)
 
 Phase 2 (Core engine). Verification evidence is in `docs/phases/PHASE-2.md`.
