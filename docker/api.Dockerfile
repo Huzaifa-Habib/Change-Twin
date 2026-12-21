@@ -28,15 +28,18 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /src
 
-# Only the runtime dependencies from uv.lock: no dev, ml or integration group. The project itself is
-# not installed as a package (that would download the build backend, which uv.lock does not pin); its
+# The runtime dependencies from uv.lock plus the `integration` group (pybatfish), because the API runs
+# uploaded cases against the Batfish service from Phase 3 task 9; no dev or ml group. The project itself
+# is not installed as a package (that would download the build backend, which uv.lock does not pin); its
 # two packages are copied as source to /app and found through PYTHONPATH.
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev --no-install-project
+RUN uv sync --locked --no-dev --group integration --no-install-project
 
 WORKDIR /app
 COPY changetwin/ changetwin/
 COPY api/ api/
+# The lab networks' inventory and rules: every upload is checked against one of them (api/runner.py).
+COPY networks/ networks/
 RUN python -m compileall -q changetwin api
 
 # ---------------------------------------------------------------- final stage

@@ -277,6 +277,25 @@ def test_api_settings_match_the_published_web_origin() -> None:
     assert set(env["CHANGETWIN_API_ALLOWED_HOSTS"].split(",")) == {"127.0.0.1", "api"}
 
 
+def test_api_runs_against_the_pinned_batfish_service() -> None:
+    services = _services()
+    env = services["api"]["environment"]
+    assert env["CHANGETWIN_API_BATFISH_HOST"] == "batfish"
+    assert env["CHANGETWIN_API_BATFISH_PORT"] == "9996"
+    pinned = services["batfish"]["image"].split("@", maxsplit=1)[1]
+    assert env["CHANGETWIN_API_BATFISH_IMAGE"] == pinned
+    assert env["CHANGETWIN_API_GIT_COMMIT"] == "${CHANGETWIN_GIT_COMMIT:-0000000}"
+    assert env["CHANGETWIN_API_RUNS_DIR"].startswith("/tmp/")  # noqa: S108 (inside the tmpfs)
+
+
+def test_api_image_has_the_batfish_client_and_the_lab_networks() -> None:
+    instructions = _instructions(_dockerfile(_services()["api"]))
+    syncs = [ins for ins in instructions if "uv sync" in ins]
+    assert all("--group integration" in ins for ins in syncs)
+    assert not any("--group ml" in ins or "--all-groups" in ins for ins in syncs)
+    assert "COPY networks/ networks/" in instructions
+
+
 @pytest.mark.parametrize("name", ["api", "web"])
 def test_built_services_have_small_tmpfs_only(name: str) -> None:
     service = _services()[name]
@@ -369,10 +388,14 @@ def test_dockerignore_is_an_allow_list() -> None:
         "uv.lock",
         "changetwin/",
         "api/",
+        "networks/",
         "docker/nginx.conf",
         "web/",
     }
     assert {"**/.env", "**/.env.*", "web/node_modules"} <= set(lines)
+    # Of the lab networks only inventory.json and rules.yaml enter the context (Phase 3 task 9).
+    assert {"networks/*/configs", "networks/*/README.md", "networks/README.md"} <= set(lines)
+    assert lines.index("networks/*/configs") > lines.index("!networks/")
 
 
 # ---------------------------------------------------------------- nginx.conf

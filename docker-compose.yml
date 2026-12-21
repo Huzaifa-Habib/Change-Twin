@@ -76,8 +76,9 @@ services:
       start_period: 60s
 
   # The ChangeTwin API (FastAPI, api/), owner Huzaifa. Image built from docker/api.Dockerfile.
-  # It will reach Batfish as batfish:9996 over the compose network, never through the host port
-  # (the API calls Batfish from Phase 3 task 9).
+  # It reaches Batfish as batfish:9996 over the compose network, never through the host port, and runs
+  # one uploaded case at a time in a child process (Phase 3 task 9, decision D2). One uvicorn worker
+  # only: the single run slot lives in that process.
   api:
     build:
       context: .
@@ -96,11 +97,21 @@ services:
       CHANGETWIN_API_WEB_ORIGIN: "http://127.0.0.1:5173"
       # Host names the API answers to: its own healthcheck (127.0.0.1) and nginx (api) (C62).
       CHANGETWIN_API_ALLOWED_HOSTS: "127.0.0.1,api"
+      # Phase 3 task 9: the Batfish service, the digest written into each result (the same digest as
+      # the batfish image above; tests/unit/test_containers.py checks they match), the commit written
+      # into each result (0000000 means unknown; CI passes github.sha), and the runs' working folders.
+      CHANGETWIN_API_BATFISH_HOST: "batfish"
+      CHANGETWIN_API_BATFISH_PORT: "9996"
+      CHANGETWIN_API_BATFISH_IMAGE: "sha256:d4e9691bbae02cc5759ba7dbbac77c8153bf8dc958eebb2bde206860ada78f32"
+      CHANGETWIN_API_GIT_COMMIT: "${CHANGETWIN_GIT_COMMIT:-0000000}"
+      CHANGETWIN_API_RUNS_DIR: "/tmp/changetwin-runs"
     # uid/gid 10001 is the image's `changetwin` user; it owns no file in the image.
     user: "10001:10001"
     read_only: true
+    # /tmp holds the upload spool (two zips of at most 20 MiB) and one run's extracted snapshots (at most
+    # 100 MiB per zip); it is deleted when the run ends.
     tmpfs:
-      - /tmp:uid=10001,gid=10001,mode=0700,size=64m
+      - /tmp:uid=10001,gid=10001,mode=0700,size=320m
     security_opt:
       - no-new-privileges:true
     cap_drop:

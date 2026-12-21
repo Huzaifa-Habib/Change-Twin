@@ -8,6 +8,11 @@
 !uv.lock
 !changetwin/
 !api/
+# The lab networks' inventory.json and rules.yaml (the API checks uploads against them, Phase 3 task 9).
+!networks/
+networks/README.md
+networks/*/README.md
+networks/*/configs
 !docker/nginx.conf
 !web/
 
