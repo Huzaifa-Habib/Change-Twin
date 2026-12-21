@@ -918,7 +918,8 @@ def test_abandoned_outcome_is_logged_for_every_ending(caplog: pytest.LogCaptureF
     rc.log_abandoned_outcome("c1", RuleId.R2, cancelled)
     rc.log_abandoned_outcome("c1", RuleId.R2, _done(_verdicts()))
     rc.log_abandoned_outcome("c1", RuleId.R2, _done(error=OSError("snapshot folder is gone")))
-    assert [(r.levelname, r.getMessage()) for r in caplog.records] == [
+    mine = [r for r in caplog.records if r.name == "changetwin.root_cause"]
+    assert [(r.levelname, r.getMessage()) for r in mine] == [
         ("DEBUG", "case c1 rule R2: the abandoned fix check never started"),
         ("DEBUG", "case c1 rule R2: the abandoned fix check ended (result discarded)"),
         (
@@ -947,9 +948,11 @@ def test_verifier_failure_log_names_the_case(
     verifier = rc.FixVerifier(FIXTURES / "permit", tmp_path, broken, NEW_R1_FAIL, case_id="c9")
     with caplog.at_level("WARNING", logger="changetwin.root_cause"):
         verifier.verify(RuleId.R1, PERMIT_FIX)
-    assert [r.getMessage() for r in caplog.records] == [
-        "case c9 rule R1: fix verification failed: Batfish failed"
-    ]
+    assert [
+        r.getMessage()
+        for r in caplog.records
+        if r.name == "changetwin.root_cause" and r.levelname == "WARNING"
+    ] == ["case c9 rule R1: fix verification failed: Batfish failed"]
 
 
 # ---------------------------------------------------------------- the root cause

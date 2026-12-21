@@ -484,7 +484,12 @@ def test_root_cause_error_keeps_the_verdict_and_records_why(
     check_result_complete(result)
     assert result.rules[0].verdict == Verdict.FAIL
     _cause_not_built(result.rules[0].root_cause)
-    assert [r.getMessage() for r in caplog.records] == [
+    warnings = [
+        r.getMessage()
+        for r in caplog.records
+        if r.name == "changetwin.pipeline" and r.levelname == "WARNING"
+    ]
+    assert warnings == [
         "case case1 rule R1: the root cause was not built; the verdict FAIL stays: "
         "rule R1: a hop device does not fit the result format"
     ]
