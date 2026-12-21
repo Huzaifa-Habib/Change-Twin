@@ -145,3 +145,26 @@ add to the baselines' false PASS count. T1-INC-LNK-91, T2-INC-CMD-91 and T3-INC-
    T3-INC-DEV-91).** Removing an interface leaves a static route without a next hop (T1 core) or an OSPF
    `network` line that matches no interface (T3 wan-br). Watch that this raises no warning; if it does, the
    `any_warning` drafts become `UNKNOWN`. Watch the dispositions given in notes 1 to 3.
+
+## 22 Dec 2026: T2-RTE-91 and T3-RTE-92 redesigned (issue #114), before any run
+
+- **Who:** `owais-m1` (agent for Owais, M1), Phase 3 task 2 follow-up, from risk 1 of Hasan's desk review above.
+- **Before any run:** no pilot case has been given to Batfish or the pipeline, so changing a case design is still
+  allowed. The category, network, target rule and drafted `expected` (`FAIL`) of both cases are unchanged, and
+  `expected_confirmed_by` stays `null`. Nothing below is Batfish output: the dispositions are predictions from
+  the recorded experiment 8 (`docs/batfish_notes.md`). Task 12 measures them.
+- **Why:** in both old designs the target rule's traffic left on the edge router's default route towards the
+  ISP (outside the snapshot) while its destination was still a lab address. By experiment 5 that ends in
+  `INSUFFICIENT_INFO` (`changetwin` gives `UNKNOWN`) or `EXITS_NETWORK` (a false `PASS` in all three workflows),
+  never the expected `FAIL`. The new designs keep the traffic inside the lab.
+
+| Case id | Old design (21 Dec) | New design (22 Dec) | Predicted end of the target rule's trace |
+|---|---|---|---|
+| T2-RTE-91 | dc OSPF: `network 10.2.201.0 0.0.0.255 area 0` removed. Staff to dns then followed edge's OSPF default to the ISP | floor2: `ip route 10.2.201.0 255.255.255.0 Null0` added. The static route (distance 1) beats the OSPF route to the dns subnet (distance 110), and floor2 holds the staff zone, so R3's traffic is discarded at its first router. floor2 does not redistribute static routes, so no other router learns it | `NULL_ROUTED` at floor2, a `FAILURE` disposition. Experiment 8 (fixture `route_null`) gave `NULL_ROUTED[static 10.1.200.0/24 via discard]` for the same kind of line on T1 |
+| T3-RTE-92 | wan-hq: `ip route 10.3.250.8 255.255.255.255 10.3.255.18` removed. mgmt to br-acc's loopback then followed hq-edge's OSPF default to the ISP | wan-br: `ip route 10.3.250.8 255.255.255.255 10.3.255.17` added, a wrong next hop (wan-hq instead of br-core `10.3.255.22`). wan-hq still sends `10.3.250.8` to wan-br, and wan-br's static route (distance 1) beats its OSPF route to the loopback (distance 110), so wan-br sends it back to wan-hq. wan-br redistributes it into branch OSPF, but br-core keeps br-acc's intra-area route (preferred to an external one) and br-acc its connected loopback | `LOOP` (hq-mgmt, hq-core, wan-hq, wan-br, wan-hq) between two present devices, a `FAILURE` disposition. Experiment 8 (fixture `route_removed`) ended in `LOOP` (core, edge, core) on T1 |
+
+Both new edits are standard IOS `ip route` lines (a `Null0` discard route, and a next-hop address on a connected
+/30), no typo and no unsupported command. Each is a new routing block on a device of the target rule's path, so
+it is in the rule's dependency set (checked by `tests/unit/test_pilot_cases.py`). Risk 1 above no longer applies
+to these two cases; task 12 watches that the dispositions are `NULL_ROUTED` and `LOOP` as predicted, and not
+`INSUFFICIENT_INFO`. Hasan re-reviews the two designs, and a member confirms the drafts as the 21 Dec gate says.
