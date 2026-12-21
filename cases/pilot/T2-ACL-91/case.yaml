@@ -1,0 +1,12 @@
+# Pilot case (Phase 3 task 2, decision D1). D1 id: T2-ACL-P01. Interim id T2-ACL-91 until
+# DATASET_CASE_ID_PATTERN accepts the P form (task 3); the design is in tests/unit/test_pilot_cases.py.
+# expected drafted by owais-m1 for Hasan's review. Written from PROJECT_SPEC sections 6 and 7 before any run; NOT confirmed.
+# A member sets their own name in expected_confirmed_by (human gate); no case runs before that.
+id: T2-ACL-91
+topology: T2
+category: acl_violation
+change_type: ACL
+target_rule: R4
+expected: FAIL
+description: New ACL PAYROLL_OUT outbound on dc's payroll interface, allowing https to the payroll server only from the mgmt zone
+expected_confirmed_by: null

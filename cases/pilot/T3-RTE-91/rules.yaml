@@ -1,0 +1,20 @@
+# Rules R1-R6 for lab network T3 (PROJECT_SPEC section 3). Only the addresses differ from T1 and T2.
+# Branch zones (guest, staff, printer) are on br-acc; payroll, dns and mgmt are at the head office.
+# R1, R3 and R4 cross the WAN (wan-br to wan-hq). R2 leaves through hq-edge. R5 stays on br-acc.
+topology: T3
+rules:
+  - {id: R1, name: Guest to Payroll, src: guest, dst: payroll, dst_ips: [10.3.200.10],
+     apps: [https], expect: DENY, priority: 3, protected: true}
+  - {id: R2, name: Guest to Internet, src: guest, dst: internet, dst_ips: [198.51.100.10],
+     apps: [http, https], expect: ALLOW, priority: 1, protected: false}
+  - {id: R3, name: Staff to DNS, src: staff, dst: dns, dst_ips: [10.3.201.53],
+     apps: [dns], expect: ALLOW, priority: 3, protected: true}
+  - {id: R4, name: Staff to Payroll, src: staff, dst: payroll, dst_ips: [10.3.200.10],
+     apps: [https], expect: ALLOW, priority: 2, protected: true}
+  - {id: R5, name: Printer to Staff, src: printer, dst: staff, dst_ips: [10.3.20.0/24],
+     apps: [], expect: DENY, priority: 2, protected: false}
+  - {id: R6, name: Management to routers, src: mgmt,
+     dst_devices: [hq-edge, hq-core, hq-dc, hq-mgmt, wan-hq, wan-br, br-core, br-acc],
+     dst_ips: [10.3.250.1, 10.3.250.2, 10.3.250.3, 10.3.250.4, 10.3.250.5, 10.3.250.6, 10.3.250.7,
+               10.3.250.8],
+     apps: [ssh], expect: ALLOW, priority: 3, protected: true}

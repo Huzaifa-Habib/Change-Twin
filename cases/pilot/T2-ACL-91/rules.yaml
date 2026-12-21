@@ -1,0 +1,18 @@
+# Rules R1-R6 for lab network T2 (PROJECT_SPEC section 3). Loaded with changetwin.schema.load_rules.
+# Same ids, services, expectations and priorities in every network; only the 10.2.x addresses differ.
+topology: T2
+rules:
+  - {id: R1, name: Guest to Payroll, src: guest, dst: payroll, dst_ips: [10.2.200.10],
+     apps: [https], expect: DENY, priority: 3, protected: true}
+  - {id: R2, name: Guest to Internet, src: guest, dst: internet, dst_ips: [198.51.100.10],
+     apps: [http, https], expect: ALLOW, priority: 1, protected: false}
+  - {id: R3, name: Staff to DNS, src: staff, dst: dns, dst_ips: [10.2.201.53],
+     apps: [dns], expect: ALLOW, priority: 3, protected: true}
+  - {id: R4, name: Staff to Payroll, src: staff, dst: payroll, dst_ips: [10.2.200.10],
+     apps: [https], expect: ALLOW, priority: 2, protected: true}
+  - {id: R5, name: Printer to Staff, src: printer, dst: staff, dst_ips: [10.2.20.0/24],
+     apps: [], expect: DENY, priority: 2, protected: false}
+  - {id: R6, name: Management to routers, src: mgmt,
+     dst_devices: [edge, core1, core2, floor1, floor2, dc, mgmt],
+     dst_ips: [10.2.250.1, 10.2.250.2, 10.2.250.3, 10.2.250.4, 10.2.250.5, 10.2.250.6, 10.2.250.7],
+     apps: [ssh], expect: ALLOW, priority: 3, protected: true}

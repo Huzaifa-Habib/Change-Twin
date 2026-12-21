@@ -93,6 +93,11 @@ Then practise section (e) aloud until you can give it in about a minute.
 | #89 | Huzaifa (M5) | Golden regression for the demo cases (Phase 2 task 14) | [`PR-89.md`](PR-89.md) |
 | #91 | Huzaifa (M5) | Integration tests with the pinned Batfish in GitHub Actions (Phase 2 close support) | [`PR-91.md`](PR-91.md) |
 | #93 | Hasan (M3) | Root cause live checks on Batfish (ADR 0006, issue #92) | [`PR-93.md`](PR-93.md) |
+| #104 | Hasan (M2) | Batfish `test-2026.12.20.3993`, demo evidence regenerated in CI, scoped pebble exceptions | [`PR-104.md`](PR-104.md) |
+| #105 | Owais (M1) | Facts for the fix hints (Phase 3 task 1) | [`PR-105.md`](PR-105.md) |
+| #106 | Jahanzaib (M4) | Evaluation dry run (Phase 3 task 4) | [`PR-106.md`](PR-106.md) |
+| #108 | Hasan (M3) | RootCauseError handling and abandoned fix-verify log (Phase 3 task 0a, #94) | [`PR-108.md`](PR-108.md) |
+| #109 | Owais (M1) | 20 pilot case folders with drafted expected verdicts (Phase 3 task 2) | [`PR-109.md`](PR-109.md) |
 
 Packs for the other members' merged PRs (#4, #10, #19, #20, #22, #23) are written by their own agents.
 
