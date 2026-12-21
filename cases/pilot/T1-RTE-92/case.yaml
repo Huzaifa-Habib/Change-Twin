@@ -1,0 +1,12 @@
+# Pilot case (Phase 3 task 2, decision D1). D1 id: T1-RTE-P02. Interim id T1-RTE-92 until
+# DATASET_CASE_ID_PATTERN accepts the P form (task 3); the design is in tests/unit/test_pilot_cases.py.
+# expected drafted by owais-m1 for Hasan's review. Written from PROJECT_SPEC sections 6 and 7 before any run; NOT confirmed.
+# A member sets their own name in expected_confirmed_by (human gate); no case runs before that.
+id: T1-RTE-92
+topology: T1
+category: route_violation
+change_type: ROUTE
+target_rule: R6
+expected: FAIL
+description: Point core's static route to dc's loopback 10.1.250.3/32 at acc (10.1.255.10) instead of dc
+expected_confirmed_by: null
