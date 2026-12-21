@@ -2022,3 +2022,46 @@ each `chain/<name>.json` is named by the chain hash of its content (`manifest_sh
 `prev_manifest_sha256` names an existing link (or, with no previous head, that there are no links). With the
 regenerated evidence it passes for all five cases. The five pebble Go `stdlib` findings
 still fail `image-scan`: no ignore entry was added in this branch.
+
+## What an abandoned fix check can still do (issue #94, Phase 3 task 0a, 21 Dec 2026)
+
+Question: after `FixVerifier`'s time limit, the judge thread is abandoned (pybatfish cannot cancel a running
+question, experiment 9 conclusion 5). Can it still write files after the run returns?
+
+Source read, not a Batfish run (no Batfish service was needed; the pinned image stays
+`batfish/allinone@sha256:d4e9691bbae02cc5759ba7dbbac77c8153bf8dc958eebb2bde206860ada78f32`). The pinned client wheel
+`pybatfish-2026.9.17.3748-py3-none-any.whl` was downloaded from PyPI into a scratch folder; its SHA-256
+`901fca27d47ad1aba910c5771be3c78dd6ab6f90d104ab882dacf8dd093c31c2` equals the hash in `uv.lock`. In
+`pybatfish/client/session.py`, `Session.__init_snapshot_from_file` (lines 913 to 934), which `init_snapshot` uses for
+a folder, reads:
+
+```python
+        if os.path.isdir(file_to_send):
+            # delete=False because we re-open for reading
+            with tempfile.NamedTemporaryFile(delete=False) as temp_zip_file:
+                zip_dir(file_to_send, temp_zip_file)
+                tmp_file_name = file_to_send = temp_zip_file.name
+        ...
+        with open(file_to_send, "rb") as fd:
+            self.__init_snapshot_from_io(name, fd)
+
+        # Cleanup tmp file if we made one
+        if tmp_file_name is not None:
+            try:
+                os.remove(tmp_file_name)
+            except OSError:
+                ...
+                pass
+```
+
+Conclusions:
+1. Uploading a snapshot folder writes one zip of it into the system temporary folder. pybatfish removes it after a
+   successful upload. It is not removed if the upload raises, and a failed removal is ignored.
+2. `BatfishClient.collect` uploads first (after `check_snapshot_dir`), then asks questions and deletes its uniquely
+   named network (`temporary_network`). The rest of the pipeline's judge (gate and verdicts) is pure, except that it
+   reads the patched copy again.
+3. So an abandoned worker can still: finish an upload already under way (the temporary zip above), finish Batfish
+   requests already sent, and delete its own network. `FixVerifier` deletes the patched copy before `verify` returns,
+   so a later step that reads the copy fails (`check_snapshot_dir` refuses a missing folder before anything is
+   zipped). That failure is logged by `root_cause.log_abandoned_outcome`. The worker never writes the case folder,
+   the evidence or a `result.json`: only the calling thread builds and writes results.

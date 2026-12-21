@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 
 from changetwin import pipeline as pl
+from changetwin import root_cause as rc
 from changetwin.batfish_client import (
     CaseFacts,
     CaseInput,
@@ -40,8 +41,10 @@ from changetwin.batfish_client import (
 )
 from changetwin.errors import (
     BatfishInputError,
+    BatfishServiceError,
     OutOfScopeChangeError,
     PipelineError,
+    RootCauseError,
     SchemaError,
     UnsafePathError,
 )
@@ -53,6 +56,7 @@ from changetwin.schema import (
     LintCode,
     Result,
     RollbackStatus,
+    RootCause,
     RuleId,
     Snapshot,
     Verdict,
@@ -441,6 +445,136 @@ def test_root_cause_cannot_be_switched_off_for_a_fail(tmp_path: Path, t1_facts: 
         pl.run_case(_load(folder), source, STAMP, features=features)
     run = pl.run_case(_load(folder), source, STAMP, workflows=(Workflow.BATFISH_ONLY,))
     assert pl.verdict_letters(run.verdicts[Workflow.BATFISH_ONLY]) == "FPPPPP"
+
+
+# ---------------------------------------------------------------- root cause not built (issue #94)
+
+
+def _raise_root_cause_error(*args: object) -> None:
+    del args
+    raise RootCauseError("rule R1: a hop device does not fit the result format")
+
+
+def _cause_not_built(cause: RootCause | None) -> None:
+    assert cause is not None
+    assert (cause.responsible, cause.fix) == (None, None)
+    assert cause.not_found_reason == (
+        f"{pl.ROOT_CAUSE_NOT_BUILT}: rule R1: a hop device does not fit the result format"
+    )
+    assert [hop.device for hop in cause.new_path] == ["edge", "core", "dc"]
+
+
+def test_root_cause_error_keeps_the_verdict_and_records_why(
+    tmp_path: Path,
+    t1_facts: CaseFacts,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Unit: ``build_root_cause`` raising ``RootCauseError`` does not stop the run."""
+    folder = _make_case(tmp_path, FIXTURES / "permit" / "configs")
+    source = FakeSource(pl.SavedAnalysis(_with_r1_fail(t1_facts), IMAGE))
+    expected = pl.run_case(_load(folder), source, STAMP)
+    monkeypatch.setattr(pl, "build_root_cause", _raise_root_cause_error)
+    with caplog.at_level("WARNING", logger="changetwin.pipeline"):
+        run = pl.run_case(_load(folder), source, STAMP)
+    assert _letters(run) == _letters(expected) == ("FPPPPP", "FPPPPP", "FPPPPP")
+    for workflow in pl.WORKFLOWS:
+        assert run.verdicts[workflow] == expected.verdicts[workflow]
+    result = run.results[Workflow.CHANGETWIN]
+    check_result_complete(result)
+    assert result.rules[0].verdict == Verdict.FAIL
+    _cause_not_built(result.rules[0].root_cause)
+    warnings = [
+        r.getMessage()
+        for r in caplog.records
+        if r.name == "changetwin.pipeline" and r.levelname == "WARNING"
+    ]
+    assert warnings == [
+        "case case1 rule R1: the root cause was not built; the verdict FAIL stays: "
+        "rule R1: a hop device does not fit the result format"
+    ]
+
+
+@pytest.mark.parametrize("error", [ValueError("a bug"), BatfishInputError("bad folder")])
+def test_other_root_cause_errors_are_not_swallowed(
+    tmp_path: Path,
+    t1_facts: CaseFacts,
+    monkeypatch: pytest.MonkeyPatch,
+    error: Exception,
+) -> None:
+    folder = _make_case(tmp_path, FIXTURES / "permit" / "configs")
+    source = FakeSource(pl.SavedAnalysis(_with_r1_fail(t1_facts), IMAGE))
+
+    def broken(*args: object) -> None:
+        del args
+        raise error
+
+    monkeypatch.setattr(pl, "build_root_cause", broken)
+    with pytest.raises(type(error), match=str(error)):
+        pl.run_case(_load(folder), source, STAMP)
+
+
+def test_no_failing_flow_still_stops_the_run(
+    tmp_path: Path, t1_facts: CaseFacts, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The result format cannot hold a root cause without a flow yet (issue #107)."""
+    folder = _make_case(tmp_path, FIXTURES / "permit" / "configs")
+    source = FakeSource(pl.SavedAnalysis(_with_r1_fail(t1_facts), IMAGE))
+    monkeypatch.setattr(pl, "failing_flow", _raise_root_cause_error)
+    with pytest.raises(RootCauseError, match="does not fit"):
+        pl.run_case(_load(folder), source, STAMP)
+
+
+def test_live_root_cause_error_from_the_line_search_keeps_the_verdict(
+    tmp_path: Path, t1_facts: CaseFacts, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Module: the real ``build_root_cause`` raises; the live run still gives a valid result."""
+    folder = _make_case(tmp_path, FIXTURES / "permit" / "configs")
+    facts = dataclasses.replace(_with_r1_fail(t1_facts), impact=())
+    client = FakeClient(FakeLive(facts, _exp8_filters()), t1_facts)
+    monkeypatch.setattr(rc, "find_acl_line", _raise_root_cause_error)
+    run = pl.run_case(_load(folder), pl.BatfishSource(client, IMAGE), STAMP)
+    assert pl.verdict_letters(run.verdicts[Workflow.CHANGETWIN]) == "FPPPPP"
+    result = run.results[Workflow.CHANGETWIN]
+    check_result_complete(result)
+    assert Result.model_validate_json(pl.result_bytes(result)) == result
+    _cause_not_built(result.rules[0].root_cause)
+    assert client.collected == [], "no fix, so no patched copy was judged"
+
+
+def test_live_fix_check_logs_name_the_case(
+    tmp_path: Path, t1_facts: CaseFacts, caplog: pytest.LogCaptureFixture
+) -> None:
+    folder = _make_case(tmp_path, FIXTURES / "permit" / "configs")
+    facts = dataclasses.replace(_with_r1_fail(t1_facts), impact=())
+
+    @dataclass
+    class FailingClient(FakeClient):
+        def collect(self, case: CaseInput) -> CaseFacts:
+            raise BatfishServiceError("Batfish failed")
+
+    client = FailingClient(FakeLive(facts, _exp8_filters()), t1_facts)
+    with caplog.at_level("WARNING", logger="changetwin.root_cause"):
+        run = pl.run_case(_load(folder), pl.BatfishSource(client, IMAGE), STAMP)
+    cause = run.results[Workflow.CHANGETWIN].rules[0].root_cause
+    assert cause is not None
+    assert cause.fix is not None
+    assert cause.fix.status == FixStatus.NOT_VERIFIED
+    assert "case case1 rule R1: fix verification failed: Batfish failed" in [
+        r.getMessage() for r in caplog.records
+    ]
+
+
+@pytest.mark.parametrize("name", CASE_NAMES)
+def test_demo_verdicts_are_unchanged_when_root_causes_cannot_be_built(
+    name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Functional: the saved demo evidence gives the same verdicts and results."""
+    expected = _run_demo(name)
+    monkeypatch.setattr(pl, "build_root_cause", _raise_root_cause_error)
+    run = _run_demo(name)
+    assert _letters(run) == DEMO_LETTERS[name]
+    assert run.results == expected.results
 
 
 # ---------------------------------------------------------------- lint confirmation

@@ -16,8 +16,10 @@ import hashlib
 import re
 import threading
 from collections.abc import Mapping, Sequence
+from concurrent.futures import Future
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 import pytest
 from hypothesis import given, settings
@@ -848,6 +850,109 @@ def test_verifier_reports_a_stale_edit_as_not_verified(tmp_path: Path) -> None:
     )
     assert status == FixStatus.NOT_VERIFIED
     assert note.startswith("the patched copy could not be checked: ")
+
+
+def test_verifier_timeout_logs_the_abandoned_worker_with_case_and_rule(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    started = threading.Event()
+    release = threading.Event()
+    finished = threading.Event()
+    copies: list[Path] = []
+
+    def slow(copy: Path) -> tuple[RuleVerdict, ...]:
+        copies.append(copy)
+        started.set()
+        release.wait(5)
+        try:
+            # The patched copy is gone once verify() returned: a late read fails.
+            (copy / EDGE_FILE).read_text(encoding="utf-8")
+        finally:
+            finished.set()
+        return _verdicts()
+
+    verifier = rc.FixVerifier(
+        FIXTURES / "permit", tmp_path, slow, NEW_R1_FAIL, 0.5, case_id="lab-case7"
+    )
+    caplog.set_level("DEBUG", logger="changetwin.root_cause")
+    try:
+        status, note = verifier.verify(RuleId.R1, PERMIT_FIX)
+        assert started.is_set()
+        assert (status, note) == (FixStatus.NOT_VERIFIED, "timed out after 0.5 s")
+        assert not copies[0].exists(), "the copy is deleted before verify returns"
+        assert list(tmp_path.iterdir()) == []
+    finally:
+        release.set()
+    assert finished.wait(5)
+    for thread in threading.enumerate():
+        if thread.name.startswith("fix-verify"):
+            thread.join(5)
+    timeouts = [
+        r for r in caplog.records if r.levelname == "WARNING" and "timed out" in r.getMessage()
+    ]
+    assert [r.getMessage() for r in timeouts] == [
+        "case lab-case7 rule R1: fix verification timed out after 0.5 s; the worker thread is "
+        "abandoned and its result will be discarded"
+    ]
+    late = [
+        r for r in caplog.records if "abandoned fix check ended with an error" in r.getMessage()
+    ]
+    assert len(late) == 1
+    assert late[0].levelname == "WARNING"
+    assert late[0].getMessage().startswith("case lab-case7 rule R1: ")
+
+
+def _done(result: object = None, error: BaseException | None = None) -> Future[Any]:
+    future: Future[Any] = Future()
+    if error is not None:
+        future.set_exception(error)
+    else:
+        future.set_result(result)
+    return future
+
+
+def test_abandoned_outcome_is_logged_for_every_ending(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("DEBUG", logger="changetwin.root_cause")
+    cancelled: Future[Any] = Future()
+    assert cancelled.cancel()
+    rc.log_abandoned_outcome("c1", RuleId.R2, cancelled)
+    rc.log_abandoned_outcome("c1", RuleId.R2, _done(_verdicts()))
+    rc.log_abandoned_outcome("c1", RuleId.R2, _done(error=OSError("snapshot folder is gone")))
+    mine = [r for r in caplog.records if r.name == "changetwin.root_cause"]
+    assert [(r.levelname, r.getMessage()) for r in mine] == [
+        ("DEBUG", "case c1 rule R2: the abandoned fix check never started"),
+        ("DEBUG", "case c1 rule R2: the abandoned fix check ended (result discarded)"),
+        (
+            "WARNING",
+            "case c1 rule R2: the abandoned fix check ended with an error (result discarded): "
+            "snapshot folder is gone",
+        ),
+    ]
+
+
+def test_verifier_does_not_swallow_an_unexpected_judge_error(tmp_path: Path) -> None:
+    def buggy(copy: Path) -> tuple[RuleVerdict, ...]:
+        raise ValueError("a bug in the judge")
+
+    with pytest.raises(ValueError, match="a bug in the judge"):
+        _verifier(buggy, tmp_path, FIXTURES / "permit").verify(RuleId.R1, PERMIT_FIX)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_verifier_failure_log_names_the_case(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(copy: Path) -> tuple[RuleVerdict, ...]:
+        raise BatfishServiceError("Batfish failed")
+
+    verifier = rc.FixVerifier(FIXTURES / "permit", tmp_path, broken, NEW_R1_FAIL, case_id="c9")
+    with caplog.at_level("WARNING", logger="changetwin.root_cause"):
+        verifier.verify(RuleId.R1, PERMIT_FIX)
+    assert [
+        r.getMessage()
+        for r in caplog.records
+        if r.name == "changetwin.root_cause" and r.levelname == "WARNING"
+    ] == ["case c9 rule R1: fix verification failed: Batfish failed"]
 
 
 # ---------------------------------------------------------------- the root cause
