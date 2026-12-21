@@ -49,7 +49,7 @@ Turn the engine into a product a user can run, and prove it on 20 new cases. By 
   stay held (ADR 0005). #73 is never merged (ADR 0010).
 
 ### Round 1 (no shared files; run in parallel, at most 3 agents)
-#### 1. Facts for the fix hints, owner Owais (`owais-m1`)
+#### 1. [x] Facts for the fix hints, owner Owais (`owais-m1`) (done by owais-m1, review: Owais; #105)
 - Pure functions that give, for a gate finding, the device file that should exist, the two ends of a missing
   link (device and interface from the inventory), and the file, line, block and text of an unparsed line.
 - Files: `changetwin/inventory.py`, `changetwin/ios_blocks.py` (or a new M1 module), tests with Hypothesis.
@@ -65,7 +65,7 @@ Turn the engine into a product a user can run, and prove it on 20 new cases. By 
   unsafe states, safe order, "exhaustive" or "not exhaustive"), and #81's field if needed. Validators, the
   exported JSON Schemas and examples.
 - 🔔 **Human gate:** all four members review it (`docs/approvals/phase-3-formats.md`).
-#### 4. Evaluation dry run, owner Jahanzaib (`jahanzaib-m4`)
+#### 4. [x] Evaluation dry run, owner Jahanzaib (`jahanzaib-m4`) (done by jahanzaib-m4, review: Jahanzaib; #106)
 - `ml/run_eval.py` reads saved `result.json` files (demo cases and synthetic rows) and writes the summary table
   (accuracy, false PASS, unnecessary UNKNOWN per workflow) to a temporary folder. It is a dry run, so no real
   metrics are reported.

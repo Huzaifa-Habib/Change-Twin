@@ -649,3 +649,55 @@ report = lint_change(old, new, watched_acls(net.inventory, net.rules, new))
 [(f.code.value, f.line) for f in report.findings]
 # [('DENY_WITHOUT_LOG', 37), ('SHADOWING_LINE', 37)]
 ```
+
+## Facts for the fix hints (M1, `hint_facts.py`)
+Owner: Owais (agent `owais-m1`), Phase 3 task 1, ADR 0012 upgrade 3. When the coverage gate answers UNKNOWN,
+the fix hint (Phase 3 task 6, M3) says which input to supply. This module gives the hint its facts, one per
+gate finding, taken only from the inventory and the parsed configs. Every function is pure: it opens no file,
+makes no Batfish call and never writes or suggests a config line. It imports only `errors`, `inventory`,
+`ios_blocks` and `schema` (checked in `tests/unit/test_architecture.py` and `tests/unit/test_hint_facts.py`).
+
+| Gate finding | Function | Fact |
+|---|---|---|
+| C1 missing device (`missing_devices`) | `device_file_fact(inventory, device, files)` | `DeviceFileFact`: `device`, `expected_file` (`configs/<device>.cfg`), `present_files` (that device's `.cfg`/`.txt` files present; non-empty means a file is there but not usable), `file_present` |
+| C2 missing link (`missing_links`) | `link_fact(inventory, link, configs=None)` | `LinkFact` with ends `a` and `b` in the inventory's order (the link may be given either way round); each `LinkEndFact` has `device`, `interface`, `config_file` and `interface_configured` (whether that config has an `interface <name>` block; `None` without a single config) |
+| C3 related warning (`parseWarning`, `initIssues`, `undefinedReferences`) | `line_fact(configs, file, line)` | `LineFact`: `file`, `line`, `status` (`found`, `no_line`, `file_not_read`, `outside_file`), `text` exactly as in the file, `block` and `previous` (`BlockFact`: `kind`, `name`, `start`, `end`) |
+
+- The line lookup is `ParsedConfig.map_line`, the same one the gate uses, so `block` is the block the gate
+  named, and `previous` is the block that ends on the line just before (Phase 1 finding 4). A hint quotes the
+  line and does not claim it is the culprit.
+- **Untrusted text.** `text` and block names are returned as they are in the file, control characters
+  included, cut to `MAX_FACT_TEXT_CHARS` (1000) with `text_cut`/`name_cut` set. Show them as plain text and
+  escape them (for example `gate.display_text`). No regular expression runs on config text.
+- **Paths.** `config_file_name(name)` accepts only a relative name under `configs/` (back slashes read as
+  `/`; no absolute path, drive, `:`, empty, `.` or `..` part, control character, or more than 255 characters)
+  and raises `UnsafePathError` otherwise. `expected_config_file(device)` checks the device name first.
+- **Errors.** A device or link that is not in the inventory raises `SchemaError` (the gate takes both from the
+  inventory, so this means the inputs do not match). A file that is not among the configs, a warning with no
+  line, or a line outside the file is not an error: `status` says which.
+- Constants: `MAX_FACT_TEXT_CHARS`, `MAX_FILE_CHARS`, `MAX_DEVICE_CHARS`, `EXPECTED_SUFFIX`.
+
+**Example** (demo cases 1 to 3, new snapshots)
+```python
+from pathlib import Path
+from changetwin.hint_facts import device_file_fact, line_fact, link_fact
+from changetwin.inventory import load_case_inputs
+from changetwin.ios_blocks import read_snapshot
+from changetwin.schema import Link, Snapshot
+
+cases = Path("cases")
+case1 = load_case_inputs(cases / "demo/case1", base=cases)
+device_file_fact(case1.inventory(Snapshot.NEW), "core", read_snapshot(cases / "demo/case1/new"))
+# DeviceFileFact(device='core', expected_file='configs/core.cfg', present_files=())
+
+case2 = load_case_inputs(cases / "demo/case2", base=cases)
+link = Link(a="core", a_if="GigabitEthernet0/1", b="dc", b_if="GigabitEthernet0/0")
+fact = link_fact(case2.inventory(Snapshot.NEW), link, read_snapshot(cases / "demo/case2/new"))
+fact.a.device, fact.a.interface_configured, fact.b.device, fact.b.interface_configured
+# ('core', False, 'dc', True)
+
+fact = line_fact(read_snapshot(cases / "demo/case3/new"), "configs/edge.cfg", 37)
+fact.text, fact.block.kind, fact.block.name
+# (' 5 permit tcp 10.1.10.0 0.0.0.255 host 10.1.200.10 eq 443 log GUESTTAG', <BlockKind.ACL: 'acl'>,
+#  'ip access-list extended GUEST_IN')
+```

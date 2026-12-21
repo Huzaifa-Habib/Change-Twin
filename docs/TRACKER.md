@@ -13,18 +13,18 @@ decision or new item.
   rows and supervisor records are done by people.
 - Dates are real dates. "Days left" is counted from the "Last updated" date.
 
-**Last updated:** 13 Dec 2026 · **Current phase:** 2 (Core engine), all 14 tasks merged; verification recorded 13 Dec 2026; tag `v0.3-engine` proposed, waiting for the user · **Next tag:** `v0.3-engine`
+**Last updated:** 21 Dec 2026 · **Current phase:** 3 (Product & pilot), plan approved 21 Dec 2026, in progress (2 / 13 tasks merged) · **Next tag:** `v0.5-pilot`
 
 ## 1. Countdown
 
 | Milestone | Date | Days left |
 |---|---|---|
-| Objective 1 (Phase 1 closed) | 31 Jan 2027 | 54 |
-| Objective 2 (pilot, Phase 3 closed) | 31 Mar 2027 | 113 |
-| Objective 3 (150 cases + ML, Phase 4 closed) | 30 Apr 2027 | 143 |
-| Engine freeze | 31 May 2027 | 174 |
-| **Production-ready release `v1.0` (Phase 5 closed)** | **15 Jun 2027** | **189** |
-| Report & defence (Phase 6) | 30 Jun 2027 (department dates may move it) | 204 |
+| Objective 1 (Phase 1 closed) | 31 Jan 2027 | 41 |
+| Objective 2 (pilot, Phase 3 closed) | 31 Mar 2027 | 100 |
+| Objective 3 (150 cases + ML, Phase 4 closed) | 30 Apr 2027 | 130 |
+| Engine freeze | 31 May 2027 | 161 |
+| **Production-ready release `v1.0` (Phase 5 closed)** | **15 Jun 2027** | **176** |
+| Report & defence (Phase 6) | 30 Jun 2027 (department dates may move it) | 191 |
 
 ## 2. Phases at a glance
 
@@ -32,8 +32,8 @@ decision or new item.
 |---|---|---|---|---|
 | 0 Setup & foundations | to 7 Dec 2026 | `v0.0-foundation` | ✅ closed 1 Dec 2026 (#31) | 9 / 9 |
 | 1 Lab networks & proof | to 31 Jan 2027 | `v0.1-labs` | ✅ closed 5 Dec 2026 | 9 / 9 |
-| 2 Core engine M1–M3 | 1 Feb – 10 Mar 2027 | `v0.3-engine` | 🔄 in progress (plan approved 5 Dec 2026, #65) | 7 / 14 |
-| 3 Product & pilot | 1 – 31 Mar 2027 | `v0.5-pilot` | ⏳ not started | 0 |
+| 2 Core engine M1–M3 | 1 Feb – 10 Mar 2027 | `v0.3-engine` | ✅ closed 13 Dec 2026 (#95), tag confirmed 21 Dec 2026 | 14 / 14 |
+| 3 Product & pilot | 1 – 31 Mar 2027 | `v0.5-pilot` | 🔄 in progress (plan approved 21 Dec 2026, #103) | 2 / 13 |
 | 4 150 cases & ML | 15 Mar – 30 Apr 2027 | `v0.9-dataset` | ⏳ not started | 0 |
 | 5 Evaluation & hardening | 1 May – 15 Jun 2027 | `v1.0` | ⏳ not started | 0 |
 | 6 Report & defence | 15 – 30 Jun 2027 | `v1.0.x` | ⏳ not started | 0 |
@@ -82,7 +82,7 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | `nox -s verify` + `nox -s integration` green; CI green on main | ✅ at `8fec3aa`: 916 + 59 passed, CI success |
 | CHANGELOG, progress, tag `v0.1-labs` proposed and confirmed | ✅ confirmed by the user 5 Dec 2026 |
 
-## 4a. Phase 2: Core engine 🔄
+## 4a. Phase 2: Core engine ✅
 
 | # | Task | Owner | Status | PR / branch | Merged |
 |---|---|---|---|---|---|
@@ -106,6 +106,7 @@ Status key: ✅ done · 🔄 in progress · 🔍 in review (PR open) · ⛔ bloc
 | Item | Owner | Status | Where |
 |---|---|---|---|
 | CI integration job (cloud) + root-cause live checks | Huzaifa, Hasan | ✅ 13 Dec 2026 | #91, #93 |
+| Batfish image `test-2026.12.20.3993` (CI image-scan: new HIGH CVEs; evidence regenerated in CI; 5 scoped pebble Go stdlib exceptions until 2027-01-31, approved by the lead; golden `batfish_image` only) | Hasan, coordinator | ✅ 21 Dec 2026 | #104 |
 | Batfish image `test-2026.12.08.3965` (CI image-scan: 9 new HIGH CVEs in the old pin after the 9 Dec Trivy DB update; no new ignore entry) | Hasan | ✅ 10 Dec 2026 | #83 |
 | Records of merged PRs + agent workspace rules | Huzaifa | ✅ 4 Dec 2026 | #43 |
 | Quality upgrades plan (ADR 0012) | Huzaifa | ✅ 4 Dec 2026 | #44 |
@@ -187,6 +188,9 @@ Held on purpose: Dependabot #13 (TypeScript 7) and #17 (ESLint major), held by A
 | 8 Dec 2026 | Four-member approval of the Phase 2 result format conveyed by the lead; coordinator authorised to record it | lead | `docs/approvals/phase-2-formats.md`, #71 |
 | 8 Dec 2026 | Every line and feature from now on is checked against an explicit threat checklist (OWASP Top 10 and API Top 10, injection/XSS, zip slip, ReDoS, size/time/rate limits, untrusted config and Batfish text); finish quickly to a production-ready standard | lead | this file |
 | 8 Dec 2026 | Dependabot #73 (Batfish image back to `54cb0ed`) not merged: the pinned test build `a399e6d` is required by ADR 0010 and #48 | coordinator | #73 |
+| 21 Dec 2026 | Phase 3 plan approved with D1–D4 as proposed (pilot mix, background-job API, cloud clean-machine test, plain SVG topology) | lead | `docs/phases/PHASE-3.md`, #103 |
+| 21 Dec 2026 | Batfish pin `test-2026.12.20.3993`; accept the 5 pebble Go stdlib findings as scoped exceptions expiring 2027-01-31; regenerate the demo evidence in GitHub Actions; golden reason approved | lead | #104, ADR 0010 |
+| 21 Dec 2026 | Phase 2 closed: tag `v0.3-engine` on `bf52256` confirmed; start Phase 3 planning; a short plain-English progress update for the supervisor | lead | `docs/phases/PHASE-2.md`, `docs/updates/2026-12-advisor-update-phase-2.md` |
 
 ## 9. Added scope (all within the approved proposal)
 
