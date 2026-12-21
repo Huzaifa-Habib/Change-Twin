@@ -1,6 +1,6 @@
 # Phase 3: Product & pilot (Objective 2)
 
-**Status:** draft, written 21 Dec 2026, waiting for the user's approval. No code starts before approval.
+**Status:** approved by the user on 21 Dec 2026 with decisions D1–D4 as proposed, in progress.
 **Planning window:** 1 – 31 Mar 2027 (`docs/PHASES.md`). Phase 2 closed early (13 Dec 2026), so Phase 3 can start
 as soon as this plan is approved.
 **Tag on close:** `v0.5-pilot`
@@ -173,7 +173,7 @@ Turn the engine into a product a user can run, and prove it on 20 new cases. By 
 - [ ] CI (the `verify` sessions) and the `integration` job are green on `main`.
 - [ ] `CHANGELOG.md` and `docs/progress.md` updated; tag `v0.5-pilot` proposed and confirmed by the user.
 
-## Decisions for the user (proposed answers; nothing starts until approved)
+## Decisions (approved by the user on 21 Dec 2026, as proposed)
 - **D1. Pilot mix.** 20 cases, roughly the dataset's shares:
   - 5 ACL violations and 5 route violations;
   - 2 each of missing device, missing link and unsupported command;

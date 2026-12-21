@@ -1,8 +1,8 @@
 # ChangeTwin progress
 
-**Current phase:** 2 (Core engine), plan approved 5 Dec 2026, closing (tag proposed 13 Dec 2026)
-**Active:** Phase 2 close: verification evidence recorded (13 Dec 2026); waiting for the user to confirm the tag `v0.3-engine`. Master tracker: `docs/TRACKER.md`.
-**Last updated:** 13 Dec 2026
+**Current phase:** 3 (Product & pilot), plan approved 21 Dec 2026, in progress
+**Active:** Phase 3 round 0 and round 1 (see `docs/phases/PHASE-3.md`). Master tracker: `docs/TRACKER.md`.
+**Last updated:** 21 Dec 2026
 
 | Phase | Status | Tag | Evidence |
 |---|---|---|---|
