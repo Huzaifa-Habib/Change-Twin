@@ -1,0 +1,168 @@
+# ChangeTwin "clean machine" test of the full stack (Phase 3 task 5, decision D3) and Trivy scan of the two
+# app images (Phase 3 exit gate: "the app images join the same scan"; ADR 0010, docs/threat_model.md C40).
+#
+# A fresh GitHub runner builds the api and web images from docker/*.Dockerfile, starts Batfish, the API and
+# the web app with `docker compose up --wait` (every healthcheck must pass), and checks:
+#   - GET /api/health through the web app's /api/ proxy answers {"status": "ok"};
+#   - the web root answers 200 with each of the four security headers exactly once and with the exact value
+#     set in docker/nginx.conf;
+#   - every published port is bound to 127.0.0.1 only.
+# Then it scans the two built images with the same Trivy binary and gate as the image-scan job in ci.yml
+# (fixable HIGH and CRITICAL fail; accepted findings only through .trivyignore.yaml). The Batfish image is
+# scanned by ci.yml's image-scan job, which reads every digest in docker-compose.yml.
+#
+# Security notes (CLAUDE.md "Security rules", docs/threat_model.md C41, C42):
+# - Every action is pinned to a full commit SHA, the same versions as ci.yml.
+# - The workflow token is read-only; no job needs secrets. Triggered by `pull_request`, never
+#   `pull_request_target`, so a fork PR gets no write token and no secrets.
+# - No event text (PR title, branch name) is interpolated into a `run:` step.
+name: Compose
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compose-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    # Explicit `bash` gives `-eo pipefail`.
+    shell: bash
+
+env:
+  WEB_URL: "http://127.0.0.1:5173"
+  # The exact header values docker/nginx.conf sends on the app (tests/unit/test_containers.py checks
+  # the same values in the file).
+  EXPECTED_CSP: "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
+jobs:
+  compose:
+    name: compose
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that docker-compose.yml pins every pulled image by digest
+        run: bash .github/scripts/compose-images.sh docker-compose.yml
+
+      - name: Build the api and web images
+        run: |
+          docker compose version
+          docker compose build --pull api web
+          docker compose config --images
+
+      - name: Start the whole stack and wait for every healthcheck
+        run: |
+          docker compose pull --quiet batfish
+          docker compose up --detach --wait --wait-timeout 420
+          docker compose ps
+
+      - name: API health through the web app's /api/ proxy
+        run: |
+          body="$(curl --fail --silent --show-error --max-time 10 "${WEB_URL}/api/health")"
+          echo "${body}"
+          python3 -c 'import json, sys; d = json.loads(sys.argv[1]); assert d["status"] == "ok", d' "${body}"
+
+      - name: Security headers on the web root (each exactly once, exact value)
+        run: |
+          headers="${RUNNER_TEMP}/web-headers.txt"
+          status="$(curl --silent --show-error --max-time 10 --output /dev/null \
+            --dump-header "${headers}" --write-out '%{http_code}' "${WEB_URL}/")"
+          tr -d '\r' < "${headers}" > "${headers}.lf"
+          cat "${headers}.lf"
+          test "${status}" = "200" || { echo "web root answered ${status}" >&2; exit 1; }
+          check() {
+            local name="$1" expected="$2" lines
+            lines="$(grep -i "^${name}:" "${headers}.lf" || true)"
+            if [[ "$(printf '%s\n' "${lines}" | grep -c .)" -ne 1 ]]; then
+              echo "${name}: expected exactly one header, got: ${lines:-none}" >&2
+              return 1
+            fi
+            if [[ "${lines#*: }" != "${expected}" ]]; then
+              echo "${name}: expected '${expected}', got '${lines#*: }'" >&2
+              return 1
+            fi
+            echo "ok ${name}: ${expected}"
+          }
+          check "Content-Security-Policy" "${EXPECTED_CSP}"
+          check "X-Content-Type-Options" "nosniff"
+          check "Referrer-Policy" "no-referrer"
+          check "X-Frame-Options" "DENY"
+          if grep -i '^server:' "${headers}.lf" | grep -q '[0-9]'; then
+            echo "the Server header shows a version (server_tokens must be off)" >&2
+            exit 1
+          fi
+
+      - name: Security headers on an API response (no header twice)
+        run: |
+          headers="${RUNNER_TEMP}/api-headers.txt"
+          curl --fail --silent --show-error --max-time 10 --output /dev/null \
+            --dump-header "${headers}" "${WEB_URL}/api/health"
+          tr -d '\r' < "${headers}" > "${headers}.lf"
+          cat "${headers}.lf"
+          for name in Content-Security-Policy X-Content-Type-Options Referrer-Policy X-Frame-Options; do
+            count="$(grep -ci "^${name}:" "${headers}.lf" || true)"
+            test "${count}" = "1" || { echo "${name} appears ${count} times on /api/health" >&2; exit 1; }
+          done
+          grep -i "^content-security-policy: default-src 'none'" "${headers}.lf"
+
+      - name: Every published port is bound to 127.0.0.1
+        run: |
+          ports="$(docker compose ps --format '{{.Publishers}}')"
+          echo "${ports}"
+          docker compose ps --format json | python3 -c '
+          import json, sys
+          rows = [json.loads(line) for line in sys.stdin if line.strip()]
+          published = [p for r in rows for p in (r.get("Publishers") or []) if p.get("PublishedPort")]
+          assert published, "no published port found"
+          bad = [p for p in published if p.get("URL") != "127.0.0.1"]
+          assert not bad, f"ports not bound to 127.0.0.1: {bad}"
+          print("published:", sorted((p["PublishedPort"], p["TargetPort"]) for p in published))
+          '
+
+      # TODO(Phase 3 task 9): upload one demo case (old/new zip) through ${WEB_URL}/api/ and check the run
+      # result, as decision D3 asks ("one demo upload"). The upload endpoint arrives in task 9.
+
+      - name: Logs of every service (always, for diagnosis)
+        if: always()
+        run: docker compose logs --no-color --timestamps
+
+      - name: Install Trivy 0.76.2 (SHA-256 checked)
+        run: bash .github/scripts/install-trivy.sh
+
+      - name: Trivy scan of the built api and web images (fixable HIGH and CRITICAL fail the job)
+        run: |
+          mapfile -t images < <(docker compose config --images | grep -v '@sha256:')
+          if [[ "${#images[@]}" -ne 2 ]]; then
+            echo "expected the two built images (api, web), got: ${images[*]}" >&2
+            exit 1
+          fi
+          # Both images are always scanned; the job fails afterwards if either scan failed.
+          failed=()
+          for image in "${images[@]}"; do
+            echo "::group::trivy image ${image}"
+            if ! trivy image --image-src docker --scanners vuln \
+              --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --no-progress \
+              --timeout 15m --ignorefile .trivyignore.yaml "${image}"; then
+              failed+=("${image}")
+            fi
+            echo "::endgroup::"
+          done
+          if [[ "${#failed[@]}" -ne 0 ]]; then
+            echo "Trivy gate failed for: ${failed[*]}" >&2
+            exit 1
+          fi
+
+      - name: Stop the stack and delete its volumes
+        if: always()
+        run: docker compose down --volumes --remove-orphans
