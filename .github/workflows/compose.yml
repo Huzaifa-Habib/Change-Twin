@@ -147,13 +147,21 @@ jobs:
             echo "expected the two built images (api, web), got: ${images[*]}" >&2
             exit 1
           fi
+          # Both images are always scanned; the job fails afterwards if either scan failed.
+          failed=()
           for image in "${images[@]}"; do
             echo "::group::trivy image ${image}"
-            trivy image --image-src docker --scanners vuln \
+            if ! trivy image --image-src docker --scanners vuln \
               --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --no-progress \
-              --timeout 15m --ignorefile .trivyignore.yaml "${image}"
+              --timeout 15m --ignorefile .trivyignore.yaml "${image}"; then
+              failed+=("${image}")
+            fi
             echo "::endgroup::"
           done
+          if [[ "${#failed[@]}" -ne 0 ]]; then
+            echo "Trivy gate failed for: ${failed[*]}" >&2
+            exit 1
+          fi
 
       - name: Stop the stack and delete its volumes
         if: always()

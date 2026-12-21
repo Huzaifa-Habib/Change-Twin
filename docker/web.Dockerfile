@@ -7,8 +7,12 @@
 # - Both base images are pinned by digest (read with `docker buildx imagetools inspect` on 22 Dec 2026).
 # - The Node stage installs exactly web/package-lock.json (`npm ci`, no install scripts) and builds the app.
 #   Only the built files (web/dist) reach the final image: no Node, no node_modules, no source.
-# - The final stage is nginx-unprivileged: nginx runs as uid 101 and listens on 8080, so no root and no
-#   capability is needed. docker/nginx.conf sends the security headers on every response.
+# - The final stage is the official nginx alpine image, run as its `nginx` user (uid 101). Our nginx.conf
+#   listens on 8080 and keeps the pid file and temporary files in /tmp, so no root and no capability is
+#   needed. It sends the security headers on every response.
+#   (nginxinc/nginx-unprivileged 1.31.7-alpine3.24 was tried first: its newest build, 19 Oct 2026, had 33
+#   fixable HIGH/CRITICAL findings in alpine packages in the first compose CI run, 22 Dec 2026, so the newer
+#   official build of 14 Dec 2026 is used instead; ADR 0010, "bump the image first".)
 
 # ---------------------------------------------------------------- build stage
 FROM node:26.15.1-alpine3.25@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
@@ -23,9 +27,9 @@ COPY web/ ./
 RUN npm run build
 
 # ---------------------------------------------------------------- final stage
-FROM nginxinc/nginx-unprivileged:1.31.7-alpine3.24@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e AS final
+FROM nginx:1.31.11-alpine3.24@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8 AS final
 
-# The base image's user is 101; the next two steps change root-owned files, so they run as root.
+# The next two steps change root-owned files, so they run as root (the base image's default user).
 USER 0:0
 
 # Replace the whole nginx configuration (not only a conf.d file), so no default server, default page or
@@ -37,7 +41,7 @@ RUN rm -rf /etc/nginx/conf.d /etc/nginx/templates /usr/share/nginx/html /docker-
 
 COPY --from=build --chown=0:0 /web/dist /usr/share/nginx/html
 
-# The files are owned by root and only readable by nginx's user (uid 101).
+# The files are owned by root and only readable by nginx's user (uid 101, created by the base image).
 USER 101:101
 
 EXPOSE 8080

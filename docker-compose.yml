@@ -134,7 +134,7 @@ services:
     depends_on:
       api:
         condition: service_healthy
-    # uid/gid 101 is the nginx user of the nginx-unprivileged base image.
+    # uid/gid 101 is the nginx user of the nginx base image; nginx.conf needs no root (port 8080, /tmp).
     user: "101:101"
     read_only: true
     # nginx keeps its pid file and request-body buffers here (one request is at most 41 MB, nginx.conf).
