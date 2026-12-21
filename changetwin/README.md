@@ -470,6 +470,15 @@ Batfish did not fully understand, `testFilters` names the wrong line). `build_ro
   and gives `verified` only if the rule is a `changetwin` PASS on the copy and no rule that passed on the new
   snapshot fails there (`fix_status`). A timeout, a `ChangeTwinError` or a failed condition gives
   `not_verified` with the reason. The verdict is never changed.
+  On a timeout a WARNING names the case and rule, and the worker thread is abandoned (pybatfish cannot
+  cancel a question, experiment 9); `log_abandoned_outcome` logs how it ends later (WARNING on an error,
+  DEBUG otherwise) and its result is discarded. The patched copy is deleted before `verify` returns, so
+  the abandoned worker can no longer read it. What it can still do: finish a Batfish request already
+  sent in its own temporary network (deleted by `BatfishClient.collect`), and finish an upload already
+  under way, which uses pybatfish's temporary zip in the system temporary folder (pybatfish removes it
+  after a successful upload; `docs/batfish_notes.md`, issue #94 section).
+  It never writes the case folder, the evidence or a `result.json`. Any error type other than
+  `ChangeTwinError` from the judge is raised, not turned into `not_verified`.
 - *Unintended impact* (`impact_report`): the per-zone `differentialReachability` rows (experiment 9), with
   source zone, destination zone, direction, dispositions and `covered_by` (the first rule whose source zone,
   destination address and application match; applications by IANA port: https 443, http 80, ssh 22, dns 53).
@@ -522,6 +531,14 @@ never change (a test runs all five demo cases both ways). A `changetwin` FAIL wi
 
 **Fail closed.** A missing rule in the facts, an unknown disposition, a Batfish value that does not fit the
 result format, or saved evidence from other inputs raises `PipelineError`; no result is written then.
+
+**Root cause not built** (issue #94). If `build_root_cause` raises `RootCauseError` (a line or value that
+does not fit the result format), the FAIL verdict stays exactly as decided and the run goes on: the root
+cause keeps the failing flow and its paths, with no line and no fix, and `not_found_reason` reads
+`the root cause was not built: <reason>` (`ROOT_CAUSE_NOT_BUILT`, logged at WARNING with the case and
+rule). Other error types still stop the run. A `RootCauseError` from choosing the failing flow or building
+its paths also still stops it, because the result format has no root cause without a flow yet (issue
+#107, for the Phase 3 schema change).
 
 **Demo verdicts** (saved evidence, R1 to R6; rollback `unknown` in all five):
 

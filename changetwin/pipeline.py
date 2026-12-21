@@ -33,6 +33,14 @@ the line was not looked up, and no fix) and the zone-bounded impact query (``uni
 has status ``error`` with the reason). The fix is ``not_verified`` ("verification was not run")
 and lint findings keep ``batfish_confirmed`` ``None``.
 
+**When a root cause cannot be built** (issue #94): if ``build_root_cause`` raises
+:class:`~changetwin.errors.RootCauseError` (a Batfish value or a config line that does not fit the
+result format), the verdict stays exactly as decided, the run goes on, and the root cause keeps the
+failing flow and its paths with no line, no fix and a ``not_found_reason`` that starts with
+:data:`ROOT_CAUSE_NOT_BUILT` and gives the reason (logged at WARNING). Every other error still
+stops the run. A ``RootCauseError`` from choosing the failing flow or building its paths still
+stops the run: the result format has no root cause without a flow yet (issue #107).
+
 Example:
     >>> import datetime as dt
     >>> from pathlib import Path
@@ -80,12 +88,13 @@ from changetwin.batfish_client import (
 from changetwin.batfish_client import Flow as BatfishFlow
 from changetwin.change_type import classify_snapshots
 from changetwin.dependency import DependencySet, dependency_sets
-from changetwin.errors import PipelineError
+from changetwin.errors import PipelineError, RootCauseError
 from changetwin.gate import SNAPSHOT_ORDER, GateResult, SnapshotView, evaluate_gate, reason_text
 from changetwin.inventory import CaseInputs, load_case_inputs, read_configs, resolve_inside
 from changetwin.ios_blocks import ParsedConfig, read_snapshot
 from changetwin.root_cause import (
     FixVerifier,
+    FlowPair,
     Judge,
     build_root_cause,
     failing_flow,
@@ -126,6 +135,7 @@ __all__ = [
     "OFFLINE_FILTERS_REASON",
     "OFFLINE_IMPACT_REASON",
     "RESULT_FILE",
+    "ROOT_CAUSE_NOT_BUILT",
     "WORKFLOWS",
     "BatfishSource",
     "CaseAnalysis",
@@ -183,6 +193,9 @@ OFFLINE_IMPACT_REASON: Final = (
     "differentialReachability answers"
 )
 """Impact reason when the run reads saved evidence (ADR 0007)."""
+
+ROOT_CAUSE_NOT_BUILT: Final = "the root cause was not built"
+"""Start of ``not_found_reason`` when ``build_root_cause`` raised ``RootCauseError`` (issue #94)."""
 
 SHADOW_CODES: Final = frozenset({LintCode.SHADOWED_LINE, LintCode.SHADOWING_LINE})
 """The lint codes ``filterLineReachability`` can confirm (experiment 10)."""
@@ -839,15 +852,13 @@ def batfish_facts(
     )
 
 
-def _unexplained(verdict: RuleVerdict, facts: CaseFacts, reason: str) -> RootCause:
-    """A root cause with the failing flow and paths but no line, saying why."""
+def _unexplained(verdict: RuleVerdict, pair: FlowPair, reason: str) -> RootCause:
+    """A root cause with the failing flow and paths but no line, saying why.
+
+    Raises:
+        RootCauseError: If the flow or a path does not fit the result format.
+    """
     rule = verdict.rule
-    pair = failing_flow(
-        verdict.traffic.expect,
-        facts.old.rule(rule),
-        facts.new.rule(rule),
-        facts.rule_differential(rule),
-    )
     return RootCause(
         flow=schema_flow(pair.flow),
         old_path=trace_path(pair.old),
@@ -876,7 +887,15 @@ class _Context:
 def _root_cause(
     context: _Context, verdict: RuleVerdict, new: Mapping[RuleId, Verdict]
 ) -> RootCause:
-    """Build the root cause of one changetwin FAIL, checking its fix when Batfish is live."""
+    """Build the root cause of one changetwin FAIL, checking its fix when Batfish is live.
+
+    The verdict is already decided and is never changed here. A ``PipelineError`` from the
+    offline ``testFilters`` stand-in and a ``RootCauseError`` from ``build_root_cause`` give a root
+    cause without a line that says why (issue #94); any other error is raised.
+
+    Raises:
+        RootCauseError: If no failing flow can be chosen or its paths do not fit the format.
+    """
     rule = verdict.rule
     facts = context.facts
     pair = failing_flow(
@@ -893,13 +912,24 @@ def _root_cause(
             work_dir=context.work(),
             judge=judge,
             new_verdicts=new,
+            case_id=context.case.case_id,
         )
     configs = (context.snapshots[Snapshot.OLD].parsed, context.snapshots[Snapshot.NEW].parsed)
     try:
         return build_root_cause(verdict, pair, configs, context.analysis.test_filters, verifier)
     except PipelineError as exc:
         LOGGER.info("rule %s: %s", rule, exc)
-        return _unexplained(verdict, facts, str(exc))
+        return _unexplained(verdict, pair, str(exc))
+    except RootCauseError as exc:
+        LOGGER.warning(
+            "case %s rule %s: %s; the verdict %s stays: %s",
+            context.case.case_id,
+            rule,
+            ROOT_CAUSE_NOT_BUILT,
+            verdict.verdict,
+            exc,
+        )
+        return _unexplained(verdict, pair, f"{ROOT_CAUSE_NOT_BUILT}: {exc}")
 
 
 def _rule_entry(

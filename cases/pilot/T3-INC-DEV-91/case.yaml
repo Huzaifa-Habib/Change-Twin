@@ -1,0 +1,12 @@
+# Pilot case (Phase 3 task 2, decision D1). D1 id: T3-INC-DEV-P01. Interim id T3-INC-DEV-91 until
+# DATASET_CASE_ID_PATTERN accepts the P form (task 3); the design is in tests/unit/test_pilot_cases.py.
+# expected drafted by owais-m1 for Hasan's review. Written from PROJECT_SPEC sections 6 and 7 before any run; NOT confirmed.
+# A member sets their own name in expected_confirmed_by (human gate); no case runs before that.
+id: T3-INC-DEV-91
+topology: T3
+category: incomplete_device
+change_type: ROUTE
+target_rule: R4
+expected: UNKNOWN
+description: Remove the payroll subnet 10.3.200.0/24 from hq-dc's OSPF network statements; hq-core.cfg left out
+expected_confirmed_by: null
