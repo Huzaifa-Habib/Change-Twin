@@ -6,7 +6,7 @@ All notable changes to ChangeTwin are listed here. The format follows
 
 ## [Unreleased]
 
-## [v0.3-engine] - 2026-12-13 (proposed; the tag is created after the user confirms)
+## [v0.3-engine] - 2026-12-13 (tag confirmed and created 21 Dec 2026)
 
 Phase 2 (Core engine). Verification evidence is in `docs/phases/PHASE-2.md`.
 
