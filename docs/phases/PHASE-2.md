@@ -268,8 +268,8 @@ below depends on them; none of them is re-guessed here.
 - [x] `nox -s verify` and `nox -s integration` are green; CI is green on `main`. (Run in GitHub Actions on
   `main` at `94be8f6`, not on the laptop, at the lead's request: about 0.6 GB of its 7.9 GB RAM was free. The CI
   jobs are the `verify` sessions one by one.)
-- [ ] `CHANGELOG.md` and `docs/progress.md` are updated, and the tag `v0.3-engine` is proposed and confirmed by
-  the user. (Updated and proposed on 13 Dec 2026; waiting for the user's confirmation.)
+- [x] `CHANGELOG.md` and `docs/progress.md` are updated, and the tag `v0.3-engine` is proposed and confirmed by
+  the user. (Proposed on 13 Dec 2026; confirmed by the lead on 21 Dec 2026; tag `v0.3-engine` on `bf52256`.)
 
 ## Risks
 | Risk | Effect | Mitigation |
