@@ -160,6 +160,24 @@ CVE-2025-47273 (`setuptools` 70.3.0) only, so the existing `.trivyignore.yaml` e
 itself (id, package URL, expiry, statement) is unchanged and only its comment now names the new image. Its three facts were re-checked in the new image. Evidence: `docs/batfish_notes.md`, "Batfish test
 build `test-2026.12.08.3965`". No new ignore entry was added.
 
+**Image bump (21 Dec 2026, `m2/batfish-2026-12-20`).** CI job `image-scan` failed on every pull request (for
+example run 50821981173, PR #102) on the pinned `test-2026.12.08.3965` with 7 fixable HIGH findings: CVE-2026-150246
+in `login.defs` and `passwd` (ubuntu layer, installed `1:4.17.4-2ubuntu3.1`, fixed `1:4.17.4-2ubuntu3.2`), and
+CVE-2026-97044, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050 and CVE-2026-97053 in the Go `stdlib` `v1.27.3` of
+`usr/bin/pebble` (fixed in 1.27.5). Following rule 1, Hasan's agent moved `docker-compose.yml` to the newest Docker
+Hub build, `test-2026.12.20.3993` (index
+`sha256:d4e9691bbae02cc5759ba7dbbac77c8153bf8dc958eebb2bde206860ada78f32`). Trivy was not run locally this time
+(no local pull: too little disk and memory); the CI `image-scan` job of the bump pull request is the check, and its
+result is recorded in `docs/batfish_notes.md`, "Batfish test build `test-2026.12.20.3993`". The
+`.trivyignore.yaml` entry for CVE-2025-47273 is unchanged except its comment. The new image fixed the ubuntu
+finding, but the 5 Go `stdlib` findings in `usr/bin/pebble` remained, and no Batfish build with Go 1.27.5 existed.
+**Exception approved by the lead (Huzaifa) in the Claude Code session on 21 Dec 2026:** 5 entries in
+`.trivyignore.yaml` (CVE-2026-97044, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050, CVE-2026-97053), each scoped to
+`pkg:golang/stdlib@v1.27.3` and the path `usr/bin/pebble`, expiring 2027-01-31. Reason: `pebble` is the base
+image's service manager, not started by our compose entrypoint; Batfish is bound to 127.0.0.1 and receives no
+outside traffic. Re-check rule: when a Batfish build with Go >= 1.27.5 is published, re-pin and drop the entries;
+on expiry the gate fails again and the exception must be re-decided.
+
 ## Consequences
 - The scanner, the image digest and every action are fixed in the repository; a change to any of them is a
   reviewed diff.

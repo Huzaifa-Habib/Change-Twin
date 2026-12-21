@@ -10,12 +10,14 @@
 #     date Trivy no longer applies the entry and the gate fails again until it is re-reviewed.
 #
 # CVE-2025-47273 (setuptools, path traversal in setuptools.package_index.PackageIndex; fixed in 78.1.1)
-#   Image:   batfish/allinone@sha256:0d0fa270b04855894d1581769467e82aefc935927d872c0a807d11b277c459fa
-#            (test-2026.12.08.3965, pinned in docker-compose.yml on 10 Dec 2026; first added for
-#            sha256:a399e6db..., test-2026.12.02.3951, pinned by PR #48). Facts 1 to 3 below were
-#            re-checked in the new image on 10 Dec 2026 by hasan-m2-m3 (docs/batfish_notes.md, "Batfish test
-#            build test-2026.12.08.3965"): unchanged. Without this entry the gate still exits 1 on this
-#            finding only.
+#   Image:   batfish/allinone@sha256:d4e9691bbae02cc5759ba7dbbac77c8153bf8dc958eebb2bde206860ada78f32
+#            (test-2026.12.20.3993, pinned in docker-compose.yml on 21 Dec 2026; first added for
+#            sha256:a399e6db..., test-2026.12.02.3951, pinned by PR #48, and kept for sha256:0d0fa270...,
+#            test-2026.12.08.3965, PR #83). Facts 1 to 3 below were last re-checked inside an image on
+#            10 Dec 2026 (test-2026.12.08.3965; docs/batfish_notes.md, "Batfish test build
+#            test-2026.12.08.3965"). They were NOT re-checked inside test-2026.12.20.3993 (no local pull;
+#            docs/batfish_notes.md, "Batfish test build test-2026.12.20.3993"); the CI image-scan job of the
+#            bump PR is the check that the gate passes with this entry.
 #   Applies to: pkg:pypi/setuptools@70.3.0 only. Trivy reports it under the aggregated "Python" target with
 #            no file path, because it reads it from pip 26.3's own SBOM,
 #            /opt/venv/lib/python3.14/site-packages/pip/_vendor/bom.cdx.json. A `paths` scope cannot match
@@ -32,7 +34,18 @@
 #   Also: our compose entrypoint starts only Batfish (never pip or easy_install), and the container is
 #   bound to 127.0.0.1 and runs as uid 1000 with read_only, cap_drop ALL and no-new-privileges.
 #   Review by: when the next official Batfish release is published (re-scan it and drop this entry if it is
-#   clean), or 2027-01-31, whichever is first.
+#   clean), or 2027-01-31, whichever is first.#
+# CVE-2026-97044, CVE-2026-97048, CVE-2026-97049, CVE-2026-97050, CVE-2026-97053 (Go standard library
+#   net/http and mime header handling; fixed in Go 1.26.12 / 1.27.5)
+#   Image:   batfish/allinone@sha256:d4e9691bbae02cc5759ba7dbbac77c8153bf8dc958eebb2bde206860ada78f32
+#            (test-2026.12.20.3993, pinned on 21 Dec 2026). The newest Batfish build on that date; no build
+#            with Go 1.27.5 exists yet.
+#   Applies to: pkg:golang/stdlib@v1.27.3 compiled into usr/bin/pebble (the base image's service manager)
+#            only. The same ids in any other binary, package or Go version are still reported.
+#   Why accepted: our compose entrypoint starts only Batfish; the container is bound to 127.0.0.1, runs as
+#   uid 1000 with read_only, cap_drop ALL and no-new-privileges, and receives no outside traffic.
+#   Approved by the lead (Huzaifa) in the Claude Code session on 21 Dec 2026 (ADR 0010). Review by: the next
+#   Batfish build that ships Go >= 1.27.5 (re-pin and drop these entries), or 2027-01-31, whichever is first.
 vulnerabilities:
   - id: CVE-2025-47273
     purls:
@@ -44,3 +57,43 @@ vulnerabilities:
       pkg_resources from it), the installed setuptools is 84.2.1 (fixed in 78.1.1), and no package_index.py
       exists in the image. Review when the next official Batfish release is published or on 2027-01-31,
       whichever is first.
+  - id: CVE-2026-97044
+    purls:
+      - "pkg:golang/stdlib@v1.27.3"
+    paths:
+      - "usr/bin/pebble"
+    expired_at: 2027-01-31
+    statement: >-
+      Added: 2026-12-21. Reviewer: Huzaifa (lead), approved 2026-12-21 in the Claude Code session. Go stdlib v1.27.3 compiled into the base image's pebble binary; Batfish is bound to 127.0.0.1 and receives no outside traffic; no Batfish build with Go 1.27.5 exists yet. Review when such a build is published or on 2027-01-31, whichever is first.
+  - id: CVE-2026-97048
+    purls:
+      - "pkg:golang/stdlib@v1.27.3"
+    paths:
+      - "usr/bin/pebble"
+    expired_at: 2027-01-31
+    statement: >-
+      Added: 2026-12-21. Reviewer: Huzaifa (lead), approved 2026-12-21 in the Claude Code session. Go stdlib v1.27.3 compiled into the base image's pebble binary; Batfish is bound to 127.0.0.1 and receives no outside traffic; no Batfish build with Go 1.27.5 exists yet. Review when such a build is published or on 2027-01-31, whichever is first.
+  - id: CVE-2026-97049
+    purls:
+      - "pkg:golang/stdlib@v1.27.3"
+    paths:
+      - "usr/bin/pebble"
+    expired_at: 2027-01-31
+    statement: >-
+      Added: 2026-12-21. Reviewer: Huzaifa (lead), approved 2026-12-21 in the Claude Code session. Go stdlib v1.27.3 compiled into the base image's pebble binary; Batfish is bound to 127.0.0.1 and receives no outside traffic; no Batfish build with Go 1.27.5 exists yet. Review when such a build is published or on 2027-01-31, whichever is first.
+  - id: CVE-2026-97050
+    purls:
+      - "pkg:golang/stdlib@v1.27.3"
+    paths:
+      - "usr/bin/pebble"
+    expired_at: 2027-01-31
+    statement: >-
+      Added: 2026-12-21. Reviewer: Huzaifa (lead), approved 2026-12-21 in the Claude Code session. Go stdlib v1.27.3 compiled into the base image's pebble binary; Batfish is bound to 127.0.0.1 and receives no outside traffic; no Batfish build with Go 1.27.5 exists yet. Review when such a build is published or on 2027-01-31, whichever is first.
+  - id: CVE-2026-97053
+    purls:
+      - "pkg:golang/stdlib@v1.27.3"
+    paths:
+      - "usr/bin/pebble"
+    expired_at: 2027-01-31
+    statement: >-
+      Added: 2026-12-21. Reviewer: Huzaifa (lead), approved 2026-12-21 in the Claude Code session. Go stdlib v1.27.3 compiled into the base image's pebble binary; Batfish is bound to 127.0.0.1 and receives no outside traffic; no Batfish build with Go 1.27.5 exists yet. Review when such a build is published or on 2027-01-31, whichever is first.

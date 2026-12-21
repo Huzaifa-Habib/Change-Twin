@@ -1,0 +1,277 @@
+{
+  "format": "changetwin-evidence/1",
+  "case": {
+    "group": "demo",
+    "name": "case4",
+    "id": "T1-INC-CMD-02",
+    "topology": "T1",
+    "target_rule": "R1"
+  },
+  "run": {
+    "started_at": "2026-12-10T16:01:47+00:00",
+    "duration_s": 17.502,
+    "tool": "tools/evidence.py"
+  },
+  "versions": {
+    "batfish": "2026.12.08.3965",
+    "batfish_api": "0.0.0",
+    "pybatfish": "2026.09.17.3748",
+    "image": "batfish/allinone@sha256:0d0fa270b04855894d1581769467e82aefc935927d872c0a807d11b277c459fa",
+    "image_source": "docker-compose.yml (the pinned service image)"
+  },
+  "batfish_snapshots": {
+    "old": "cases/demo/case4/old",
+    "new": "cases/demo/case4/new"
+  },
+  "inputs": [
+    {
+      "path": "cases/demo/case4/case.yaml",
+      "sha256": "95d3c2cdd7d53a0d77494ca6c0c54b9912774f281e9b17a1b17f9b52906767a7",
+      "bytes": 440
+    },
+    {
+      "path": "cases/demo/case4/inventory_new.json",
+      "sha256": "7635dd2ef3aab78a37e9469bf3862ae18e1fb8522172b5c92ee0e8d02a1c4b1c",
+      "bytes": 1177
+    },
+    {
+      "path": "cases/demo/case4/inventory_old.json",
+      "sha256": "7635dd2ef3aab78a37e9469bf3862ae18e1fb8522172b5c92ee0e8d02a1c4b1c",
+      "bytes": 1177
+    },
+    {
+      "path": "cases/demo/case4/new/configs/acc.cfg",
+      "sha256": "337a60e68963af239094eeeae4cf9d3d108915f5aff8ea20b38eb860416764e3",
+      "bytes": 585
+    },
+    {
+      "path": "cases/demo/case4/new/configs/core.cfg",
+      "sha256": "2217dd2711cd0a2061cbfee00e1915ef567cd5a52288b3a67e616048f52b6b71",
+      "bytes": 1551
+    },
+    {
+      "path": "cases/demo/case4/new/configs/dc.cfg",
+      "sha256": "354431a994fcd0fe9bacbfc4547d5f7e510a12e7bd39641523eb1fd8d502ab62",
+      "bytes": 765
+    },
+    {
+      "path": "cases/demo/case4/new/configs/edge.cfg",
+      "sha256": "cde1fa0c57ea8e5c7a1e7641a366c323c4ab0afa1540760825f378a2e0a09774",
+      "bytes": 2339
+    },
+    {
+      "path": "cases/demo/case4/new/configs/mgmt.cfg",
+      "sha256": "04753d9c474fd40ca6b48fd81e3e2df5a3475eafd5d5dc55d08b40ab7ad7f89f",
+      "bytes": 586
+    },
+    {
+      "path": "cases/demo/case4/old/configs/acc.cfg",
+      "sha256": "337a60e68963af239094eeeae4cf9d3d108915f5aff8ea20b38eb860416764e3",
+      "bytes": 585
+    },
+    {
+      "path": "cases/demo/case4/old/configs/core.cfg",
+      "sha256": "2217dd2711cd0a2061cbfee00e1915ef567cd5a52288b3a67e616048f52b6b71",
+      "bytes": 1551
+    },
+    {
+      "path": "cases/demo/case4/old/configs/dc.cfg",
+      "sha256": "354431a994fcd0fe9bacbfc4547d5f7e510a12e7bd39641523eb1fd8d502ab62",
+      "bytes": 765
+    },
+    {
+      "path": "cases/demo/case4/old/configs/edge.cfg",
+      "sha256": "5f8b26e483c72f264515d26763908a53cafdc3d8eafebaef6695830be62dc359",
+      "bytes": 2271
+    },
+    {
+      "path": "cases/demo/case4/old/configs/mgmt.cfg",
+      "sha256": "04753d9c474fd40ca6b48fd81e3e2df5a3475eafd5d5dc55d08b40ab7ad7f89f",
+      "bytes": 586
+    },
+    {
+      "path": "cases/demo/case4/rules.yaml",
+      "sha256": "2ac33f0f95ceded066c1c0a0576e3da04052861c5cc53f624ac6fdcec69083ec",
+      "bytes": 1213
+    }
+  ],
+  "masking": {
+    "applied_to": "the evidence copies in this folder only; Batfish was given the input files listed above, unmasked (threat model C35)",
+    "masked_values": 0,
+    "replacement": "<masked>"
+  },
+  "outputs": [
+    {
+      "path": "change.diff",
+      "sha256": "f1eb2d516ca11c8952f2cd605e21f967c485bf6ae63ba46f82355bc071bfae63"
+    },
+    {
+      "path": "differentialReachability/R1.json",
+      "sha256": "58bc5ea5a350f6ca0fc0bc0ca3eef913e8b484e9dd6cfb846840093bf65fee5b"
+    },
+    {
+      "path": "differentialReachability/R2.json",
+      "sha256": "06b95091fd7229c435ddf5f4d9486361bd819a2a9924eb0f626680016641163f"
+    },
+    {
+      "path": "differentialReachability/R3.json",
+      "sha256": "a3af57bb8ae99865a54273b2e20c7791512d6eef4a1f3e4102b0bd7f84c11ab2"
+    },
+    {
+      "path": "differentialReachability/R4.json",
+      "sha256": "1ec70d885c992653c6ef950f95547742b6c9acdc1d9bee9b94164d96777bd069"
+    },
+    {
+      "path": "differentialReachability/R5.json",
+      "sha256": "7a0bd2e97c7dc6a62d91255d19a7f1bb9329e70c8f0c4c5935e5def16b54bf1a"
+    },
+    {
+      "path": "differentialReachability/R6.json",
+      "sha256": "11623ac91a44af224dd28dfb2061e4da37e703410938f2870b6b9ad54f65d5a9"
+    },
+    {
+      "path": "new/fileParseStatus.json",
+      "sha256": "307349cad830edd13cf8b63764294e699710d11e3a92627ec31a9101be288c94"
+    },
+    {
+      "path": "new/initIssues.json",
+      "sha256": "518a1bb8623ea04e2b93ee2726d463e01cda72d9d11f53f18604bd77b9dd5f37"
+    },
+    {
+      "path": "new/layer3Edges.json",
+      "sha256": "4ccd41fb3cecaafede7d265b243b4cbb51a368e210edf976d7c771ee611331d0"
+    },
+    {
+      "path": "new/parseWarning.json",
+      "sha256": "e2004c08f03209aa58d13eed0a47e5582a0971873fa87b0ffe24b04af7962022"
+    },
+    {
+      "path": "new/reachability/R1-FAILURE.json",
+      "sha256": "af3c66bfdeeb23fa98e45c10e299293baba1dbc2dfcbbd25c3ca4afea9aa6e2a"
+    },
+    {
+      "path": "new/reachability/R1-SUCCESS.json",
+      "sha256": "dbfed477c6edbfa272aa7041ded6b74ea7f822697065e16e612250929fc9a111"
+    },
+    {
+      "path": "new/reachability/R2-FAILURE.json",
+      "sha256": "b3a3188a95515e3210fe5e18e201dae070f6fd17dbac93786628753daac90165"
+    },
+    {
+      "path": "new/reachability/R2-SUCCESS.json",
+      "sha256": "e073205dc0234d39b8f63fbff5580d7a6d698d689f6a3ea54c886fdb8d7b9348"
+    },
+    {
+      "path": "new/reachability/R3-FAILURE.json",
+      "sha256": "5a0d049e01978f98912f98330cf4498cbc464821cebc7687d16b780677718c82"
+    },
+    {
+      "path": "new/reachability/R3-SUCCESS.json",
+      "sha256": "2957c36ec634c9d40b8e78faf00c927d407099384e03d6230c20f80a7bf989d4"
+    },
+    {
+      "path": "new/reachability/R4-FAILURE.json",
+      "sha256": "541ec315bb62338e1d5abdce7d94517789ce86cd6b6784a45e21193b180a4bf3"
+    },
+    {
+      "path": "new/reachability/R4-SUCCESS.json",
+      "sha256": "6580d69d5688ffe07271ec12566b1fc2ba0d5580158f66379bdb478de26f5d25"
+    },
+    {
+      "path": "new/reachability/R5-FAILURE.json",
+      "sha256": "fe2a0bb617c59a9e235b30f5e8587c0a98417efcc592fa0ed9e89b7912e57ec4"
+    },
+    {
+      "path": "new/reachability/R5-SUCCESS.json",
+      "sha256": "5ae87401d7291fef81b09820ce3e28502c26c25ff02d5874daa785eb17a59421"
+    },
+    {
+      "path": "new/reachability/R6-FAILURE.json",
+      "sha256": "fe1bbae39ba88015b3dde14077505364ce63152dd08fac52b4146819b010f1da"
+    },
+    {
+      "path": "new/reachability/R6-SUCCESS.json",
+      "sha256": "0498328fe4a3bdb472b5a5b93f722197b6ed0b2945358c0fe2b24a045043e6c0"
+    },
+    {
+      "path": "new/undefinedReferences.json",
+      "sha256": "737a27785fe7c817743a3dd3e84dfea440809f56221d827ed19014fbd5a31ad9"
+    },
+    {
+      "path": "old/fileParseStatus.json",
+      "sha256": "94f5da7d7ce8ac04a29d9ddda2fa5c3b6881bf9d00be8ee66f11ba01a7f74a07"
+    },
+    {
+      "path": "old/initIssues.json",
+      "sha256": "5d1253092ab7d2da4364a0dd80f2a5fa7122a898a20f7d63f86d05d455a146c0"
+    },
+    {
+      "path": "old/layer3Edges.json",
+      "sha256": "bf96f02871581fb9ab0657635242a43016ffba3b8c65b4a181edca9cf25f1d7a"
+    },
+    {
+      "path": "old/parseWarning.json",
+      "sha256": "84e5ec02770ec76d52830183ffc01b5efd8e12204c55075fdedabd5a37fc4988"
+    },
+    {
+      "path": "old/reachability/R1-FAILURE.json",
+      "sha256": "23b3a666bd9898b16a877bcf694f3a0fad1b9c8ae952088f3306c26cef308b54"
+    },
+    {
+      "path": "old/reachability/R1-SUCCESS.json",
+      "sha256": "8e235b856fad99f3438a2be4ad8759a0b68e2d3048971bc785a3cb7b929b64a1"
+    },
+    {
+      "path": "old/reachability/R2-FAILURE.json",
+      "sha256": "bfb2e9b80e7ef155afb02d68f999b563e3abf4c0efe74d1609f43c8a9ab3f454"
+    },
+    {
+      "path": "old/reachability/R2-SUCCESS.json",
+      "sha256": "87df88879aef889b4fb619709e29469fe83a2c41ab6ee4610bcbece7bea613bf"
+    },
+    {
+      "path": "old/reachability/R3-FAILURE.json",
+      "sha256": "81f05743c27ae2b9837689cf6bc44d5f1cbfec49a33139ffede7beb045f2fd30"
+    },
+    {
+      "path": "old/reachability/R3-SUCCESS.json",
+      "sha256": "c1e2418d6a78084a0ce4cc29a791db41f96219447c69ba56ebac3fbfb1470a74"
+    },
+    {
+      "path": "old/reachability/R4-FAILURE.json",
+      "sha256": "7f09837c32ad0b99177a1f3de3592dbdb67ef8f8a2e2df8892d8b3a7822b28f2"
+    },
+    {
+      "path": "old/reachability/R4-SUCCESS.json",
+      "sha256": "91977a7c1512e8582a3b6aed68f60a066153f22872a46b51907a035c49cab8f5"
+    },
+    {
+      "path": "old/reachability/R5-FAILURE.json",
+      "sha256": "bc653b1b839d83fd4f0254b089fe2179a196aa567eeb9a5eb21b1b44e273b4c4"
+    },
+    {
+      "path": "old/reachability/R5-SUCCESS.json",
+      "sha256": "1870ee900c6df3033af4b920eca71e107ebf2a58e150841facf0b0cb36d8ebd6"
+    },
+    {
+      "path": "old/reachability/R6-FAILURE.json",
+      "sha256": "108eb5548f14f0df45773fe5671b04069592d29e60b2c6668b2ab71fdbc1b1d3"
+    },
+    {
+      "path": "old/reachability/R6-SUCCESS.json",
+      "sha256": "bc2a7a9e9fc0f5d46845af4d0190664139bce5c954b5943a1da584b4aa321bfb"
+    },
+    {
+      "path": "old/undefinedReferences.json",
+      "sha256": "ad9f3eb03eecd867c52cb01c3b0e9e1258d991daa2b1e1cb04c57317a3723796"
+    },
+    {
+      "path": "summary.json",
+      "sha256": "e36755603077e78eb42fb7b16171c1a4bdc9aee4b1f5f65e277fdc22dc18503a"
+    },
+    {
+      "path": "summary.txt",
+      "sha256": "1ab7e1097bcbe2f56d0af0f8895aae182cd97118add374ba92b41e3a4f1ab9b4"
+    }
+  ]
+}
