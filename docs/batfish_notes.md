@@ -34,6 +34,7 @@ its own table):
 | 30 Nov 2026 | `sha256:54cb0ed9…` (release `2026.08.27.3685`) | `2026.08.27.3685` | `2026.9.17.3748` | first pin | table above |
 | 4 Dec 2026 (PR #48) | `sha256:a399e6db…` (`test-2026.12.02.3951`) | `2026.12.02.3951` | `2026.9.17.3748` | release image fails the Trivy gate (1,290 findings, issue #40) | "Batfish test build `test-2026.12.02.3951`" |
 | 10 Dec 2026 | `sha256:0d0fa270b04855894d1581769467e82aefc935927d872c0a807d11b277c459fa` (`test-2026.12.08.3965`) | `2026.12.08.3965` | `2026.9.17.3748` | 9 new fixable HIGH ubuntu findings in `test-2026.12.02.3951` | "Batfish test build `test-2026.12.08.3965`" |
+| 21 Dec 2026 | `sha256:d4e9691bbae02cc5759ba7dbbac77c8153bf8dc958eebb2bde206860ada78f32` (`test-2026.12.20.3993`) | `2026.12.20.3993` (image label; the service was not run locally) | `2026.9.17.3748` | 7 new fixable HIGH findings (login.defs/passwd, Go stdlib) in `test-2026.12.08.3965` | "Batfish test build `test-2026.12.20.3993`" |
 
 ## Ports
 
@@ -1906,3 +1907,60 @@ After every test no network with the test prefix was left. Per-test times (JUnit
 
 **Not measured here.** The tests do not show what the timed-out verification thread did after the time limit
 (the pipeline does not log it); they only show it ended and left no network.
+
+## Batfish test build `test-2026.12.20.3993` (Trivy HIGH CVEs, 21 Dec 2026)
+
+**Why.** CI job `image-scan` failed on every pull request, for example run 50821981173 (PR #102). Its log, read
+with `gh run view 50821981173 --log-failed`, shows the unchanged gate flags and, for the pinned
+`batfish/allinone@sha256:0d0fa270…` (`test-2026.12.08.3965`, ubuntu 26.04):
+
+- ubuntu target: `Total: 2 (HIGH: 2, CRITICAL: 0)`, rows `login.defs` and `passwd`, `CVE-2026-150246`, installed
+  `1:4.17.4-2ubuntu3.1`, fixed `1:4.17.4-2ubuntu3.2`;
+- `usr/bin/pebble (gobinary)`: `Total: 5 (HIGH: 5, CRITICAL: 0)`, package `stdlib`, installed `v1.27.3`,
+  `CVE-2026-97044`, `CVE-2026-97048`, `CVE-2026-97049`, `CVE-2026-97050` and `CVE-2026-97053` (fixed `1.27.5`;
+  some also list `1.26.12`);
+- the `Python` target: `0` (the CVE-2025-47273 entry in `.trivyignore.yaml` still applies);
+- `Process completed with exit code 1`.
+
+All seven findings have a fixed version, so the fix is rule 1 of ADR 0010 (bump the digest), not an ignore entry.
+
+| Item | Value | How it was obtained (21 Dec 2026) |
+|---|---|---|
+| Newest tags on Docker Hub | `test-2026.12.20.3993` (index, updated `2026-12-21T05:08:40Z`), and before it `test-2026.12.20.3992` (`2026-12-20T22:23Z`) and `test-2026.12.20.3991` (`2026-12-20T19:19Z`). Only `test-2026.12.20.3993` was considered | `https://hub.docker.com/v2/repositories/batfish/allinone/tags?page_size=8&ordering=last_updated` |
+| Image (OCI index digest) | `batfish/allinone@sha256:d4e9691bbae02cc5759ba7dbbac77c8153bf8dc958eebb2bde206860ada78f32` (media type `application/vnd.oci.image.index.v1+json`; the Docker Hub tag API gives the same digest) | `docker buildx imagetools inspect batfish/allinone:test-2026.12.20.3993` |
+| linux/amd64 manifest | `sha256:5420a6fe346208b4d34179e4765ec6c5f3a278ea313e6df8e6f4a502b6f83cca` | same `imagetools inspect` output |
+| linux/arm64 manifest | `sha256:c6b5509c6727fd1b4206b86ee7aa2b24f34b5f2bfeda5b163f080557b8ce993d` | same |
+| Image created | `2026-12-21T05:02:30.599019188Z` | `docker buildx imagetools inspect <index digest> --format '{{json (index .Image "linux/amd64")}}'` (reads the config blob only; no layers pulled) |
+| Labels | `org.batfish.batfish-version=2026.12.20.3993`, `org.batfish.batfish-tag=faac4ce`, `org.batfish.pybatfish-tag=b289ed2` (same as the previous pin), `org.batfish.allinone-tag=faac4ce_b289ed2`, base `ubuntu` `26.04` | same |
+| Entrypoint | `["./wrapper.sh"]` (unchanged; our compose file replaces it) | same |
+| pybatfish on PyPI | newest `2026.9.17.3748` (unchanged), so `uv.lock` does not change | `https://pypi.org/pypi/pybatfish/json` |
+
+**Not done locally, and why.** The coordinator reported about 0.6 GB of free memory of 7.9 GB and very little free disk on the laptop.
+So the image (over 1 GB) was not pulled, and no Batfish was started. Trivy is installed on the laptop but was
+not run: a remote scan still downloads every layer and the vulnerability databases, and the team keeps Trivy
+scans in CI to save disk. Therefore the service
+version, the Java and Python versions inside the image, the package versions of the fixed findings, the
+`setuptools` facts behind the `.trivyignore.yaml` entry, `wrapper.sh` and the `ubuntu` user (uid 1000) were
+**not** re-checked in this image. The checks are the CI jobs of the bump pull request: `image-scan` (Trivy, same
+flags, reads the pin from `docker-compose.yml`) and `Integration` (`nox -s integration` on the compose digest).
+Their real results are added below once they have run.
+
+**Demo evidence.** `evidence/demo/` is **not** regenerated in this change. It was captured on
+`test-2026.12.08.3965` (`versions.batfish` `2026.12.08.3965`, `versions.image` `sha256:0d0fa270…` in every
+`manifest.json`), and it stays as it is: nothing here edits Batfish output. Effect on the checks, from reading
+the tests on 21 Dec 2026:
+
+- Offline checks do **not** need the evidence image to equal the compose pin. `nox -s regression`
+  (`changetwin.golden check`) and `tests/unit/test_pipeline.py` take `batfish_image` from the evidence manifest,
+  so the golden files and the unit test constant still name `sha256:0d0fa270…` and stay consistent.
+- Two **integration** tests do compare the live service with the saved evidence:
+  `tests/integration/test_evidence.py::test_case1_evidence_regenerates_identically` asserts
+  `manifest["versions"] == saved_manifest["versions"]` (this includes `batfish` and `image`, and the new image is
+  read from `docker-compose.yml`), and `tests/integration/test_batfish_client.py` asserts
+  `live.versions.batfish == saved.versions.batfish` for the demo cases. With the new pin these compare
+  `2026.12.20.3993` with the saved `2026.12.08.3965`.
+
+So the evidence has to be regenerated on the new image by `python -m tools.evidence` against a live Batfish
+(as in PR #83), followed by `nox -s update-golden` with the user's approval (the golden `batfish_image` would
+change) and the expected versions in `tests/unit/test_pipeline.py` and `tests/unit/test_batfish_client.py`. That
+needs a machine with enough memory and is left to the coordinator.
