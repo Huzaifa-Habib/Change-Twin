@@ -1,8 +1,8 @@
 # ChangeTwin progress
 
 **Current phase:** 3 (Product & pilot), plan approved 21 Dec 2026, in progress
-**Active:** Phase 3 round 0 and round 1 (tasks 1 and 4 merged: #105, #106). Master tracker: `docs/TRACKER.md`.
-**Last updated:** 21 Dec 2026
+**Active:** Phase 3 round 0 and round 1 (merged: task 1 #105, task 4 #106, task 0a #108, task 2 folders #109; running: task 3 schema, Hasan's review of the pilot drafts). Master tracker: `docs/TRACKER.md`.
+**Last updated:** 22 Dec 2026
 
 | Phase | Status | Tag | Evidence |
 |---|---|---|---|
