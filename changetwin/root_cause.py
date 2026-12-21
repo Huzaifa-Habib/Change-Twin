@@ -52,7 +52,7 @@ import ipaddress
 import logging
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from dataclasses import dataclass
 from pathlib import Path
@@ -121,6 +121,7 @@ __all__ = [
     "hop_filter",
     "impact_report",
     "impact_unavailable",
+    "log_abandoned_outcome",
     "schema_flow",
     "start_location",
     "trace_path",
@@ -879,14 +880,54 @@ def fix_status(
     )
 
 
+def log_abandoned_outcome(
+    case_id: str, rule: RuleId, future: Future[Sequence[RuleVerdict]]
+) -> None:
+    """Log how an abandoned fix check ended; its result is never used (issue #94).
+
+    :class:`FixVerifier` attaches this as a done-callback when the time limit passes, so the end
+    of the worker thread is never silent. It runs in the worker thread (or at once, if the work
+    already ended) and only logs.
+
+    Args:
+        case_id: The case the fix check was for.
+        rule: The FAIL rule the fix was for.
+        future: The abandoned judge's future.
+    """
+    if future.cancelled():
+        LOGGER.debug("case %s rule %s: the abandoned fix check never started", case_id, rule)
+        return
+    error = future.exception()
+    if error is not None:
+        LOGGER.warning(
+            "case %s rule %s: the abandoned fix check ended with an error (result discarded): %s",
+            case_id,
+            rule,
+            error,
+        )
+        return
+    LOGGER.debug("case %s rule %s: the abandoned fix check ended (result discarded)", case_id, rule)
+
+
 @dataclass(frozen=True)
 class FixVerifier:
     """Checks a proposed fix on a patched copy of the new snapshot, within a time limit.
 
     The copy is made in a fresh temporary folder inside ``work_dir`` and deleted afterwards; the
     new snapshot folder is only read (``changetwin.ios_blocks.patched_copy``). The judge runs in a
-    worker thread; when the time limit passes, the fix is ``not_verified`` ("timed out") and the
-    run is left to finish on its own (pybatfish cannot cancel a running question, experiment 9).
+    worker thread; when the time limit passes, the fix is ``not_verified`` ("timed out"), a
+    WARNING names the case and rule, and the worker is abandoned: pybatfish cannot cancel a
+    running question (``docs/batfish_notes.md`` experiment 9), so it is left to finish on its own,
+    and :func:`log_abandoned_outcome` logs how it ended. Its result is discarded.
+
+    What an abandoned worker can still do: the pipeline's judge only reads files and talks to
+    Batfish. It may finish a Batfish request already sent (in its own uniquely named network,
+    which ``BatfishClient.collect`` deletes when it ends), and an upload already under way may
+    still use the temporary zip that pybatfish writes to the system temporary folder and removes
+    after a successful upload (``docs/batfish_notes.md``, issue #94). It can no longer read the
+    patched copy, which is deleted before :meth:`verify` returns, so a later step fails (and is
+    logged). It never writes the case folder, the evidence or ``result.json``: results are built
+    and written only by the calling thread.
 
     Attributes:
         new_dir: The new snapshot folder (with ``configs/``).
@@ -894,6 +935,7 @@ class FixVerifier:
         judge: Runs Batfish, the gate and the ``changetwin`` verdicts on a folder.
         new_verdicts: Every rule's ``changetwin`` verdict on the new snapshot.
         time_limit: Seconds to wait for the judge.
+        case_id: The case id, for the log.
     """
 
     new_dir: Path
@@ -901,6 +943,7 @@ class FixVerifier:
     judge: Judge
     new_verdicts: Mapping[RuleId, Verdict]
     time_limit: float = DEFAULT_VERIFY_SECONDS
+    case_id: str = "-"
 
     def verify(self, rule: RuleId, edits: Sequence[LineEdit]) -> tuple[FixStatus, str]:
         """Apply the fix to a copy, judge it, and say whether it is verified.
@@ -917,14 +960,26 @@ class FixVerifier:
                 executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="fix-verify")
                 try:
                     future = executor.submit(self.judge, copy)
-                    patched = future.result(timeout=self.time_limit)
+                    try:
+                        patched = future.result(timeout=self.time_limit)
+                    except FutureTimeoutError:
+                        LOGGER.warning(
+                            "case %s rule %s: fix verification timed out after %s s; "
+                            "the worker thread is abandoned and its result will be discarded",
+                            self.case_id,
+                            rule,
+                            self.time_limit,
+                        )
+                        future.add_done_callback(
+                            lambda done: log_abandoned_outcome(self.case_id, rule, done)
+                        )
+                        raise
                 finally:
                     executor.shutdown(wait=False, cancel_futures=True)
         except FutureTimeoutError:
-            LOGGER.warning("fix verification for %s timed out after %s s", rule, self.time_limit)
             return FixStatus.NOT_VERIFIED, f"timed out after {self.time_limit:g} s"
         except ChangeTwinError as exc:
-            LOGGER.warning("fix verification for %s failed: %s", rule, exc)
+            LOGGER.warning("case %s rule %s: fix verification failed: %s", self.case_id, rule, exc)
             return FixStatus.NOT_VERIFIED, reason_text(
                 f"the patched copy could not be checked: {exc}"
             )

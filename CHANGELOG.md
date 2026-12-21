@@ -6,7 +6,15 @@ All notable changes to ChangeTwin are listed here. The format follows
 
 ## [Unreleased]
 
-## [v0.3-engine] - 2026-12-13 (proposed; the tag is created after the user confirms)
+### Changed
+- Batfish image pinned to test build `test-2026.12.20.3993` (`sha256:d4e9691b...`, #104): the old pin `0d0fa270...`
+  (`test-2026.12.08.3965`) failed the Trivy gate on 7 fixable HIGH findings. The new build fixes the ubuntu
+  finding (CVE-2026-150246); the five Go `stdlib` 1.27.3 findings in `usr/bin/pebble` are scoped, expiring
+  exceptions (until 2027-01-31) approved by the lead on 21 Dec 2026 (ADR 0010). The demo evidence was regenerated
+  on the new image in GitHub Actions (`evidence-regen.yml`) and committed unchanged; the hash chain gained its
+  first link; the golden files changed only in `tool_versions.batfish_image` (approved by the lead).
+
+## [v0.3-engine] - 2026-12-13 (tag confirmed and created 21 Dec 2026)
 
 Phase 2 (Core engine). Verification evidence is in `docs/phases/PHASE-2.md`.
 

@@ -86,7 +86,7 @@
     "includeOneTableKeys": true,
     "instance": {
       "description": "Returns flows that are successful in one snapshot but not in another.",
-      "instanceName": "__differentialReachability_fcb194ea-42fb-4379-8130-3b2945fa258b",
+      "instanceName": "__differentialReachability_606e4f91-5aab-441a-9b04-1b44e34487fb",
       "longDescription": "Searches across all possible flows in the network, with the specified header and path constraints, and returns example flows that are successful in one snapshot and not the other. This is a differential question and the reference snapshot to compare against must be provided in the call to answer().",
       "orderedVariableNames": [
         "pathConstraints",

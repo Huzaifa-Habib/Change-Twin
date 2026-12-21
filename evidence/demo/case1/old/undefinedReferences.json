@@ -63,7 +63,7 @@
     "includeOneTableKeys": true,
     "instance": {
       "description": "Identifies undefined references in configuration.",
-      "instanceName": "__undefinedReferences_9113f330-6cd2-42db-a2c1-10468594cdce",
+      "instanceName": "__undefinedReferences_844d0655-5dd3-4551-8c52-06325863b8a1",
       "longDescription": "Finds configurations that have references to named structures (e.g., ACLs) that are not defined. Such occurrences indicate errors and can have serious consequences in some cases.",
       "orderedVariableNames": [],
       "tags": [

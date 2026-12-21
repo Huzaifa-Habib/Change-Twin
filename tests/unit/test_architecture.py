@@ -56,6 +56,9 @@ ALLOWED_IMPORTS_ONLY: dict[str, frozenset[str]] = {
     "changetwin/acl_lint.py": frozenset(
         {"pydantic", "changetwin.errors", "changetwin.ios_blocks", "changetwin.schema"}
     ),
+    "changetwin/hint_facts.py": frozenset(
+        {"changetwin.errors", "changetwin.inventory", "changetwin.ios_blocks", "changetwin.schema"}
+    ),
     "changetwin/root_cause.py": frozenset(
         {
             "pydantic",
@@ -84,7 +87,15 @@ JOBLIB_LOAD_ALLOWED: frozenset[str] = frozenset({"ml/train.py"})
 CHANGETWIN_LAYERS: tuple[frozenset[str], ...] = (
     frozenset({"errors", "schema", "masking"}),  # formats and shared helpers
     frozenset(  # M1 input and inventory, plus the M4/M5 leaf modules that use only the formats
-        {"ios_blocks", "inventory", "dependency", "change_type", "acl_lint", "features"}
+        {
+            "ios_blocks",
+            "inventory",
+            "dependency",
+            "change_type",
+            "acl_lint",
+            "features",
+            "hint_facts",
+        }
     ),
     frozenset({"batfish_client"}),  # M2
     frozenset({"gate", "verdict", "root_cause"}),  # M3 engine

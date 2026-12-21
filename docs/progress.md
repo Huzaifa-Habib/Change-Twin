@@ -1,21 +1,21 @@
 # ChangeTwin progress
 
-**Current phase:** 2 (Core engine), plan approved 5 Dec 2026, closing (tag proposed 13 Dec 2026)
-**Active:** Phase 2 close: verification evidence recorded (13 Dec 2026); waiting for the user to confirm the tag `v0.3-engine`. Master tracker: `docs/TRACKER.md`.
-**Last updated:** 13 Dec 2026
+**Current phase:** 3 (Product & pilot), plan approved 21 Dec 2026, in progress
+**Active:** Phase 3 round 0 and round 1 (merged: task 1 #105, task 4 #106, task 0a #108, task 2 folders #109; running: task 3 schema, Hasan's review of the pilot drafts). Master tracker: `docs/TRACKER.md`.
+**Last updated:** 22 Dec 2026
 
 | Phase | Status | Tag | Evidence |
 |---|---|---|---|
 | 0 Setup & foundations | closed | `v0.0-foundation` | `docs/phases/PHASE-0.md` |
 | 1 Lab networks & proof | closed | `v0.1-labs` | `docs/phases/PHASE-1.md` |
-| 2 Core engine | closing: tag proposed | `v0.3-engine` (proposed) | `docs/phases/PHASE-2.md` |
-| 3 Product & pilot | not started | | |
+| 2 Core engine | closed | `v0.3-engine` | `docs/phases/PHASE-2.md` |
+| 3 Product & pilot | in progress (plan approved 21 Dec 2026) | | |
 | 4 150 cases & ML | not started | | |
 | 5 Evaluation & hardening | not started | | |
 | 6 Report & defence | not started | | |
 
 ## Next step
-Phase 2: all 14 tasks merged (#66, #68–#72, #75, #77–#79, #82, #85, #87, #89), plus the Batfish image bump (#83), the cloud integration job (#91) and the root-cause live checks (#93). Verification evidence recorded on 13 Dec 2026 in `docs/phases/PHASE-2.md`. Next: the user confirms the tag `v0.3-engine`, then Phase 3 planning (Product & pilot).
+Phase 3 (plan approved 21 Dec 2026, decisions D1–D4 as proposed). Merged: Batfish pin `test-2026.12.20.3993` with the CI-regenerated demo evidence (#104), task 1 hint facts (#105), task 4 evaluation dry run (#106). Next: round 0 (#94, #81, Dependabot), tasks 2, 3 and 5.
 
 ## Open questions
 - Licence (D8): no licence file for now, so all rights are reserved. Revisit with the supervisor in Phase 6.
