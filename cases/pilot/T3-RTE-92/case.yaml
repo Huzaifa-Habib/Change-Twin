@@ -8,5 +8,5 @@ category: route_violation
 change_type: ROUTE
 target_rule: R6
 expected: FAIL
-description: Remove wan-hq's static route to br-acc's loopback 10.3.250.8/32
+description: Add a host route on wan-br to br-acc's loopback 10.3.250.8/32 pointing back over the WAN at wan-hq (10.3.255.17) instead of br-core
 expected_confirmed_by: null

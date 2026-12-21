@@ -20,8 +20,9 @@ No Batfish is needed, and no case is run: the expected verdicts are drafts writt
 - ``cases/pilot/LOG.md`` lists every case with an empty "confirmed by" cell.
 
 **Case ids.** D1 names the pilot ids with a ``P`` number (``T2-RTE-P01``). The schema's
-``DATASET_CASE_ID_PATTERN`` (``Tn-<code>-NN``) rejects that form, so until task 3 widens it each
-case uses the interim id ``Tn-<code>-9k`` for ``Pk`` (``T2-RTE-P01`` is ``T2-RTE-91``). The Phase 4
+``DATASET_CASE_ID_PATTERN`` (``Tn-<code>-NN``) did not accept that form when the folders were made,
+so until task 3 widens it and the folders are renamed each case uses the interim id
+``Tn-<code>-9k`` for ``Pk`` (``T2-RTE-P01`` is ``T2-RTE-91``). The Phase 4
 generator numbers at most 15 cases per category and network, so the 9x range cannot collide.
 """
 
@@ -148,6 +149,7 @@ T2_PAYROLL_OUT = (
     " 30 permit ip any any\n"
     "!\n"
 )
+T2_FLOOR2_TAIL = " network 10.2.20.0 0.0.0.255 area 0\n!\nend\n"
 
 
 def _before(file: str, anchor: str, line: str) -> Edit:
@@ -229,8 +231,11 @@ DESIGNS: tuple[PilotDesign, ...] = (
     ),
     PilotDesign(
         "T2-RTE-91", "T2-RTE-P01", "T2", Category.ROUTE_VIOLATION, ChangeType.ROUTE, "R3",
-        (_drop("dc.cfg", " network 10.2.201.0 0.0.0.255 area 0\n"),),
-        (("dc", OSPF),),
+        # Redesigned 22 Dec 2026 (issue #114): was dc's dns `network` line removed, which sent the
+        # traffic on edge's default to the ISP. A discard route at floor2 drops it inside the lab.
+        (Edit("floor2.cfg", T2_FLOOR2_TAIL, T2_FLOOR2_TAIL.replace(
+            "!\nend\n", "!\nip route 10.2.201.0 255.255.255.0 Null0\n!\nend\n")),),
+        (("floor2", "ip route 10.2.201.0 255.255.255.0 Null0"),),
     ),
     PilotDesign(
         "T2-INC-DEV-91", "T2-INC-DEV-P01", "T2", Category.INCOMPLETE_DEVICE, ChangeType.ACL, "R5",
@@ -276,8 +281,12 @@ DESIGNS: tuple[PilotDesign, ...] = (
     ),
     PilotDesign(
         "T3-RTE-92", "T3-RTE-P02", "T3", Category.ROUTE_VIOLATION, ChangeType.ROUTE, "R6",
-        (_drop("wan-hq.cfg", "ip route 10.3.250.8 255.255.255.255 10.3.255.18\n"),),
-        (("wan-hq", "ip route 10.3.250.8 255.255.255.255 10.3.255.18"),),
+        # Redesigned 22 Dec 2026 (issue #114): was wan-hq's static route to br-acc's loopback
+        # removed, which sent the traffic on hq-edge's default to the ISP. wan-br's new host route
+        # points back over the WAN at wan-hq, so the traffic loops between wan-hq and wan-br.
+        (_after("wan-br.cfg", "ip route 0.0.0.0 0.0.0.0 10.3.255.17",
+                "ip route 10.3.250.8 255.255.255.255 10.3.255.17"),),
+        (("wan-br", "ip route 10.3.250.8 255.255.255.255 10.3.255.17"),),
     ),
     PilotDesign(
         "T3-INC-DEV-91", "T3-INC-DEV-P01", "T3", Category.INCOMPLETE_DEVICE, ChangeType.ROUTE, "R4",
@@ -376,12 +385,15 @@ def test_ids_are_unique_and_never_a_demo_id() -> None:
 
 @pytest.mark.parametrize("design", DESIGNS, ids=CASE_IDS)
 def test_interim_id_maps_to_the_d1_id(design: PilotDesign) -> None:
-    """``Tn-<code>-9k`` stands for D1's ``Tn-<code>-Pk`` until the id pattern is widened."""
+    """``Tn-<code>-9k`` stands for D1's ``Tn-<code>-Pk`` until the folders are renamed."""
     assert re.fullmatch(DATASET_CASE_ID_PATTERN, design.case_id)
     prefix, number = design.case_id.rsplit("-", 1)
     assert number.startswith("9")
     assert design.d1_id == f"{prefix}-P0{number[1]}"
-    assert re.fullmatch(DATASET_CASE_ID_PATTERN, design.d1_id) is None
+    # No assertion on whether the pattern accepts the P form (issue #115). The old check that it
+    # rejected `Tn-<code>-Pk` described an interim limitation, not product behaviour, and fails once
+    # PR #113 widens DATASET_CASE_ID_PATTERN; #113 has its own tests that P ids are accepted. This
+    # test passes with either pattern. The `-9k` to `-Pk` folder rename follows after #113 merges.
 
 
 # ---------------------------------------------------------------- case.yaml and folders

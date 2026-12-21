@@ -8,5 +8,5 @@ category: route_violation
 change_type: ROUTE
 target_rule: R3
 expected: FAIL
-description: Remove the dns subnet 10.2.201.0/24 from dc's OSPF network statements
+description: Add a discard route (Null0) for the dns subnet 10.2.201.0/24 on floor2, the staff zone's router
 expected_confirmed_by: null
