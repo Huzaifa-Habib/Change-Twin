@@ -199,6 +199,8 @@ jobs:
   # listed one by one in .trivyignore.yaml, each scoped to one package URL, with a reason and an expiry
   # date (ADR 0010, "How to handle a Trivy finding"). Trivy reads a YAML ignore file only when it is named
   # with --ignorefile, so the flag is passed explicitly; an expired entry stops matching and the job fails.
+  # The api and web images are built from docker/*.Dockerfile, not pulled, so they have no `image:` line
+  # here; .github/workflows/compose.yml builds them and scans them with the same Trivy binary and gate.
   image-scan:
     name: image-scan
     runs-on: ubuntu-24.04

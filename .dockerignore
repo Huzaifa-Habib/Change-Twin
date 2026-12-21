@@ -1,0 +1,21 @@
+# Build context filter for docker/api.Dockerfile and docker/web.Dockerfile (Phase 3 task 5).
+# Allow-list: everything is excluded, then only what the two images copy is let back in. So .env files,
+# .git, caches, results, evidence and local virtual environments never enter a build context
+# (docs/threat_model.md C31, C32).
+*
+
+!pyproject.toml
+!uv.lock
+!changetwin/
+!api/
+!docker/nginx.conf
+!web/
+
+# Inside the allowed folders: no caches, local installs or build output.
+**/__pycache__
+**/*.py[cod]
+web/node_modules
+web/dist
+web/coverage
+**/.env
+**/.env.*

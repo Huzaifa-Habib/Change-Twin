@@ -1,4 +1,17 @@
-# Local Batfish for ChangeTwin (Phase 0 task 7, owner Hasan). Start: `docker compose up -d`.
+# ChangeTwin local stack: Batfish, the API and the web app (Phase 3 task 5). Start: `docker compose up -d`,
+# then open http://127.0.0.1:5173. Stop and delete everything: `docker compose down -v`.
+#
+# Security settings for every service (CLAUDE.md "Security rules", docs/threat_model.md C20 to C26), checked
+# by tests/unit/test_containers.py:
+# - every published port is bound to 127.0.0.1; only Batfish (9996, for pybatfish and the integration tests)
+#   and the web app (5173) are published; the API is reached only through the web app's /api/ proxy;
+# - every image is pinned by digest, or built here from a Dockerfile whose FROM lines are pinned by digest;
+# - non-root user, no-new-privileges, every capability dropped, read-only root with small tmpfs mounts,
+#   and a healthcheck; each service starts only when the one it needs is healthy.
+# Networks: the web app is on `edge` only, so it can reach the API but not Batfish; the API is on `edge`
+# and `default`, Batfish on `default` only. No service needs a secret (C31).
+#
+# Batfish service: Phase 0 task 7, owner Hasan (unchanged by Phase 3 task 5).
 # Every setting below was tested on 30 Nov 2026; the results and errors are in docs/batfish_notes.md.
 services:
   batfish:
@@ -61,3 +74,85 @@ services:
       timeout: 8s
       retries: 6
       start_period: 60s
+
+  # The ChangeTwin API (FastAPI, api/), owner Huzaifa. Image built from docker/api.Dockerfile.
+  # It will reach Batfish as batfish:9996 over the compose network, never through the host port
+  # (the API calls Batfish from Phase 3 task 9).
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    # Not published on the host: the web service forwards /api/ to it (C20).
+    expose:
+      - "8000"
+    networks:
+      - default
+      - edge
+    depends_on:
+      batfish:
+        condition: service_healthy
+    environment:
+      # The only origin CORS allows: the web app as the browser sees it (C21).
+      CHANGETWIN_API_WEB_ORIGIN: "http://127.0.0.1:5173"
+      # Host names the API answers to: its own healthcheck (127.0.0.1) and nginx (api) (C62).
+      CHANGETWIN_API_ALLOWED_HOSTS: "127.0.0.1,api"
+    # uid/gid 10001 is the image's `changetwin` user; it owns no file in the image.
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:uid=10001,gid=10001,mode=0700,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    restart: "no"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import json, urllib.request;
+          r = urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4);
+          assert r.status == 200 and json.load(r).get('status') == 'ok'
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # The web app (React build served by nginx: web/ and docker/nginx.conf), owner Huzaifa. Image built from
+  # docker/web.Dockerfile. nginx sends the security headers (C27 to C30) and forwards /api/ to the API.
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    ports:
+      - "127.0.0.1:5173:8080"
+    networks:
+      - edge
+    depends_on:
+      api:
+        condition: service_healthy
+    # uid/gid 101 is the nginx user of the nginx-unprivileged base image.
+    user: "101:101"
+    read_only: true
+    # nginx keeps its pid file and request-body buffers here (one request is at most 41 MB, nginx.conf).
+    tmpfs:
+      - /tmp:uid=101,gid=101,mode=0700,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 64
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+networks:
+  default: {}
+  edge: {}

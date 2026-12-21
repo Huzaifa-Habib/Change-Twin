@@ -53,9 +53,10 @@ updates:
       actions-minor-patch:
         update-types: [minor, patch]
 
-  # Dockerfiles in the repository root (the app Dockerfiles arrive in Phase 3).
+  # The app Dockerfiles in docker/ (api.Dockerfile, web.Dockerfile; Phase 3 task 5). Their FROM lines carry
+  # a tag and a digest, so Dependabot can propose a new digest for the same or a newer tag.
   - package-ecosystem: docker
-    directory: /
+    directory: /docker
     schedule:
       interval: weekly
       day: monday
