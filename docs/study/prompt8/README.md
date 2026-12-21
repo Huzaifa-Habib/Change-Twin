@@ -93,6 +93,7 @@ Then practise section (e) aloud until you can give it in about a minute.
 | #89 | Huzaifa (M5) | Golden regression for the demo cases (Phase 2 task 14) | [`PR-89.md`](PR-89.md) |
 | #91 | Huzaifa (M5) | Integration tests with the pinned Batfish in GitHub Actions (Phase 2 close support) | [`PR-91.md`](PR-91.md) |
 | #93 | Hasan (M3) | Root cause live checks on Batfish (ADR 0006, issue #92) | [`PR-93.md`](PR-93.md) |
+| #105 | Owais (M1) | Facts for the fix hints (Phase 3 task 1) | [`PR-105.md`](PR-105.md) |
 
 Packs for the other members' merged PRs (#4, #10, #19, #20, #22, #23) are written by their own agents.
 
