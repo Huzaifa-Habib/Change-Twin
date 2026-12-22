@@ -22,16 +22,27 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from changetwin.errors import ChangeTwinError
 
-__all__ = ["DEFAULT_RESULTS_DIR", "ENV_PREFIX", "Settings", "SettingsError"]
+__all__ = [
+    "DEFAULT_NETWORKS_DIR",
+    "DEFAULT_RESULTS_DIR",
+    "ENV_PREFIX",
+    "Settings",
+    "SettingsError",
+]
 
 DEFAULT_RESULTS_DIR: Final = Path(__file__).parent / "mock_results"
 """The mock results folder shipped with the API (Phase 2: example data, not real runs)."""
+
+DEFAULT_NETWORKS_DIR: Final = Path(__file__).parents[1] / "networks"
+"""The lab networks (``T1``, ``T2``, ``T3``) whose inventory and rules an upload is checked with."""
 
 ENV_PREFIX: Final = "CHANGETWIN_API_"
 """Prefix of the environment variables read by :meth:`Settings.from_env`."""
 
 _ORIGIN_PATTERN: Final = r"^https?://(127\.0\.0\.1|localhost)(:[0-9]{1,5})?$"
 _HOST_PATTERN: Final = r"^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$"
+_DIGEST_PATTERN: Final = r"^sha256:[0-9a-f]{64}$"
+_COMMIT_PATTERN: Final = r"^[0-9a-f]{7,40}$"
 
 
 class SettingsError(ChangeTwinError):
@@ -50,6 +61,18 @@ class Settings(BaseModel):
         max_body_bytes: Largest request body accepted. The read-only API expects no body at all.
         request_timeout_seconds: Time after which a request is answered with 504.
         max_listed_cases: Most case folders the list endpoint reads.
+        networks_dir: Folder of the lab networks an upload is checked against (Phase 3 task 9).
+        runs_dir: Where each run gets its own fresh working folder; ``None`` makes a new temporary
+            folder when the app starts.
+        batfish_host: Host of the Batfish service (``batfish`` inside Docker Compose).
+        batfish_port: Port of the Batfish service.
+        batfish_image: Digest of the Batfish image, ``sha256:...``, written into each result;
+            ``None`` reads it from the repository's ``docker-compose.yml``.
+        git_commit: Commit written into each result; ``None`` reads it from the repository's
+            ``.git`` (``0000000`` when there is none, which means "unknown").
+        run_timeout_seconds: Time after which a run is stopped and reported as ``timed_out``.
+        upload_timeout_seconds: Time limit of the upload request itself (reading and checking the
+            zips; the run happens afterwards in the background).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -64,6 +87,14 @@ class Settings(BaseModel):
     max_body_bytes: int = Field(default=16 * 1024, ge=0, le=20 * 1024 * 1024)
     request_timeout_seconds: float = Field(default=10.0, gt=0, le=300)
     max_listed_cases: int = Field(default=1000, ge=1, le=100_000)
+    networks_dir: Path = DEFAULT_NETWORKS_DIR
+    runs_dir: Path | None = None
+    batfish_host: str = Field(default="127.0.0.1", pattern=_HOST_PATTERN)
+    batfish_port: int = Field(default=9996, ge=1, le=65535)
+    batfish_image: str | None = Field(default=None, pattern=_DIGEST_PATTERN)
+    git_commit: str | None = Field(default=None, pattern=_COMMIT_PATTERN)
+    run_timeout_seconds: float = Field(default=900.0, gt=0, le=3600)
+    upload_timeout_seconds: float = Field(default=60.0, gt=0, le=300)
 
     @field_validator("allowed_hosts")
     @classmethod

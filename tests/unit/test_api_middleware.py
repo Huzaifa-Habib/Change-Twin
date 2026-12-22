@@ -202,6 +202,34 @@ def test_slow_request_gets_504(caplog: pytest.LogCaptureFixture) -> None:
     assert "request over 0.1 s" in caplog.text
 
 
+def test_body_limit_override_applies_to_its_prefix_only() -> None:
+    app = BodySizeLimitMiddleware(reading_app, 10, overrides=(("/api/uploads/", 100),))
+    upload = http_scope([(b"host", b"127.0.0.1"), (b"content-length", b"50")], "/api/uploads/T1")
+    other = http_scope([(b"host", b"127.0.0.1"), (b"content-length", b"50")], "/api/results")
+    assert status(call(app, upload, (b"x" * 50,))) == HTTPStatus.OK
+    assert status(call(app, other, (b"x" * 50,))) == HTTPStatus.REQUEST_ENTITY_TOO_LARGE
+    too_big = http_scope([(b"host", b"127.0.0.1"), (b"content-length", b"101")], "/api/uploads/T1")
+    messages = call(app, too_big, (b"x" * 101,))
+    assert status(messages) == HTTPStatus.REQUEST_ENTITY_TOO_LARGE
+    assert "100 bytes" in body_json(messages)["error"]["message"]
+
+
+def test_streamed_body_over_the_override_is_refused() -> None:
+    app = BodySizeLimitMiddleware(reading_app, 10, overrides=(("/api/uploads/", 20),))
+    messages = call(app, http_scope(path="/api/uploads/T1"), (b"x" * 15, b"x" * 15))
+    assert status(messages) == HTTPStatus.REQUEST_ENTITY_TOO_LARGE
+
+
+def test_timeout_override_gives_its_prefix_more_time() -> None:
+    async def a_bit_slow(scope: Scope, receive: Receive, send: Send) -> None:
+        await asyncio.sleep(0.2)
+        await ok_app(scope, receive, send)
+
+    app = TimeoutMiddleware(a_bit_slow, 0.05, overrides=(("/api/uploads/", 5.0),))
+    assert status(call(app, http_scope(path="/api/uploads/T1"))) == HTTPStatus.OK
+    assert status(call(app, http_scope(path="/api/results"))) == HTTPStatus.GATEWAY_TIMEOUT
+
+
 def test_timeout_after_the_response_started_sends_nothing_more() -> None:
     async def starts_then_hangs(scope: Scope, receive: Receive, send: Send) -> None:
         await send({"type": "http.response.start", "status": 200, "headers": []})

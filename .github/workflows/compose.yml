@@ -6,7 +6,9 @@
 #   - GET /api/health through the web app's /api/ proxy answers {"status": "ok"};
 #   - the web root answers 200 with each of the four security headers exactly once and with the exact value
 #     set in docker/nginx.conf;
-#   - every published port is bound to 127.0.0.1 only.
+#   - every published port is bound to 127.0.0.1 only;
+#   - one demo upload (Phase 3 task 9): demo case 1 is uploaded as an old/new zip pair and run against the
+#     live Batfish service to a checked result (.github/scripts/demo_upload.py).
 # Then it scans the two built images with the same Trivy binary and gate as the image-scan job in ci.yml
 # (fixable HIGH and CRITICAL fail; accepted findings only through .trivyignore.yaml). The Batfish image is
 # scanned by ci.yml's image-scan job, which reads every digest in docker-compose.yml.
@@ -38,6 +40,9 @@ defaults:
 
 env:
   WEB_URL: "http://127.0.0.1:5173"
+  # The commit the API writes into each result (docker-compose.yml passes it on as
+  # CHANGETWIN_API_GIT_COMMIT). github.sha is 40 hex digits, never event text.
+  CHANGETWIN_GIT_COMMIT: ${{ github.sha }}
   # The exact header values docker/nginx.conf sends on the app (tests/unit/test_containers.py checks
   # the same values in the file).
   EXPECTED_CSP: "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
@@ -130,8 +135,12 @@ jobs:
           print("published:", sorted((p["PublishedPort"], p["TargetPort"]) for p in published))
           '
 
-      # TODO(Phase 3 task 9): upload one demo case (old/new zip) through ${WEB_URL}/api/ and check the run
-      # result, as decision D3 asks ("one demo upload"). The upload endpoint arrives in task 9.
+      # Decision D3, "one demo upload" (Phase 3 task 9): demo case 1 (core.cfg left out) through the web
+      # app's /api/ proxy, run against the live Batfish service. Before it, a zip-slip upload must get 400
+      # and an unchanged pair 422 (issue #5). The script fails unless the run ends "done" with all three
+      # workflows, rules R1 to R6, and changetwin R1 UNKNOWN (cases/demo/case1/case.yaml, confirmed).
+      - name: One demo upload through the web app, checked to the result
+        run: python3 .github/scripts/demo_upload.py "${WEB_URL}" cases/demo/case1 T1 --rule R1 --expect UNKNOWN
 
       - name: Logs of every service (always, for diagnosis)
         if: always()

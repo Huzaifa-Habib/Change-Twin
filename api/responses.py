@@ -13,12 +13,17 @@ from typing import Final, Literal
 from pydantic import BaseModel, ConfigDict
 from starlette.types import Send
 
+from changetwin.schema import Result, Workflow
+
 __all__ = [
     "ErrorBody",
     "ErrorCode",
     "ErrorResponse",
     "HealthResponse",
+    "NetworkList",
     "ResultList",
+    "RunAccepted",
+    "RunStatus",
     "error_bytes",
     "send_error",
 ]
@@ -33,6 +38,12 @@ ErrorCode = Literal[
     "timeout",
     "invalid_stored_result",
     "internal_error",
+    "busy",
+    "upload_rejected",
+    "file_too_large",
+    "out_of_scope",
+    "invalid_upload",
+    "not_configured",
 ]
 """Every error code the API can return."""
 
@@ -65,6 +76,55 @@ class ResultList(_Model):
 
     case_ids: tuple[str, ...]
     mock_data: bool
+
+
+class NetworkList(_Model):
+    """Body of ``GET /api/networks``.
+
+    Attributes:
+        networks: The lab networks an upload can be checked against, sorted.
+    """
+
+    networks: tuple[str, ...]
+
+
+RunStateName = Literal["running", "done", "failed", "timed_out"]
+"""Where a run is (:class:`api.jobs.RunState`)."""
+
+
+class RunAccepted(_Model):
+    """Body of ``POST /api/uploads/{network}`` (202): the run started in the background.
+
+    Attributes:
+        run_id: The id to poll with.
+        network: The lab network the upload is checked against.
+        state: Always ``"running"``.
+        status_url: Where to poll: ``/api/runs/<run_id>``.
+    """
+
+    run_id: str
+    network: str
+    state: Literal["running"]
+    status_url: str
+
+
+class RunStatus(_Model):
+    """Body of ``GET /api/runs/{run_id}``.
+
+    Attributes:
+        run_id: The run id.
+        network: The lab network.
+        state: ``running``, ``done``, ``failed`` or ``timed_out``.
+        message: Why the run did not finish, for the user; ``None`` while running or when done.
+        results: Each workflow's result (``batfish_only``, ``any_warning``, ``changetwin``) when
+            ``done``, else ``None``. Advice only: no endpoint applies a fix.
+    """
+
+    run_id: str
+    network: str
+    state: RunStateName
+    message: str | None
+    results: dict[Workflow, Result] | None
 
 
 class ErrorBody(_Model):

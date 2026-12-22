@@ -24,7 +24,7 @@ import logging
 import math
 import time
 from collections import deque
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from typing import Final
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -70,6 +70,15 @@ class _ResponseTracker:
         if message["type"] == "http.response.start":
             self.started = True
         await self._send(message)
+
+
+def _for_path(scope: Scope, default: float, overrides: Sequence[tuple[str, float]]) -> float:
+    """Return the limit of the first override whose path prefix matches, else ``default``."""
+    path = str(scope.get("path", ""))
+    for prefix, value in overrides:
+        if path.startswith(prefix):
+            return value
+    return default
 
 
 def _describe(scope: Scope) -> str:
@@ -271,28 +280,35 @@ class BodySizeLimitMiddleware:
     Args:
         app: The wrapped ASGI app.
         max_bytes: Largest accepted body in bytes.
+        overrides: ``(path prefix, max bytes)`` pairs; the first matching prefix wins (the upload
+            endpoint accepts two zips of up to 20 MiB each).
     """
 
-    def __init__(self, app: ASGIApp, max_bytes: int) -> None:
+    def __init__(
+        self, app: ASGIApp, max_bytes: int, overrides: Sequence[tuple[str, int]] = ()
+    ) -> None:
         self.app = app
         self._max = max_bytes
+        self._overrides = tuple(overrides)
 
-    def _too_large_message(self) -> str:
-        return f"The request body is larger than the limit of {self._max} bytes."
+    @staticmethod
+    def _too_large_message(limit: int) -> str:
+        return f"The request body is larger than the limit of {limit} bytes."
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Check the declared and the streamed body size, then run the wrapped app."""
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        limit = int(_for_path(scope, self._max, self._overrides))
         lengths = [value for name, value in scope["headers"] if name == b"content-length"]
         if lengths:
             text = lengths[0].decode("latin-1").strip()
             if len(lengths) > 1 or not text.isdigit():
                 await send_error(send, 400, "bad_request", "The Content-Length header is invalid.")
                 return
-            if int(text) > self._max:
-                await send_error(send, 413, "body_too_large", self._too_large_message())
+            if int(text) > limit:
+                await send_error(send, 413, "body_too_large", self._too_large_message(limit))
                 return
         received = 0
 
@@ -301,7 +317,7 @@ class BodySizeLimitMiddleware:
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
-                if received > self._max:
+                if received > limit:
                     raise _BodyTooLargeError
             return message
 
@@ -309,9 +325,9 @@ class BodySizeLimitMiddleware:
         try:
             await self.app(scope, counting_receive, tracker)
         except _BodyTooLargeError:
-            logger.warning("request body over %d bytes on %s", self._max, _describe(scope))
+            logger.warning("request body over %d bytes on %s", limit, _describe(scope))
             if not tracker.started:
-                await send_error(send, 413, "body_too_large", self._too_large_message())
+                await send_error(send, 413, "body_too_large", self._too_large_message(limit))
 
 
 class TimeoutMiddleware:
@@ -320,11 +336,15 @@ class TimeoutMiddleware:
     Args:
         app: The wrapped ASGI app.
         seconds: The time limit per request.
+        overrides: ``(path prefix, seconds)`` pairs; the first matching prefix wins.
     """
 
-    def __init__(self, app: ASGIApp, seconds: float) -> None:
+    def __init__(
+        self, app: ASGIApp, seconds: float, overrides: Sequence[tuple[str, float]] = ()
+    ) -> None:
         self.app = app
         self._seconds = seconds
+        self._overrides = tuple(overrides)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Run the wrapped app under a time limit."""
@@ -332,14 +352,15 @@ class TimeoutMiddleware:
             await self.app(scope, receive, send)
             return
         tracker = _ResponseTracker(send)
-        limit = asyncio.timeout(self._seconds)
+        seconds = _for_path(scope, self._seconds, self._overrides)
+        limit = asyncio.timeout(seconds)
         try:
             async with limit:
                 await self.app(scope, receive, tracker)
         except TimeoutError:
             if not limit.expired():
                 raise
-            logger.warning("request over %.1f s on %s", self._seconds, _describe(scope))
+            logger.warning("request over %.1f s on %s", seconds, _describe(scope))
             if not tracker.started:
                 await send_error(
                     send, 504, "timeout", "The request took too long and was stopped. Try again."

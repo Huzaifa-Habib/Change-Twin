@@ -7,7 +7,8 @@ The rules are data, so later phases extend them by adding rows, not code:
   ``changetwin/batfish_client.py`` for ``pybatfish``).
 - :data:`ALLOWED_IMPORTS_ONLY`: a file may import only the listed modules plus the standard library.
 - :data:`ALLOWED_CHANGETWIN_MODULES`: the only ``changetwin`` modules a package may import (``api/``
-  uses the formats and errors, never engine internals).
+  uses the formats and errors, never engine internals), plus :data:`EXTRA_CHANGETWIN_MODULES` for
+  one named file (``api/runner.py`` drives the pipeline from Phase 3 task 9).
 - :data:`BANNED_CALLS`: calls that must never appear in the listed packages.
 - :data:`FORBIDDEN_PATH_SEGMENTS`: folder names a package must not name in a string literal (so
   ``ml/`` cannot open ``cases/``, where case specs and, from Phase 4, label sheets live).
@@ -41,6 +42,16 @@ ALLOWED_CHANGETWIN_MODULES: dict[str, frozenset[str]] = {
     "api": frozenset({"changetwin.schema", "changetwin.errors"}),
 }
 """Package folder -> the only ``changetwin`` modules it may import (Phase 2 task 7)."""
+
+EXTRA_CHANGETWIN_MODULES: dict[str, frozenset[str]] = {
+    # Phase 3 task 9: the one API file that drives the engine, through the pipeline's public entry
+    # points, exactly as the command line does (load_case_folder, run_case, BatfishSource,
+    # write_results; compose_image and read_git_commit for the result stamp).
+    "api/runner.py": frozenset(
+        {"changetwin.pipeline", "changetwin.batfish_client", "changetwin.cli"}
+    ),
+}
+"""File -> more ``changetwin`` modules that one file may import on top of its package's list."""
 
 IMPORT_EXCEPTIONS: dict[str, frozenset[str]] = {
     # The M2 edge; tests/unit/test_batfish_client.py checks the imports sit in its edge functions.
@@ -342,10 +353,24 @@ def test_allowed_changetwin_modules(package: str) -> None:
         finding
         for path in files
         for finding in changetwin_module_findings(
-            path.read_text(encoding="utf-8"), rel(path), ALLOWED_CHANGETWIN_MODULES[package]
+            path.read_text(encoding="utf-8"),
+            rel(path),
+            ALLOWED_CHANGETWIN_MODULES[package]
+            | EXTRA_CHANGETWIN_MODULES.get(rel(path), frozenset()),
         )
     ]
     assert not findings, "\n".join(map(str, findings))
+
+
+def test_extra_changetwin_modules_name_existing_files() -> None:
+    for file in EXTRA_CHANGETWIN_MODULES:
+        assert (ROOT / file).is_file(), file
+
+
+@pytest.mark.parametrize("file", ["api/app.py", "api/upload.py", "api/jobs.py", "api/store.py"])
+def test_only_the_runner_drives_the_engine(file: str) -> None:
+    source = (ROOT / file).read_text(encoding="utf-8")
+    assert not changetwin_module_findings(source, file, ALLOWED_CHANGETWIN_MODULES["api"])
 
 
 @pytest.mark.parametrize("package", SCANNED_PACKAGES)

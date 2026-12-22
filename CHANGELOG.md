@@ -6,6 +6,13 @@ All notable changes to ChangeTwin are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Upload API wired to the pipeline (Phase 3 task 9, #122): `POST /api/uploads/{network}` takes an old/new zip
+  pair checked against every upload rule (threat model C03 to C12) and refuses out-of-scope diffs with issue #5's
+  message; the run happens in the background, one at a time, in a child process with a time limit (decision D2);
+  `GET /api/runs/{run_id}` returns the result. The API image now includes pybatfish and the lab networks, and the
+  compose CI job uploads demo case 1 against Batfish.
+
 ### Changed
 - Batfish image pinned to test build `test-2026.12.20.3993` (`sha256:d4e9691b...`, #104): the old pin `0d0fa270...`
   (`test-2026.12.08.3965`) failed the Trivy gate on 7 fixable HIGH findings. The new build fixes the ubuntu
