@@ -94,7 +94,7 @@ Turn the engine into a product a user can run, and prove it on 20 new cases. By 
   Batfish timing measured and recorded first.
 - Tests: a fake-oracle unit test that finds the only safe order among 24 using exactly 2^k − 2 states; a T1
   fixture that breaks R6 in one order only (integration); forward verdicts identical with rollout on and off.
-#### 9. API wired to the pipeline, with safe upload, owner Huzaifa (after 5)
+#### 9. [x] API wired to the pipeline, with safe upload, owner Huzaifa (after 5) (done by huzaifa-m5, review: Huzaifa; #122)
 - `POST` upload of an old/new zip:
   - limits: at most 20 MB per file, 200 entries and 100 MB uncompressed;
   - only `.cfg`/`.txt` under `configs/`;
