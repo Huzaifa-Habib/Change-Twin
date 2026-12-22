@@ -44,7 +44,7 @@ Turn the engine into a product a user can run, and prove it on 20 new cases. By 
 #### 0b. Lint "not understood" blocks shown (issue #81), owner Huzaifa (`huzaifa-m5`)
 - The result and report list the ACL blocks the lint could not read, as plain text.
 - Files: `api/`, `web/src/report/`, tests. A schema change, if any, joins task 3.
-#### 0c. Dependency updates, coordinator
+#### 0c. [x] Dependency updates, coordinator (done 22 Dec 2026: #96, #99, #100, #111 merged after fresh CI; #101 replaced by #111)
 - Dependabot #96, #99, #100 and #101 (minor and patch groups) are merged one at a time if CI is green. #13, #17
   stay held (ADR 0005). #73 is never merged (ADR 0010).
 
@@ -53,7 +53,7 @@ Turn the engine into a product a user can run, and prove it on 20 new cases. By 
 - Pure functions that give, for a gate finding, the device file that should exist, the two ends of a missing
   link (device and interface from the inventory), and the file, line, block and text of an unparsed line.
 - Files: `changetwin/inventory.py`, `changetwin/ios_blocks.py` (or a new M1 module), tests with Hypothesis.
-#### 2. Pilot case folders, owners Owais and Hasan (`owais-m1`, then `hasan-m2-m3`)
+#### 2. [x] Pilot case folders, owners Owais and Hasan (`owais-m1`, then `hasan-m2-m3`) (done by owais-m1 #109, #117 and hasan-m2-m3 #112; review: Owais, Hasan; 🔔 member confirmation of the 20 drafts still open)
 - 20 case folders in `cases/pilot/` (mix in decision D1), each with old/new snapshots, `case.yaml` and a drafted
   `expected` per rule, marked `expected_confirmed_by: null`. Owais builds the configs; Hasan drafts the expected
   verdicts from the spec, before any case is run.
@@ -70,7 +70,7 @@ Turn the engine into a product a user can run, and prove it on 20 new cases. By 
   (accuracy, false PASS, unnecessary UNKNOWN per workflow) to a temporary folder. It is a dry run, so no real
   metrics are reported.
 - Files: `ml/run_eval.py`, tests.
-#### 5. Containers and compose, owner Huzaifa (`huzaifa-m5`)
+#### 5. [x] Containers and compose, owner Huzaifa (`huzaifa-m5`) (done by huzaifa-m5, review: Huzaifa; #116)
 - Dockerfiles for the API and the web app (multi-stage, non-root, base images pinned by digest), nginx with the
   security headers (CSP `default-src 'self'`, `nosniff`, `no-referrer`, `frame-ancestors 'none'`), and the full
   `docker-compose.yml`: every port on `127.0.0.1`, `no-new-privileges`, `read_only` where possible, and
