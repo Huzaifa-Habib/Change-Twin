@@ -1,7 +1,7 @@
 # ChangeTwin progress
 
 **Current phase:** 3 (Product & pilot), plan approved 21 Dec 2026, in progress
-**Active:** Phase 3 round 0 and round 1 (merged: 0a #108, 0c Dependabot, task 1 #105, task 2 #109/#112/#117, task 4 #106, task 5 #116; waiting: task 3 schema #113 four-member review; 🔔 members confirm the 20 pilot drafts). Master tracker: `docs/TRACKER.md`.
+**Active:** Phase 3 round 0 and round 1 (merged: 0a #108, 0c Dependabot, task 1 #105, task 2 #109/#112/#117, task 4 #106, task 5 #116, task 9 #122; waiting: task 3 schema #113 four-member review; 🔔 members confirm the 20 pilot drafts). Master tracker: `docs/TRACKER.md`.
 **Last updated:** 22 Dec 2026
 
 | Phase | Status | Tag | Evidence |
